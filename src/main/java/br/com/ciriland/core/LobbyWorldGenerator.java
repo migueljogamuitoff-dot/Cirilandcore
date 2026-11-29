@@ -8,6 +8,13 @@ import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.WorldType;
 import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import java.io.BufferedOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Directional;
@@ -30,6 +37,57 @@ public final class LobbyWorldGenerator {
         created += create("nether-lobby", World.Environment.NETHER, "nether_lobby", 2);
         created += create("end-lobby", World.Environment.THE_END, "end_lobby", 3);
         return created;
+    }
+
+    public void exportWorlds(CommandSender sender) {
+        java.util.List<Path> roots = new java.util.ArrayList<>();
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (String key : new String[]{"main-lobby", "nether-lobby", "end-lobby"}) {
+            String name = plugin.getConfig().getString("worlds." + key, "");
+            World world = Bukkit.getWorld(name);
+            if (world == null) {
+                sender.sendMessage("§cMundo não carregado: " + name);
+                continue;
+            }
+            world.save();
+            roots.add(world.getWorldFolder().toPath());
+            names.add(world.getName());
+        }
+        if (roots.isEmpty()) {
+            sender.sendMessage("§cNenhum lobby carregado para exportar.");
+            return;
+        }
+        Path exportDir = plugin.getDataFolder().toPath().resolve("exports");
+        try { Files.createDirectories(exportDir); }
+        catch (IOException ex) {
+            sender.sendMessage("§cNão foi possível criar a pasta de exportação: " + ex.getMessage());
+            return;
+        }
+        sender.sendMessage("§eExportação iniciada. Os três arquivos ZIP serão salvos em plugins/CirilandCore/exports/.");
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            java.util.List<String> results = new java.util.ArrayList<>();
+            for (int i = 0; i < roots.size(); i++) {
+                Path root = roots.get(i);
+                String name = names.get(i);
+                Path zip = exportDir.resolve(name + ".zip");
+                try (ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(zip)))) {
+                    try (java.util.stream.Stream<Path> stream = Files.walk(root)) {
+                        for (Path file : stream.filter(Files::isRegularFile).toList()) {
+                            if (file.getFileName().toString().equalsIgnoreCase("session.lock")) continue;
+                            String relative = root.relativize(file).toString().replace('\\', '/');
+                            out.putNextEntry(new ZipEntry(name + "/" + relative));
+                            Files.copy(file, out);
+                            out.closeEntry();
+                        }
+                    }
+                    results.add("§a" + name + ".zip exportado.");
+                } catch (IOException ex) {
+                    results.add("§cFalha em " + name + ".zip: " + ex.getMessage());
+                    plugin.getLogger().severe("Falha ao exportar " + name + ": " + ex.getMessage());
+                }
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> results.forEach(sender::sendMessage));
+        });
     }
 
     private int create(String key, World.Environment environment, String fallback, int style) {
