@@ -1,0 +1,289 @@
+package br.com.ciriland.core;
+
+import java.util.concurrent.ThreadLocalRandom;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class CirilandCore extends JavaPlugin implements Listener {
+    private static final String RTP_TITLE = color("&8✦ &5Ciriland &8- &dEscolha seu destino");
+    private static final String MENU_TAG = color("&0CIRILAND_RTP");
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        Bukkit.getPluginManager().registerEvents(this, this);
+        getLogger().info("CirilandCore ativado.");
+    }
+
+    @Override
+    public void onDisable() {
+        getLogger().info("CirilandCore desativado.");
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        String name = command.getName().toLowerCase();
+
+        if (name.equals("ciriland")) {
+            return handleAdmin(sender, args);
+        }
+
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(message("player-only"));
+            return true;
+        }
+
+        switch (name) {
+            case "spawn" -> teleportToConfiguredSpawn(player, "main-lobby");
+            case "netherlobby" -> teleportToConfiguredSpawn(player, "nether-lobby");
+            case "endlobby" -> teleportToConfiguredSpawn(player, "end-lobby");
+            case "rtp" -> openRtpMenu(player);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean handleAdmin(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("ciriland.admin")) {
+            sender.sendMessage(message("no-permission"));
+            return true;
+        }
+
+        if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
+            reloadConfig();
+            sender.sendMessage(prefix() + color("&aConfiguracao recarregada."));
+            return true;
+        }
+
+        if (args.length == 2 && args[0].equalsIgnoreCase("setspawn")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(message("player-only"));
+                return true;
+            }
+
+            String key = switch (args[1].toLowerCase()) {
+                case "principal", "main", "lobby" -> "main-lobby";
+                case "nether" -> "nether-lobby";
+                case "end" -> "end-lobby";
+                default -> null;
+            };
+
+            if (key == null) {
+                sender.sendMessage(prefix() + color("&cUse: /ciriland setspawn <principal|nether|end>"));
+                return true;
+            }
+
+            saveSpawn(key, player.getLocation());
+            sender.sendMessage(prefix() + color("&aSpawn de &f" + key + " &asalvo neste local."));
+            return true;
+        }
+
+        sender.sendMessage(prefix() + color("&eComandos:"));
+        sender.sendMessage(color("&f/ciriland setspawn <principal|nether|end>"));
+        sender.sendMessage(color("&f/ciriland reload"));
+        return true;
+    }
+
+    private void saveSpawn(String key, Location location) {
+        String path = "spawns." + key;
+        getConfig().set(path + ".set", true);
+        getConfig().set(path + ".x", location.getX());
+        getConfig().set(path + ".y", location.getY());
+        getConfig().set(path + ".z", location.getZ());
+        getConfig().set(path + ".yaw", location.getYaw());
+        getConfig().set(path + ".pitch", location.getPitch());
+        getConfig().set("worlds." + key, location.getWorld().getName());
+        saveConfig();
+    }
+
+    private void teleportToConfiguredSpawn(Player player, String key) {
+        String worldName = getConfig().getString("worlds." + key, "");
+        World world = Bukkit.getWorld(worldName);
+
+        if (world == null) {
+            player.sendMessage(message("world-not-found").replace("%world%", worldName));
+            return;
+        }
+
+        String path = "spawns." + key;
+        Location target;
+        if (getConfig().getBoolean(path + ".set", false)) {
+            target = new Location(
+                world,
+                getConfig().getDouble(path + ".x"),
+                getConfig().getDouble(path + ".y"),
+                getConfig().getDouble(path + ".z"),
+                (float) getConfig().getDouble(path + ".yaw"),
+                (float) getConfig().getDouble(path + ".pitch")
+            );
+        } else {
+            target = world.getSpawnLocation();
+            player.sendMessage(message("spawn-not-set"));
+        }
+
+        player.teleportAsync(target);
+        player.sendMessage(message("teleporting"));
+    }
+
+    private void openRtpMenu(Player player) {
+        Inventory inventory = Bukkit.createInventory(null, 27, RTP_TITLE);
+        inventory.setItem(11, menuItem(Material.GRASS_BLOCK, "&aMundo Principal", "&7Teleporte aleatorio no Survival."));
+        inventory.setItem(13, menuItem(Material.NETHERRACK, "&cNether", "&7Teleporte aleatorio no Nether."));
+        inventory.setItem(15, menuItem(Material.END_STONE, "&dThe End", "&7Teleporte aleatorio no End."));
+        player.openInventory(inventory);
+    }
+
+    private ItemStack menuItem(Material material, String title, String description) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(color(title));
+        meta.setLore(java.util.List.of(color(description), MENU_TAG));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    @EventHandler
+    public void onMenuClick(InventoryClickEvent event) {
+        if (!RTP_TITLE.equals(event.getView().getTitle())) {
+            return;
+        }
+
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) {
+            return;
+        }
+        if (!clicked.getItemMeta().getLore().contains(MENU_TAG)) {
+            return;
+        }
+
+        String destination = switch (clicked.getType()) {
+            case GRASS_BLOCK -> "survival";
+            case NETHERRACK -> "nether";
+            case END_STONE -> "end";
+            default -> null;
+        };
+
+        if (destination == null) {
+            return;
+        }
+
+        player.closeInventory();
+        randomTeleport(player, destination);
+    }
+
+    private void randomTeleport(Player player, String destination) {
+        FileConfiguration config = getConfig();
+        if (!config.getBoolean("rtp.worlds." + destination, true)) {
+            player.sendMessage(prefix() + color("&cEste destino esta desativado."));
+            return;
+        }
+
+        String worldName = config.getString("worlds." + destination, "");
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            player.sendMessage(message("world-not-found").replace("%world%", worldName));
+            return;
+        }
+
+        int min = Math.max(1, config.getInt("rtp.min-radius", 500));
+        int max = Math.max(min, config.getInt("rtp.max-radius", 5000));
+        int attempts = Math.max(1, config.getInt("rtp.attempts", 40));
+
+        player.sendMessage(message("teleporting"));
+        for (int i = 0; i < attempts; i++) {
+            int radius = ThreadLocalRandom.current().nextInt(min, max + 1);
+            double angle = ThreadLocalRandom.current().nextDouble(0, Math.PI * 2);
+            int x = (int) Math.round(Math.cos(angle) * radius);
+            int z = (int) Math.round(Math.sin(angle) * radius);
+
+            Location safe = findSafeLocation(world, x, z, destination.equals("nether"));
+            if (safe != null) {
+                player.teleportAsync(safe).thenAccept(success -> {
+                    if (!success) {
+                        player.sendMessage(message("teleport-failed"));
+                    } else {
+                        player.sendMessage(prefix() + color("&aVoce chegou ao destino: &f" + destination + "&a."));
+                    }
+                });
+                return;
+            }
+        }
+
+        player.sendMessage(message("teleport-failed"));
+    }
+
+    private Location findSafeLocation(World world, int x, int z, boolean nether) {
+        int minY = world.getMinHeight() + 2;
+        int maxY = world.getMaxHeight() - 2;
+
+        // No Nether, tenta alturas variadas para evitar ficar preso no teto.
+        for (int attempt = 0; attempt < 12; attempt++) {
+            int y;
+            if (nether) {
+                y = ThreadLocalRandom.current().nextInt(Math.max(minY, 10), Math.max(minY + 1, maxY));
+            } else {
+                y = world.getHighestBlockYAt(x, z) + 1;
+            }
+
+            Location feet = new Location(world, x + 0.5, y, z + 0.5);
+            Block floor = world.getBlockAt(x, y - 1, z);
+            Block body = world.getBlockAt(x, y, z);
+            Block head = world.getBlockAt(x, y + 1, z);
+
+            if (!floor.getType().isSolid() || !body.isPassable() || !head.isPassable()) {
+                continue;
+            }
+            if (isHazard(floor.getType()) || isHazard(body.getType()) || isHazard(head.getType())) {
+                continue;
+            }
+            if (world.getEnvironment() == World.Environment.NORMAL && y < world.getSeaLevel() - 5) {
+                continue;
+            }
+            return feet;
+        }
+        return null;
+    }
+
+    private boolean isHazard(Material material) {
+        return switch (material) {
+            case LAVA, FIRE, SOUL_FIRE, MAGMA_BLOCK, CACTUS, CAMPFIRE, SOUL_CAMPFIRE,
+                 POWDER_SNOW, SWEET_BERRY_BUSH, WITHER_ROSE, POINTED_DRIPSTONE -> true;
+            default -> false;
+        };
+    }
+
+    private String prefix() {
+        return color(getConfig().getString("messages.prefix", "&8[&5Ciriland&8] &r"));
+    }
+
+    private String message(String key) {
+        return prefix() + color(getConfig().getString("messages." + key, "&cMensagem nao configurada."));
+    }
+
+    private static String color(String text) {
+        return ChatColor.translateAlternateColorCodes('&', text == null ? "" : text);
+    }
+}
