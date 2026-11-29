@@ -50,3 +50,30 @@ messages:
   teleporting: "&aTeleportando..."
   teleport-failed: "&cNao foi possivel encontrar um local seguro. Tente novamente."
   spawn-not-set: "&eSpawn personalizado nao definido; usando o spawn padrao do mundo."
+
+# Regras por mundo: ajuste os nomes acima para os mundos reais do servidor.
+world-rules:
+  main-lobby:
+    pvp: false
+    mobs: false
+    build: false
+  nether-lobby:
+    pvp: false
+    mobs: false
+    build: false
+  end-lobby:
+    pvp: false
+    mobs: false
+    build: false
+  survival:
+    pvp: false
+    mobs: true
+    build: true
+  nether:
+    pvp: true
+    mobs: true
+    build: true
+  end:
+    pvp: true
+    mobs: true
+    build: true
