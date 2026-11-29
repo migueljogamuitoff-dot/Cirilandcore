@@ -84,6 +84,11 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length == 1 && args[0].equalsIgnoreCase("exportlobbies")) {
+            lobbyWorldGenerator.exportWorlds(sender);
+            return true;
+        }
+
         if (args.length == 1 && args[0].equalsIgnoreCase("gerarlobbies")) {
             sender.sendMessage(prefix() + color("&eCriando somente os lobbies que ainda não existem..."));
             int created = lobbyWorldGenerator.generateMissing();
@@ -125,6 +130,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         sender.sendMessage(color("&f/ciriland setspawn <principal|nether|end>"));
         sender.sendMessage(color("&f/ciriland reload"));
         sender.sendMessage(color("&f/ciriland gerarlobbies"));
+        sender.sendMessage(color("&f/ciriland exportlobbies"));
         return true;
     }
 
