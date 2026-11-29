@@ -1,0 +1,52 @@
+# CirilandCore - configuracao principal
+# Ajuste os nomes para corresponder exatamente aos mundos do seu servidor.
+
+worlds:
+  main-lobby: "lobby"
+  nether-lobby: "nether_lobby"
+  end-lobby: "end_lobby"
+  survival: "world"
+  nether: "world_nether"
+  end: "world_the_end"
+
+# Se as coordenadas nao forem configuradas, o plugin usa o ponto de spawn do mundo.
+spawns:
+  main-lobby:
+    set: false
+    x: 0.5
+    y: 80.0
+    z: 0.5
+    yaw: 0.0
+    pitch: 0.0
+  nether-lobby:
+    set: false
+    x: 0.5
+    y: 80.0
+    z: 0.5
+    yaw: 0.0
+    pitch: 0.0
+  end-lobby:
+    set: false
+    x: 0.5
+    y: 80.0
+    z: 0.5
+    yaw: 0.0
+    pitch: 0.0
+
+rtp:
+  min-radius: 500
+  max-radius: 5000
+  attempts: 40
+  worlds:
+    survival: true
+    nether: true
+    end: true
+
+messages:
+  prefix: "&8[&5Ciriland&8] &r"
+  no-permission: "&cVoce nao tem permissao."
+  player-only: "&cEste comando so pode ser usado por um jogador."
+  world-not-found: "&cO mundo configurado nao foi encontrado: &f%world%"
+  teleporting: "&aTeleportando..."
+  teleport-failed: "&cNao foi possivel encontrar um local seguro. Tente novamente."
+  spawn-not-set: "&eSpawn personalizado nao definido; usando o spawn padrao do mundo."
