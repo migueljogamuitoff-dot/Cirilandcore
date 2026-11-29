@@ -22,7 +22,7 @@ O GitHub Actions compila o projeto e publica o artefato **CirilandCore** (JAR de
 - `/mercado`, `/mercado vender <preço>`, `/mercado meus`
 - `/kit <inicial|comida|protecao|vip|supervip|mvp|admin|dono>`
 - `/terreno criar|deletar|info|convidar <jogador>|aceitar|sair`
-- `/ciriland setspawn <principal|nether|end>`, `/ciriland reload`
+- `/ciriland setspawn <principal|nether|end>`, `/ciriland reload`, `/ciriland gerarlobbies`, `/ciriland exportlobbies`
 
 ## Regras de mundos
 Os valores iniciais em `config.yml` configuram:
