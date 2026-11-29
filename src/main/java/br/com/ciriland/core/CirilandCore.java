@@ -174,7 +174,36 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         return item;
     }
 
-    // Todos os jogadores entram pelo ponto panorâmico do lobby principal.\n    @EventHandler\n    public void onPlayerJoin(PlayerJoinEvent event) {\n        Player player = event.getPlayer();\n        if (getConfig().getBoolean("spawn.main-lobby-on-join", true)) {\n            Bukkit.getScheduler().runTask(this, () -> teleportToConfiguredSpawn(player, "main-lobby"));\n        }\n    }\n\n    // Ao morrer, o jogador também retorna ao lobby principal.\n    @EventHandler\n    public void onPlayerRespawn(PlayerRespawnEvent event) {\n        if (!getConfig().getBoolean("spawn.main-lobby-on-respawn", true)) return;\n        Location target = configuredSpawn("main-lobby");\n        if (target != null) event.setRespawnLocation(target);\n    }\n\n    private Location configuredSpawn(String key) {\n        String worldName = getConfig().getString("worlds." + key, "");\n        World world = Bukkit.getWorld(worldName);\n        if (world == null) return null;\n        String path = "spawns." + key;\n        if (!getConfig().getBoolean(path + ".set", false)) return world.getSpawnLocation();\n        return new Location(world, getConfig().getDouble(path + ".x"), getConfig().getDouble(path + ".y"),\n            getConfig().getDouble(path + ".z"), (float) getConfig().getDouble(path + ".yaw"),\n            (float) getConfig().getDouble(path + ".pitch"));\n    }\n\n    @EventHandler\n    public void onMenuClick(InventoryClickEvent event) {
+    // Todos os jogadores entram pelo ponto panorâmico do lobby principal.
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (getConfig().getBoolean("spawn.main-lobby-on-join", true)) {
+            Bukkit.getScheduler().runTask(this, () -> teleportToConfiguredSpawn(player, "main-lobby"));
+        }
+    }
+
+    // Ao morrer, o jogador também retorna ao lobby principal.
+    @EventHandler
+    public void onPlayerRespawn(PlayerRespawnEvent event) {
+        if (!getConfig().getBoolean("spawn.main-lobby-on-respawn", true)) return;
+        Location target = configuredSpawn("main-lobby");
+        if (target != null) event.setRespawnLocation(target);
+    }
+
+    private Location configuredSpawn(String key) {
+        String worldName = getConfig().getString("worlds." + key, "");
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) return null;
+        String path = "spawns." + key;
+        if (!getConfig().getBoolean(path + ".set", false)) return world.getSpawnLocation();
+        return new Location(world, getConfig().getDouble(path + ".x"), getConfig().getDouble(path + ".y"),
+            getConfig().getDouble(path + ".z"), (float) getConfig().getDouble(path + ".yaw"),
+            (float) getConfig().getDouble(path + ".pitch"));
+    }
+
+    @EventHandler
+    public void onMenuClick(InventoryClickEvent event) {
         if (!RTP_TITLE.equals(event.getView().getTitle())) {
             return;
         }
