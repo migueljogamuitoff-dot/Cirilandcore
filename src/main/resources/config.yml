@@ -125,3 +125,7 @@ sell-prices:
   CARROT: 1
   POTATO: 1
   COOKED_BEEF: 2
+
+claims:
+  min-area: 25
+  max-area: 10000
