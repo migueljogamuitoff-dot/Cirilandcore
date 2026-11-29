@@ -140,3 +140,6 @@ security:
   max-horizontal-speed: 16.0
   max-hit-reach: 6.2
   speed-alert-threshold: 6
+
+kits:
+  cooldown-seconds: 86400
