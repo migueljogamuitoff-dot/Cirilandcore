@@ -1,0 +1,250 @@
+package br.com.ciriland.core;
+
+import org.bukkit.Bukkit;
+import org.bukkit.GameRule;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.WorldCreator;
+import org.bukkit.WorldType;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Directional;
+import org.bukkit.block.data.type.Stairs;
+
+/**
+ * Gera três mundos independentes de lobby quando eles ainda não existem.
+ * Nunca limpa nem sobrescreve um mundo já existente.
+ */
+public final class LobbyWorldGenerator {
+    private final CirilandCore plugin;
+
+    public LobbyWorldGenerator(CirilandCore plugin) {
+        this.plugin = plugin;
+    }
+
+    public int generateMissing() {
+        int created = 0;
+        created += create("main-lobby", World.Environment.NORMAL, "lobby", 1);
+        created += create("nether-lobby", World.Environment.NETHER, "nether_lobby", 2);
+        created += create("end-lobby", World.Environment.THE_END, "end_lobby", 3);
+        return created;
+    }
+
+    private int create(String key, World.Environment environment, String fallback, int style) {
+        String name = plugin.getConfig().getString("worlds." + key, fallback);
+        World world = Bukkit.getWorld(name);
+        if (world != null || Bukkit.getWorlds().stream().anyMatch(w -> w.getName().equalsIgnoreCase(name))) {
+            return 0;
+        }
+        WorldCreator creator = new WorldCreator(name).environment(environment).type(WorldType.NORMAL);
+        world = Bukkit.createWorld(creator);
+        if (world == null) {
+            plugin.getLogger().severe("Não foi possível criar o mundo " + name);
+            return 0;
+        }
+        world.setPVP(false);
+        world.setDifficulty(org.bukkit.Difficulty.PEACEFUL);
+        world.setGameRule(GameRule.DO_MOB_SPAWNING, false);
+        world.setGameRule(GameRule.DO_WEATHER_CYCLE, false);
+        world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
+        world.setTime(6000);
+        world.setStorm(false);
+        world.setSpawnFlags(false, false);
+        if (style == 1) buildMain(world);
+        else if (style == 2) buildNether(world);
+        else buildEnd(world);
+        Location spawn = new Location(world, 0.5, style == 3 ? 75 : 76, 18.5, 180f, 12f);
+        world.setSpawnLocation(spawn);
+        plugin.getConfig().set("spawns." + key + ".set", true);
+        plugin.getConfig().set("spawns." + key + ".x", spawn.getX());
+        plugin.getConfig().set("spawns." + key + ".y", spawn.getY());
+        plugin.getConfig().set("spawns." + key + ".z", spawn.getZ());
+        plugin.getConfig().set("spawns." + key + ".yaw", spawn.getYaw());
+        plugin.getConfig().set("spawns." + key + ".pitch", spawn.getPitch());
+        plugin.saveConfig();
+        plugin.getLogger().info("Lobby " + name + " gerado com sucesso.");
+        return 1;
+    }
+
+    private void buildMain(World w) {
+        clearColumn(w, -55, 55, -55, 55, 58, 100);
+        fill(w, -42, 63, -42, 42, 63, 42, Material.DEEPSLATE_BRICKS);
+        fill(w, -39, 64, -39, 39, 64, 39, Material.STONE_BRICKS);
+        fill(w, -7, 65, -42, 7, 65, 42, Material.POLISHED_ANDESITE);
+        fill(w, -42, 65, -7, 42, 65, 7, Material.POLISHED_ANDESITE);
+        // Spawn panorâmico suspenso, voltado para o castelo.
+        fill(w, -8, 74, 13, 8, 74, 25, Material.DEEPSLATE_TILES);
+        fill(w, -6, 75, 15, 6, 75, 23, Material.POLISHED_BLACKSTONE_BRICKS);
+        rail(w, -8, 75, 13, 8, 75, 13, Material.DARK_OAK_FENCE);
+        rail(w, -8, 75, 25, 8, 75, 25, Material.DARK_OAK_FENCE);
+        rail(w, -8, 75, 13, -8, 75, 25, Material.DARK_OAK_FENCE);
+        rail(w, 8, 75, 13, 8, 75, 25, Material.DARK_OAK_FENCE);
+        stairs(w, 0, 73, 12, 0, 65, 5, Material.STONE_BRICK_STAIRS);
+        castle(w, 0, 64, -25);
+        portalArch(w, -25, 65, 0, Material.PURPLE_CONCRETE, Material.OBSIDIAN);
+        portalArch(w, 25, 65, 0, Material.CRIMSON_PLANKS, Material.BLACKSTONE);
+        portalArch(w, 0, 65, 30, Material.END_STONE_BRICKS, Material.PURPUR_BLOCK);
+        marketStall(w, -18, 65, -13, Material.SPRUCE_PLANKS, Material.GOLD_BLOCK);
+        marketStall(w, -6, 65, -13, Material.DARK_OAK_PLANKS, Material.EMERALD_BLOCK);
+        marketStall(w, 6, 65, -13, Material.SPRUCE_PLANKS, Material.AMETHYST_BLOCK);
+        marketStall(w, 18, 65, -13, Material.DARK_OAK_PLANKS, Material.DIAMOND_BLOCK);
+        crate(w, -18, 65, 15, Material.GOLD_BLOCK);
+        crate(w, -14, 65, 15, Material.AMETHYST_BLOCK);
+        crate(w, 14, 65, 15, Material.DIAMOND_BLOCK);
+        crate(w, 18, 65, 15, Material.EMERALD_BLOCK);
+        trees(w);
+        lamps(w);
+        textPillars(w);
+    }
+
+    private void buildNether(World w) {
+        clearColumn(w, -42, 42, -42, 42, 50, 100);
+        fill(w, -32, 63, -32, 32, 63, 32, Material.BLACKSTONE);
+        fill(w, -29, 64, -29, 29, 64, 29, Material.POLISHED_BLACKSTONE_BRICKS);
+        fill(w, -5, 65, -32, 5, 65, 32, Material.NETHER_BRICKS);
+        fill(w, -32, 65, -5, 32, 65, 5, Material.NETHER_BRICKS);
+        netherGate(w, 0, 65, -22);
+        netherGate(w, -20, 65, 0);
+        netherGate(w, 20, 65, 0);
+        marketStall(w, -12, 65, 13, Material.CRIMSON_PLANKS, Material.GOLD_BLOCK);
+        marketStall(w, 0, 65, 13, Material.WARPED_PLANKS, Material.QUARTZ_BLOCK);
+        marketStall(w, 12, 65, 13, Material.CRIMSON_PLANKS, Material.ANCIENT_DEBRIS);
+        pillars(w, -26, 26, -26, 26, 64, Material.BASALT, Material.GLOWSTONE);
+        fill(w, -4, 72, 12, 4, 72, 20, Material.POLISHED_BLACKSTONE);
+        fill(w, -3, 73, 13, 3, 73, 19, Material.GILDED_BLACKSTONE);
+        lamps(w);
+    }
+
+    private void buildEnd(World w) {
+        clearColumn(w, -42, 42, -42, 42, 50, 100);
+        fill(w, -32, 63, -32, 32, 63, 32, Material.END_STONE_BRICKS);
+        fill(w, -29, 64, -29, 29, 64, 29, Material.PURPUR_BLOCK);
+        fill(w, -5, 65, -32, 5, 65, 32, Material.PURPUR_PILLAR);
+        fill(w, -32, 65, -5, 32, 65, 5, Material.PURPUR_PILLAR);
+        // Arena central cercada para evento futuro do Dragão.
+        fill(w, -12, 65, -12, 12, 65, 12, Material.END_STONE);
+        pillars(w, -10, 10, -10, 10, 66, Material.PURPUR_PILLAR, Material.END_ROD);
+        endGate(w, 0, 66, -23);
+        marketStall(w, -17, 65, 16, Material.PURPUR_BLOCK, Material.GOLD_BLOCK);
+        marketStall(w, 0, 65, 16, Material.PURPUR_BLOCK, Material.AMETHYST_BLOCK);
+        marketStall(w, 17, 65, 16, Material.PURPUR_BLOCK, Material.DIAMOND_BLOCK);
+        fill(w, -4, 73, 13, 4, 73, 21, Material.PURPUR_BLOCK);
+        fill(w, -3, 74, 14, 3, 74, 20, Material.END_STONE_BRICKS);
+        lamps(w);
+    }
+
+    private void castle(World w, int x, int y, int z) {
+        fill(w, x-18,y,z-13,x+18,y+1,z+13,Material.DEEPSLATE_BRICKS);
+        fill(w, x-15,y+2,z-10,x+15,y+13,z+10,Material.STONE_BRICKS);
+        fill(w, x-13,y+3,z-8,x+13,y+12,z+8,Material.MOSSY_STONE_BRICKS);
+        fill(w, x-11,y+3,z-6,x+11,y+11,z+6,Material.AIR);
+        fill(w, x-5,y+2,z+9,x+5,y+9,z+10,Material.DARK_OAK_PLANKS);
+        fill(w, x-3,y+2,z+8,x+3,y+7,z+10,Material.AIR);
+        for (int dx : new int[]{-15,15}) for (int dz : new int[]{-10,10}) {
+            fill(w,x+dx-3,y+2,z+dz-3,x+dx+3,y+18,z+dz+3,Material.STONE_BRICKS);
+            fill(w,x+dx-2,y+19,z+dz-2,x+dx+2,y+19,z+dz+2,Material.DEEPSLATE_TILES);
+            fill(w,x+dx-1,y+20,z+dz-1,x+dx+1,y+22,z+dz+1,Material.PURPLE_CONCRETE);
+            w.getBlockAt(x+dx,y+23,z+dz).setType(Material.GLOWSTONE);
+        }
+        fill(w,x-17,y+14,z-12,x+17,y+14,z+12,Material.DEEPSLATE_TILES);
+        fill(w,x-13,y+15,z-9,x+13,y+15,z+9,Material.PURPLE_CONCRETE);
+        fill(w,x-4,y+9,z+11,x+4,y+9,z+11,Material.GOLD_BLOCK);
+    }
+
+    private void portalArch(World w,int x,int y,int z,Material trim,Material base) {
+        fill(w,x-5,y,z-1,x+5,y+7,z+1,base);
+        fill(w,x-4,y+1,z-1,x+4,y+6,z+1,Material.AIR);
+        fill(w,x-4,y+1,z,x+4,y+6,z,trim);
+        fill(w,x-6,y,z-2,x+6,y,z+2,Material.POLISHED_ANDESITE);
+        fill(w,x-5,y+8,z-1,x+5,y+8,z+1,trim);
+        w.getBlockAt(x-6,y+1,z).setType(Material.LANTERN);
+        w.getBlockAt(x+6,y+1,z).setType(Material.LANTERN);
+    }
+
+    private void netherGate(World w,int x,int y,int z) {
+        portalArch(w,x,y,z,Material.CRIMSON_PLANKS,Material.POLISHED_BLACKSTONE_BRICKS);
+        fill(w,x-3,y+1,z,x+3,y+5,z,Material.MAGMA_BLOCK);
+        fill(w,x-2,y+2,z,x+2,y+4,z,Material.PURPLE_STAINED_GLASS);
+    }
+
+    private void endGate(World w,int x,int y,int z) {
+        portalArch(w,x,y,z,Material.PURPUR_BLOCK,Material.END_STONE_BRICKS);
+        fill(w,x-3,y+1,z,x+3,y+5,z,Material.END_ROD);
+        fill(w,x-2,y+2,z,x+2,y+4,z,Material.PURPLE_STAINED_GLASS);
+    }
+
+    private void marketStall(World w,int x,int y,int z,Material wood,Material accent) {
+        fill(w,x-4,y,z-3,x+4,y,z+3,Material.SMOOTH_STONE);
+        fill(w,x-4,y+1,z-3,x-3,y+4,z-2,wood);
+        fill(w,x+3,y+1,z-3,x+4,y+4,z-2,wood);
+        fill(w,x-4,y+4,z-3,x+4,y+4,z+3,accent);
+        fill(w,x-3,y+2,z-1,x+3,y+3,z+2,Material.AIR);
+        fill(w,x-3,y+1,z+2,x+3,y+1,z+2,wood);
+        w.getBlockAt(x,y+2,z+1).setType(Material.LANTERN);
+        w.getBlockAt(x,y+1,z-1).setType(accent);
+    }
+
+    private void crate(World w,int x,int y,int z,Material m) {
+        fill(w,x-1,y,z-1,x+1,y+2,z+1,Material.DARK_OAK_PLANKS);
+        fill(w,x,y+1,z,x,y+1,z,m);
+        w.getBlockAt(x,y+3,z).setType(Material.LANTERN);
+    }
+
+    private void trees(World w) {
+        for (int[] p : new int[][]{{-32,-24},{32,-24},{-32,24},{32,24},{-24,-32},{24,-32}}) {
+            fill(w,p[0],65,p[1],p[0],70,p[1],Material.SPRUCE_LOG);
+            fill(w,p[0]-3,68,p[1]-3,p[0]+3,72,p[1]+3,Material.SPRUCE_LEAVES);
+            fill(w,p[0]-2,73,p[1]-2,p[0]+2,74,p[1]+2,Material.SPRUCE_LEAVES);
+        }
+    }
+
+    private void lamps(World w) {
+        for (int x=-36;x<=36;x+=12) for (int z=-36;z<=36;z+=12) {
+            if (Math.abs(x)<10 && Math.abs(z)<10) continue;
+            fill(w,x,65,z,x,69,z,Material.DARK_OAK_FENCE);
+            fill(w,x-1,70,z-1,x+1,70,z+1,Material.CHAIN);
+            w.getBlockAt(x,71,z).setType(Material.LANTERN);
+        }
+    }
+
+    private void textPillars(World w) {
+        for (int x : new int[]{-39,39}) for (int z : new int[]{-39,39}) {
+            fill(w,x-1,65,z-1,x+1,75,z+1,Material.STONE_BRICKS);
+            fill(w,x-2,76,z-2,x+2,76,z+2,Material.GOLD_BLOCK);
+            w.getBlockAt(x,77,z).setType(Material.GLOWSTONE);
+        }
+    }
+
+    private void pillars(World w,int minX,int maxX,int minZ,int maxZ,int y,Material body,Material cap) {
+        for(int x=minX;x<=maxX;x+=maxX-minX) for(int z=minZ;z<=maxZ;z+=maxZ-minZ) {
+            fill(w,x-2,y,z-2,x+2,y+12,z+2,body);
+            fill(w,x-3,y+13,z-3,x+3,y+13,z+3,cap);
+        }
+    }
+
+    private void rail(World w,int x1,int y,int z1,int x2,int y2,int z2,Material material) {
+        fill(w,x1,y,z1,x2,y2,z2,material);
+    }
+
+    private void stairs(World w,int x1,int y1,int z1,int x2,int y2,int z2,Material material) {
+        int steps=Math.max(1,y1-y2);
+        for(int i=0;i<=steps;i++) {
+            int y=y1-i, z=z1-i;
+            fill(w,x1-2,y,z,x2+2,y,z+1,material);
+        }
+    }
+
+    private void clearColumn(World w,int minX,int maxX,int minZ,int maxZ,int minY,int maxY) {
+        for(int x=minX;x<=maxX;x++) for(int z=minZ;z<=maxZ;z++)
+            for(int y=minY;y<=maxY;y++) w.getBlockAt(x,y,z).setType(Material.AIR,false);
+    }
+
+    private void fill(World w,int x1,int y1,int z1,int x2,int y2,int z2,Material material) {
+        for(int x=Math.min(x1,x2);x<=Math.max(x1,x2);x++)
+            for(int y=Math.min(y1,y2);y<=Math.max(y1,y2);y++)
+                for(int z=Math.min(z1,z2);z<=Math.max(z1,z2);z++)
+                    w.getBlockAt(x,y,z).setType(material,false);
+    }
+}
