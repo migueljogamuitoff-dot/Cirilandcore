@@ -22,6 +22,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class CirilandCore extends JavaPlugin implements Listener {
     private EconomyMarketKits economyMarketKits;
+    private ClaimsManager claimsManager;
     private static final String RTP_TITLE = color("&8✦ &5Ciriland &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -32,6 +33,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
+        claimsManager = new ClaimsManager(this);
+        Bukkit.getPluginManager().registerEvents(claimsManager, this);
         getLogger().info("CirilandCore ativado.");
     }
 
@@ -43,6 +46,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase();
+        if (name.equals("terreno")) {
+            if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
+            return claimsManager.command(player, args);
+        }
         if (economyMarketKits != null && economyMarketKits.command(sender, command, label, args)) return true;
 
         if (name.equals("ciriland")) {
