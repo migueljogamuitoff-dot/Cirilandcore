@@ -64,3 +64,10 @@ permissions:
     default: op
   ciriland.kit.dono:
     default: false
+
+  ciriland.security.bypass:
+    description: Ignora as verificacoes do anti-cheat e anti-dupe.
+    default: op
+  ciriland.security.alerts:
+    description: Recebe alertas de seguranca do servidor.
+    default: op
