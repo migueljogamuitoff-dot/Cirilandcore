@@ -33,6 +33,12 @@ commands:
     description: Mostra seu saldo.
     usage: /money
     aliases: [saldo]
+  pay:
+    description: Transfere moedas para outro jogador.
+    usage: /pay <jogador> <valor>
+  baltop:
+    description: Mostra os jogadores mais ricos.
+    usage: /baltop
   mercado:
     description: Abre o mercado de jogadores.
     usage: /mercado [vender <preco>|meus]
