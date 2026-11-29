@@ -35,6 +35,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new CirilandScoreboard(this), this);
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
         claimsManager = new ClaimsManager(this);
@@ -333,6 +334,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
                  POWDER_SNOW, SWEET_BERRY_BUSH, WITHER_ROSE, POINTED_DRIPSTONE -> true;
             default -> false;
         };
+    }
+
+    public double getBalance(Player player) {
+        return economyMarketKits == null ? 0.0 : economyMarketKits.balance(player.getUniqueId());
     }
 
     private String prefix() {
