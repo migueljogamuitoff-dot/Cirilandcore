@@ -1,0 +1,28 @@
+name: CirilandCore
+version: '${version}'
+main: br.com.ciriland.core.CirilandCore
+api-version: '26.3'
+author: Ciriland
+description: Plugin principal do servidor Ciriland
+
+commands:
+  spawn:
+    description: Vai para o lobby principal.
+    usage: /spawn
+  netherlobby:
+    description: Vai para o lobby do Nether.
+    usage: /netherlobby
+  endlobby:
+    description: Vai para o lobby do End.
+    usage: /endlobby
+  rtp:
+    description: Abre o menu de teleporte aleatorio.
+    usage: /rtp
+  ciriland:
+    description: Administracao do CirilandCore.
+    usage: /ciriland <setspawn|reload>
+
+permissions:
+  ciriland.admin:
+    description: Permite administrar o CirilandCore.
+    default: op
