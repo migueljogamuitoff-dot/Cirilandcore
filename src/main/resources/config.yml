@@ -77,3 +77,51 @@ world-rules:
     pvp: true
     mobs: true
     build: true
+
+# Loja oficial: materiais, quantidades e preços em moedas do servidor.
+shop:
+  items:
+    terra:
+      material: DIRT
+      amount: 32
+      price: 20
+    pedra:
+      material: STONE
+      amount: 32
+      price: 35
+    madeira:
+      material: OAK_LOG
+      amount: 16
+      price: 45
+    ferro:
+      material: IRON_INGOT
+      amount: 8
+      price: 120
+    ouro:
+      material: GOLD_INGOT
+      amount: 8
+      price: 180
+    diamante:
+      material: DIAMOND
+      amount: 1
+      price: 350
+    comida:
+      material: COOKED_BEEF
+      amount: 16
+      price: 55
+# Valor por unidade ao usar /sell ou /vender. Itens sem preço não podem ser vendidos.
+sell-prices:
+  DIRT: 0.2
+  COBBLESTONE: 0.3
+  OAK_LOG: 1.5
+  SPRUCE_LOG: 1.5
+  BIRCH_LOG: 1.5
+  IRON_INGOT: 8
+  GOLD_INGOT: 12
+  DIAMOND: 35
+  EMERALD: 20
+  COAL: 2
+  WHEAT: 1
+  CARROT: 1
+  POTATO: 1
+  COOKED_BEEF: 2
