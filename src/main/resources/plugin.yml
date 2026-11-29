@@ -22,11 +22,6 @@ commands:
     description: Administracao do CirilandCore.
     usage: /ciriland <setspawn|reload>
 
-permissions:
-  ciriland.admin:
-    description: Permite administrar o CirilandCore.
-    default: op
-
   loja:
     description: Abre a loja do servidor.
     usage: /loja
@@ -44,3 +39,25 @@ permissions:
   kit:
     description: Resgata um kit.
     usage: /kit <nome>
+
+permissions:
+  ciriland.admin:
+    description: Permite administrar o CirilandCore.
+    default: op
+
+  ciriland.kit.inicial:
+    default: true
+  ciriland.kit.comida:
+    default: true
+  ciriland.kit.protecao:
+    default: true
+  ciriland.rank.vip:
+    default: op
+  ciriland.rank.supervip:
+    default: op
+  ciriland.rank.mvp:
+    default: op
+  ciriland.kit.admin:
+    default: op
+  ciriland.kit.dono:
+    default: false
