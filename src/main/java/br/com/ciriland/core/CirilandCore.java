@@ -28,6 +28,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public void onEnable() {
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
+        Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         getLogger().info("CirilandCore ativado.");
     }
 
