@@ -20,7 +20,7 @@ commands:
     usage: /rtp
   ciriland:
     description: Administracao do CirilandCore.
-    usage: /ciriland <setspawn|reload|gerarlobbies>
+    usage: /ciriland <setspawn|reload|gerarlobbies|exportlobbies>
 
   loja:
     description: Abre a loja do servidor.
