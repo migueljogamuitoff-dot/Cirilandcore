@@ -133,3 +133,10 @@ sell-prices:
 claims:
   min-area: 25
   max-area: 10000
+
+# Protecao basica contra hacks e duplicacao.
+# Os limites sao conservadores para reduzir falsos positivos por lag.
+security:
+  max-horizontal-speed: 16.0
+  max-hit-reach: 6.2
+  speed-alert-threshold: 6
