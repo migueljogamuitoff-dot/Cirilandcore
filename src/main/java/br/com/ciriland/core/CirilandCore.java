@@ -33,6 +33,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         saveDefaultConfig();
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
+        Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
         claimsManager = new ClaimsManager(this);
