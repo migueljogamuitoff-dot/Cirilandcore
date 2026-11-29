@@ -55,7 +55,7 @@ public final class LobbyWorldGenerator {
         if (style == 1) buildMain(world);
         else if (style == 2) buildNether(world);
         else buildEnd(world);
-        Location spawn = new Location(world, 0.5, style == 3 ? 75 : 76, 18.5, 180f, 12f);
+        Location spawn = new Location(world, 0.5, style == 1 ? 76 : (style == 2 ? 74 : 75), 18.5, 180f, 12f);
         world.setSpawnLocation(spawn);
         plugin.getConfig().set("spawns." + key + ".set", true);
         plugin.getConfig().set("spawns." + key + ".x", spawn.getX());
