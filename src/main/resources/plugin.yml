@@ -26,3 +26,21 @@ permissions:
   ciriland.admin:
     description: Permite administrar o CirilandCore.
     default: op
+
+  loja:
+    description: Abre a loja do servidor.
+    usage: /loja
+  sell:
+    description: Vende os itens permitidos da sua mao.
+    usage: /sell
+    aliases: [vender]
+  money:
+    description: Mostra seu saldo.
+    usage: /money
+    aliases: [saldo]
+  mercado:
+    description: Abre o mercado de jogadores.
+    usage: /mercado [vender <preco>|meus]
+  kit:
+    description: Resgata um kit.
+    usage: /kit <nome>
