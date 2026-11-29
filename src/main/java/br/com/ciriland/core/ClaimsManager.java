@@ -48,7 +48,10 @@ public final class ClaimsManager implements Listener {
             case "criar" -> create(p);
             case "deletar", "apagar" -> delete(p);
             case "info" -> info(p);
-            default -> p.sendMessage(prefix() + "&cUse /terreno [criar|deletar|info].");
+            case "convidar" -> invite(p, args);
+            case "aceitar" -> accept(p);
+            case "sair" -> leave(p);
+            default -> p.sendMessage(prefix() + "&cUse /terreno [criar|deletar|info|convidar|aceitar|sair].");
         }
         return true;
     }
@@ -99,6 +102,7 @@ public final class ClaimsManager implements Listener {
         String id=UUID.randomUUID().toString(), path="claims."+id;
         data.set(path+".owner",p.getUniqueId().toString()); data.set(path+".world",a.getWorld().getName());
         data.set(path+".minX",minX); data.set(path+".maxX",maxX); data.set(path+".minZ",minZ); data.set(path+".maxZ",maxZ);
+        data.set(path+".members", java.util.List.of());
         save(); p.sendMessage(prefix()+"&aTerreno criado e protegido com sucesso!");
     }
 
@@ -128,9 +132,55 @@ public final class ClaimsManager implements Listener {
         return null;
     }
 
+    private void invite(Player p, String[] args) {
+        if (args.length < 2) { p.sendMessage(prefix()+"&cUse /terreno convidar <jogador>."); return; }
+        String id=findClaim(p.getLocation());
+        if (id==null || !p.getUniqueId().toString().equals(data.getString("claims."+id+".owner"))) {
+            p.sendMessage(prefix()+"&cVocê precisa estar no seu terreno para convidar."); return;
+        }
+        Player target=Bukkit.getPlayerExact(args[1]);
+        if (target==null || target.equals(p)) { p.sendMessage(prefix()+"&cJogador não encontrado ou inválido."); return; }
+        data.set("invites."+target.getUniqueId()+"."+id, true);
+        save();
+        target.sendMessage(prefix()+"&aVocê recebeu convite para entrar no terreno de &f"+p.getName()+"&a. Use /terreno aceitar.");
+        p.sendMessage(prefix()+"&aConvite enviado para &f"+target.getName()+".");
+    }
+
+    private void accept(Player p) {
+        if (data.getConfigurationSection("invites."+p.getUniqueId())==null) {
+            p.sendMessage(prefix()+"&cVocê não tem convites pendentes."); return;
+        }
+        String id=data.getConfigurationSection("invites."+p.getUniqueId()).getKeys(false).stream().findFirst().orElse(null);
+        if (id==null || !data.contains("claims."+id)) {
+            p.sendMessage(prefix()+"&cEste convite não é mais válido."); return;
+        }
+        java.util.List<String> members=data.getStringList("claims."+id+".members");
+        String uuid=p.getUniqueId().toString();
+        if (!members.contains(uuid)) members.add(uuid);
+        data.set("claims."+id+".members",members);
+        data.set("invites."+p.getUniqueId(),null);
+        save();
+        p.sendMessage(prefix()+"&aVocê agora é membro deste terreno.");
+    }
+
+    private void leave(Player p) {
+        String id=findClaim(p.getLocation());
+        if (id==null) { p.sendMessage(prefix()+"&cVocê não está em um terreno."); return; }
+        java.util.List<String> members=data.getStringList("claims."+id+".members");
+        if (!members.remove(p.getUniqueId().toString())) {
+            p.sendMessage(prefix()+"&cVocê não é membro deste terreno."); return;
+        }
+        data.set("claims."+id+".members",members);
+        save();
+        p.sendMessage(prefix()+"&aVocê saiu do terreno.");
+    }
+
     private boolean canBuild(Player p, Location l) {
         String id=findClaim(l);
-        return id==null || p.getUniqueId().toString().equals(data.getString("claims."+id+".owner"));
+        if (id==null) return true;
+        String uuid=p.getUniqueId().toString();
+        return uuid.equals(data.getString("claims."+id+".owner"))
+            || data.getStringList("claims."+id+".members").contains(uuid);
     }
     @EventHandler(ignoreCancelled=true) public void breakBlock(BlockBreakEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) { e.setCancelled(true); deny(e.getPlayer(),e.getBlock()); } }
     @EventHandler(ignoreCancelled=true) public void placeBlock(BlockPlaceEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) { e.setCancelled(true); deny(e.getPlayer(),e.getBlock()); } }
