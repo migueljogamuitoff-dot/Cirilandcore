@@ -318,7 +318,7 @@ public final class EconomyMarketKits implements Listener {
         for (ItemStack leftover : leftovers.values()) p.getWorld().dropItemNaturally(p.getLocation(), leftover);
     }
     private ItemStack named(Material m, String name, List<String> lore) { ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(color(name)); meta.setLore(lore.stream().map(EconomyMarketKits::color).toList()); i.setItemMeta(meta); return i; }
-    private double balance(UUID id) { return economy.getDouble("balances." + id, 0); }
+    double balance(UUID id) { return economy.getDouble("balances." + id, 0); }
     private void addBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, balance(id) + amount)); save(economy, economyFile); }
     private void setBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, amount)); }
     private boolean saveChecked(YamlConfiguration y, File f) {
