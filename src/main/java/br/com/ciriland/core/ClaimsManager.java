@@ -132,8 +132,8 @@ public final class ClaimsManager implements Listener {
         String id=findClaim(l);
         return id==null || p.getUniqueId().toString().equals(data.getString("claims."+id+".owner"));
     }
-    @EventHandler(ignoreCancelled=true) public void breakBlock(BlockBreakEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e.getBlock()); }
-    @EventHandler(ignoreCancelled=true) public void placeBlock(BlockPlaceEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e.getBlock()); }
+    @EventHandler(ignoreCancelled=true) public void breakBlock(BlockBreakEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) { e.setCancelled(true); deny(e.getPlayer(),e.getBlock()); } }
+    @EventHandler(ignoreCancelled=true) public void placeBlock(BlockPlaceEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) { e.setCancelled(true); deny(e.getPlayer(),e.getBlock()); } }
     @EventHandler(ignoreCancelled=true) public void bucketEmpty(PlayerBucketEmptyEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) {e.setCancelled(true); e.getPlayer().sendMessage(prefix()+"&cVocê não pode fazer isso neste terreno.");} }
     @EventHandler(ignoreCancelled=true) public void bucketFill(PlayerBucketFillEvent e) { if(isSurvival(e.getBlock().getWorld())&&!canBuild(e.getPlayer(),e.getBlock().getLocation())) {e.setCancelled(true); e.getPlayer().sendMessage(prefix()+"&cVocê não pode fazer isso neste terreno.");} }
     @EventHandler(ignoreCancelled=true) public void interact(PlayerInteractEvent e) {
