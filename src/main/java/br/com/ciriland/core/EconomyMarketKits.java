@@ -1,0 +1,214 @@
+package br.com.ciriland.core;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+
+public final class EconomyMarketKits implements Listener {
+    private final CirilandCore plugin;
+    private final File economyFile, marketFile;
+    private YamlConfiguration economy, market;
+    private static final String SHOP = color("&8✦ &5Ciriland &8- &dLoja");
+    private static final String MARKET = color("&8✦ &5Ciriland &8- &dMercado");
+    private static final String TAG = color("&0CIRILAND_");
+
+    public EconomyMarketKits(CirilandCore plugin) {
+        this.plugin = plugin;
+        economyFile = new File(plugin.getDataFolder(), "economy.yml");
+        marketFile = new File(plugin.getDataFolder(), "market.yml");
+        economy = YamlConfiguration.loadConfiguration(economyFile);
+        market = YamlConfiguration.loadConfiguration(marketFile);
+    }
+
+    public boolean command(CommandSender sender, Command command, String label, String[] args) {
+        String name = command.getName().toLowerCase();
+        if (name.equals("money") || name.equals("saldo")) {
+            if (!(sender instanceof Player p)) return true;
+            p.sendMessage(prefix() + "&aSeu saldo: &e" + balance(p.getUniqueId()) + " moedas.");
+            return true;
+        }
+        if (name.equals("loja")) {
+            if (sender instanceof Player p) openShop(p);
+            return true;
+        }
+        if (name.equals("sell") || name.equals("vender")) {
+            if (sender instanceof Player p) sellHand(p);
+            return true;
+        }
+        if (name.equals("mercado")) {
+            if (!(sender instanceof Player p)) return true;
+            if (args.length >= 2 && args[0].equalsIgnoreCase("vender")) {
+                try { createListing(p, Double.parseDouble(args[1])); }
+                catch (NumberFormatException ex) { p.sendMessage(prefix() + "&cUse /mercado vender <preço>."); }
+            } else if (args.length >= 1 && args[0].equalsIgnoreCase("meus")) {
+                openMarket(p, true);
+            } else openMarket(p, false);
+            return true;
+        }
+        if (name.equals("kit")) {
+            if (sender instanceof Player p) giveKit(p, args);
+            return true;
+        }
+        return false;
+    }
+
+    private void openShop(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, SHOP);
+        int slot = 10;
+        for (String key : plugin.getConfig().getConfigurationSection("shop.items").getKeys(false)) {
+            Material mat = Material.matchMaterial(plugin.getConfig().getString("shop.items." + key + ".material", "STONE"));
+            if (mat == null) continue;
+            int amount = plugin.getConfig().getInt("shop.items." + key + ".amount", 1);
+            double price = plugin.getConfig().getDouble("shop.items." + key + ".price", 10);
+            ItemStack item = new ItemStack(mat, Math.max(1, Math.min(amount, mat.getMaxStackSize())));
+            ItemMeta meta = item.getItemMeta();
+            meta.setDisplayName(color("&f" + key.replace('_', ' ')));
+            meta.setLore(List.of(color("&7Preço: &e" + price + " moedas"), TAG + "SHOP:" + key));
+            item.setItemMeta(meta);
+            inv.setItem(slot++, item);
+            if (slot == 17 || slot == 26 || slot == 35 || slot == 44) slot += 2;
+            if (slot >= 53) break;
+        }
+        p.openInventory(inv);
+    }
+
+    private void sellHand(Player p) {
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        if (hand.getType().isAir()) { p.sendMessage(prefix() + "&cSegure o item que deseja vender."); return; }
+        String key = hand.getType().name();
+        double unit = plugin.getConfig().getDouble("sell-prices." + key, 0);
+        if (unit <= 0) { p.sendMessage(prefix() + "&cEsse item não pode ser vendido."); return; }
+        int amount = hand.getAmount();
+        hand.setAmount(0);
+        double total = unit * amount;
+        addBalance(p.getUniqueId(), total);
+        p.sendMessage(prefix() + "&aVocê vendeu &f" + amount + "x " + key + " &apor &e" + total + " moedas.");
+    }
+
+    private void openMarket(Player p, boolean own) {
+        Inventory inv = Bukkit.createInventory(null, 54, MARKET);
+        int slot = 0;
+        for (String id : market.getConfigurationSection("listings") == null ? List.<String>of() : market.getConfigurationSection("listings").getKeys(false)) {
+            String path = "listings." + id;
+            UUID seller;
+            try { seller = UUID.fromString(market.getString(path + ".seller")); } catch (Exception ex) { continue; }
+            if (own && !seller.equals(p.getUniqueId())) continue;
+            if (!own && seller.equals(p.getUniqueId())) continue;
+            ItemStack item = market.getItemStack(path + ".item");
+            if (item == null) continue;
+            ItemStack display = item.clone();
+            ItemMeta meta = display.getItemMeta();
+            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+            lore.add(color("&7Vendedor: &f" + Bukkit.getOfflinePlayer(seller).getName()));
+            lore.add(color("&7Preço: &e" + market.getDouble(path + ".price") + " moedas"));
+            lore.add(TAG + "MARKET:" + id);
+            meta.setLore(lore); display.setItemMeta(meta);
+            if (slot < 54) inv.setItem(slot++, display);
+        }
+        if (slot == 0) inv.setItem(22, named(Material.BARRIER, "&cNenhum anúncio encontrado", List.of("&7Use /mercado vender <preço>.")));
+        p.openInventory(inv);
+    }
+
+    private void createListing(Player p, double price) {
+        if (price <= 0 || price > 100000000) { p.sendMessage(prefix() + "&cPreço inválido."); return; }
+        ItemStack hand = p.getInventory().getItemInMainHand();
+        if (hand.getType().isAir()) { p.sendMessage(prefix() + "&cSegure o item que deseja anunciar."); return; }
+        String id = UUID.randomUUID().toString();
+        market.set("listings." + id + ".seller", p.getUniqueId().toString());
+        market.set("listings." + id + ".price", price);
+        market.set("listings." + id + ".item", hand.clone());
+        save(market, marketFile);
+        p.getInventory().setItemInMainHand(null);
+        p.sendMessage(prefix() + "&aAnúncio publicado no mercado por &e" + price + " moedas&a.");
+    }
+
+    @EventHandler
+    public void click(InventoryClickEvent e) {
+        if (!(e.getWhoClicked() instanceof Player p)) return;
+        String title = e.getView().getTitle();
+        if (!title.equals(SHOP) && !title.equals(MARKET)) return;
+        e.setCancelled(true);
+        ItemStack clicked = e.getCurrentItem();
+        if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
+        String tag = clicked.getItemMeta().getLore().stream().filter(s -> s.startsWith(TAG)).findFirst().orElse("");
+        if (title.equals(SHOP) && tag.startsWith(TAG + "SHOP:")) {
+            String key = tag.substring((TAG + "SHOP:").length());
+            String path = "shop.items." + key;
+            Material mat = Material.matchMaterial(plugin.getConfig().getString(path + ".material", "STONE"));
+            int amount = plugin.getConfig().getInt(path + ".amount", 1);
+            double price = plugin.getConfig().getDouble(path + ".price", 10);
+            if (mat == null || balance(p.getUniqueId()) < price) { p.sendMessage(prefix() + "&cSaldo insuficiente."); return; }
+            if (p.getInventory().firstEmpty() == -1) { p.sendMessage(prefix() + "&cSeu inventário está cheio."); return; }
+            addBalance(p.getUniqueId(), -price);
+            p.getInventory().addItem(new ItemStack(mat, amount));
+            p.sendMessage(prefix() + "&aCompra realizada!");
+        } else if (title.equals(MARKET) && tag.startsWith(TAG + "MARKET:")) {
+            String id = tag.substring((TAG + "MARKET:").length());
+            String path = "listings." + id;
+            if (!market.contains(path)) return;
+            UUID seller;
+            try { seller = UUID.fromString(market.getString(path + ".seller")); } catch (Exception ex) { return; }
+            double price = market.getDouble(path + ".price");
+            ItemStack item = market.getItemStack(path + ".item");
+            if (seller.equals(p.getUniqueId()) || item == null || balance(p.getUniqueId()) < price || p.getInventory().firstEmpty() == -1) {
+                p.sendMessage(prefix() + "&cNão foi possível comprar este anúncio."); return;
+            }
+            addBalance(p.getUniqueId(), -price);
+            addBalance(seller, price);
+            p.getInventory().addItem(item);
+            market.set(path, null); save(market, marketFile);
+            p.sendMessage(prefix() + "&aItem comprado com sucesso!");
+            openMarket(p, false);
+        }
+    }
+
+    private void giveKit(Player p, String[] args) {
+        if (args.length == 0) { p.sendMessage(prefix() + "&eKits: inicial, comida, protecao, vip, supervip, mvp, admin, dono"); return; }
+        String kit = args[0].toLowerCase();
+        String permission = switch (kit) {
+            case "inicial", "comida", "protecao" -> "ciriland.kit." + kit;
+            case "vip" -> "ciriland.rank.vip";
+            case "supervip" -> "ciriland.rank.supervip";
+            case "mvp" -> "ciriland.rank.mvp";
+            case "admin" -> "ciriland.kit.admin";
+            case "dono" -> "ciriland.kit.dono";
+            default -> null;
+        };
+        if (permission == null) { p.sendMessage(prefix() + "&cKit não encontrado."); return; }
+        if (!p.hasPermission(permission)) { p.sendMessage(prefix() + "&cVocê não tem acesso a esse kit."); return; }
+        switch (kit) {
+            case "inicial" -> { give(p, Material.STONE_SWORD, 1); give(p, Material.STONE_PICKAXE, 1); give(p, Material.STONE_AXE, 1); give(p, Material.BREAD, 16); }
+            case "comida" -> { give(p, Material.COOKED_BEEF, 32); give(p, Material.GOLDEN_CARROT, 16); }
+            case "protecao" -> { ItemStack shovel = named(Material.GOLDEN_SHOVEL, "&6Pá de Proteção", List.of("&7Clique esquerdo: posição 1", "&7Clique direito: posição 2")); shovel = new ItemStack(Material.GOLDEN_SHOVEL); ItemMeta m=shovel.getItemMeta(); m.setDisplayName(color("&6Pá de Proteção")); m.setLore(List.of(color("&7Clique esquerdo: posição 1"),color("&7Clique direito: posição 2"))); shovel.setItemMeta(m); p.getInventory().addItem(shovel); }
+            case "vip" -> { give(p, Material.IRON_INGOT, 32); give(p, Material.GOLDEN_APPLE, 2); give(p, Material.DIAMOND, 4); }
+            case "supervip" -> { give(p, Material.GOLD_INGOT, 32); give(p, Material.GOLDEN_APPLE, 4); give(p, Material.DIAMOND, 8); give(p, Material.ENDER_PEARL, 8); }
+            case "mvp" -> { give(p, Material.DIAMOND, 16); give(p, Material.EXPERIENCE_BOTTLE, 32); give(p, Material.ENCHANTED_GOLDEN_APPLE, 1); }
+            case "admin" -> { give(p, Material.DIAMOND_BLOCK, 8); give(p, Material.NETHERITE_INGOT, 2); }
+            case "dono" -> { give(p, Material.NETHERITE_BLOCK, 4); give(p, Material.BEACON, 1); }
+        }
+        p.sendMessage(prefix() + "&aKit &f" + kit + " &arecebido!");
+    }
+
+    private void give(Player p, Material m, int amount) { p.getInventory().addItem(new ItemStack(m, amount)); }
+    private ItemStack named(Material m, String name, List<String> lore) { ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(color(name)); meta.setLore(lore.stream().map(EconomyMarketKits::color).toList()); i.setItemMeta(meta); return i; }
+    private double balance(UUID id) { return economy.getDouble("balances." + id, 0); }
+    private void addBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, balance(id) + amount)); save(economy, economyFile); }
+    private void save(YamlConfiguration y, File f) { try { y.save(f); } catch (Exception ex) { plugin.getLogger().severe("Falha ao salvar " + f.getName() + ": " + ex.getMessage()); } }
+    private String prefix() { return color(plugin.getConfig().getString("messages.prefix", "&8[&5Ciriland&8] &r")); }
+    private static String color(String s) { return ChatColor.translateAlternateColorCodes('&', s == null ? "" : s); }
+}
