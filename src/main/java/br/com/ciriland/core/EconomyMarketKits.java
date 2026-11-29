@@ -129,11 +129,18 @@ public final class EconomyMarketKits implements Listener {
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (hand.getType().isAir()) { p.sendMessage(prefix() + "&cSegure o item que deseja anunciar."); return; }
         String id = UUID.randomUUID().toString();
+        ItemStack offered = hand.clone();
+        // Remove primeiro do inventário para evitar duplicação em queda durante a gravação.
+        p.getInventory().setItemInMainHand(null);
         market.set("listings." + id + ".seller", p.getUniqueId().toString());
         market.set("listings." + id + ".price", price);
-        market.set("listings." + id + ".item", hand.clone());
-        save(market, marketFile);
-        p.getInventory().setItemInMainHand(null);
+        market.set("listings." + id + ".item", offered);
+        if (!saveChecked(market, marketFile)) {
+            market.set("listings." + id, null);
+            p.getInventory().setItemInMainHand(offered);
+            p.sendMessage(prefix() + "&cNão foi possível salvar o anúncio. Seu item foi devolvido.");
+            return;
+        }
         p.sendMessage(prefix() + "&aAnúncio publicado no mercado por &e" + price + " moedas&a.");
     }
 
@@ -168,10 +175,23 @@ public final class EconomyMarketKits implements Listener {
             if (seller.equals(p.getUniqueId()) || item == null || balance(p.getUniqueId()) < price || p.getInventory().firstEmpty() == -1) {
                 p.sendMessage(prefix() + "&cNão foi possível comprar este anúncio."); return;
             }
-            addBalance(p.getUniqueId(), -price);
-            addBalance(seller, price);
+            // Remove o anúncio e persiste antes de transferir saldo/item para impedir recompra após crash.
+            market.set(path, null);
+            if (!saveChecked(market, marketFile)) {
+                market.set(path + ".seller", seller.toString());
+                market.set(path + ".price", price);
+                market.set(path + ".item", item);
+                p.sendMessage(prefix() + "&cFalha ao concluir a compra. Tente novamente.");
+                return;
+            }
+            setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
+            setBalance(seller, balance(seller) + price);
+            if (!saveChecked(economy, economyFile)) {
+                plugin.getLogger().severe("Falha ao salvar economia após compra de mercado " + id);
+                p.sendMessage(prefix() + "&cFalha ao salvar a economia. Avise a administração.");
+                return;
+            }
             p.getInventory().addItem(item);
-            market.set(path, null); save(market, marketFile);
             p.sendMessage(prefix() + "&aItem comprado com sucesso!");
             openMarket(p, false);
         }
@@ -208,7 +228,12 @@ public final class EconomyMarketKits implements Listener {
     private ItemStack named(Material m, String name, List<String> lore) { ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(color(name)); meta.setLore(lore.stream().map(EconomyMarketKits::color).toList()); i.setItemMeta(meta); return i; }
     private double balance(UUID id) { return economy.getDouble("balances." + id, 0); }
     private void addBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, balance(id) + amount)); save(economy, economyFile); }
-    private void save(YamlConfiguration y, File f) { try { y.save(f); } catch (Exception ex) { plugin.getLogger().severe("Falha ao salvar " + f.getName() + ": " + ex.getMessage()); } }
+    private void setBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, amount)); }
+    private boolean saveChecked(YamlConfiguration y, File f) {
+        try { y.save(f); return true; }
+        catch (Exception ex) { plugin.getLogger().severe("Falha ao salvar " + f.getName() + ": " + ex.getMessage()); return false; }
+    }
+    private void save(YamlConfiguration y, File f) { saveChecked(y, f); }
     private String prefix() { return color(plugin.getConfig().getString("messages.prefix", "&8[&5Ciriland&8] &r")); }
     private static String color(String s) { return ChatColor.translateAlternateColorCodes('&', s == null ? "" : s); }
 }
