@@ -9,7 +9,11 @@ worlds:
   nether: "world_nether"
   end: "world_the_end"
 
-# Se as coordenadas nao forem configuradas, o plugin usa o ponto de spawn do mundo.
+# Todos entram e renascem no lobby principal. Defina o ponto panoramico com /ciriland setspawn principal.
+spawn:
+  main-lobby-on-join: true
+  main-lobby-on-respawn: true
+
 spawns:
   main-lobby:
     set: false
