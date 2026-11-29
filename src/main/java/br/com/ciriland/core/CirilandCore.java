@@ -25,6 +25,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class CirilandCore extends JavaPlugin implements Listener {
     private EconomyMarketKits economyMarketKits;
     private ClaimsManager claimsManager;
+    private LobbyWorldGenerator lobbyWorldGenerator;
     private static final String RTP_TITLE = color("&8✦ &5Ciriland &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -37,6 +38,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
         claimsManager = new ClaimsManager(this);
+        lobbyWorldGenerator = new LobbyWorldGenerator(this);
         Bukkit.getPluginManager().registerEvents(claimsManager, this);
         getLogger().info("CirilandCore ativado.");
     }
@@ -82,6 +84,14 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length == 1 && args[0].equalsIgnoreCase("gerarlobbies")) {
+            sender.sendMessage(prefix() + color("&eCriando somente os lobbies que ainda não existem..."));
+            int created = lobbyWorldGenerator.generateMissing();
+            sender.sendMessage(prefix() + color("&aProcesso concluído. Mundos novos gerados: &f" + created
+                + "&a. Mundos já existentes foram preservados."));
+            return true;
+        }
+
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
             reloadConfig();
             sender.sendMessage(prefix() + color("&aConfiguracao recarregada."));
@@ -114,6 +124,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         sender.sendMessage(prefix() + color("&eComandos:"));
         sender.sendMessage(color("&f/ciriland setspawn <principal|nether|end>"));
         sender.sendMessage(color("&f/ciriland reload"));
+        sender.sendMessage(color("&f/ciriland gerarlobbies"));
         return true;
     }
 
