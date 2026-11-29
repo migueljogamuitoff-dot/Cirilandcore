@@ -204,7 +204,7 @@ public final class LobbyWorldGenerator {
         for (int x=-36;x<=36;x+=12) for (int z=-36;z<=36;z+=12) {
             if (Math.abs(x)<10 && Math.abs(z)<10) continue;
             fill(w,x,65,z,x,69,z,Material.DARK_OAK_FENCE);
-            fill(w,x-1,70,z-1,x+1,70,z+1,Material.CHAIN);
+            fill(w,x-1,70,z-1,x+1,70,z+1,Material.IRON_BARS);
             w.getBlockAt(x,71,z).setType(Material.LANTERN);
         }
     }
