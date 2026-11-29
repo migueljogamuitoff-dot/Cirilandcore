@@ -68,8 +68,6 @@ public final class EconomyMarketKits implements Listener {
         }
         if (name.equals("baltop")) {
             if (!(sender instanceof Player p)) return true;
-            List<Map.Entry<String, Object>> entries = new ArrayList<>(economy.getValues(false).entrySet());
-            entries.removeIf(entry -> !entry.getKey().equals("balances") || !(entry.getValue() instanceof java.util.Map));
             List<String> lines = new ArrayList<>();
             if (economy.getConfigurationSection("balances") != null) {
                 for (String id : economy.getConfigurationSection("balances").getKeys(false)) {
@@ -113,7 +111,12 @@ public final class EconomyMarketKits implements Listener {
     private void openShop(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, SHOP);
         int slot = 10;
-        for (String key : plugin.getConfig().getConfigurationSection("shop.items").getKeys(false)) {
+        org.bukkit.configuration.ConfigurationSection shopItems = plugin.getConfig().getConfigurationSection("shop.items");
+        if (shopItems == null) {
+            p.sendMessage(prefix() + "&cA loja ainda não foi configurada.");
+            return;
+        }
+        for (String key : shopItems.getKeys(false)) {
             Material mat = Material.matchMaterial(plugin.getConfig().getString("shop.items." + key + ".material", "STONE"));
             if (mat == null) continue;
             int amount = plugin.getConfig().getInt("shop.items." + key + ".amount", 1);
@@ -210,9 +213,15 @@ public final class EconomyMarketKits implements Listener {
             int amount = plugin.getConfig().getInt(path + ".amount", 1);
             double price = plugin.getConfig().getDouble(path + ".price", 10);
             if (mat == null || balance(p.getUniqueId()) < price) { p.sendMessage(prefix() + "&cSaldo insuficiente."); return; }
-            if (p.getInventory().firstEmpty() == -1) { p.sendMessage(prefix() + "&cSeu inventário está cheio."); return; }
-            addBalance(p.getUniqueId(), -price);
-            p.getInventory().addItem(new ItemStack(mat, amount));
+            ItemStack purchase = new ItemStack(mat, Math.max(1, Math.min(amount, mat.getMaxStackSize())));
+            if (!canFit(p, purchase)) { p.sendMessage(prefix() + "&cNão há espaço suficiente no inventário."); return; }
+            setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
+            if (!saveChecked(economy, economyFile)) {
+                setBalance(p.getUniqueId(), balance(p.getUniqueId()) + price);
+                p.sendMessage(prefix() + "&cFalha ao salvar a compra.");
+                return;
+            }
+            p.getInventory().addItem(purchase);
             p.sendMessage(prefix() + "&aCompra realizada!");
         } else if (title.equals(MARKET) && tag.startsWith(TAG + "MARKET:")) {
             String id = tag.substring((TAG + "MARKET:").length());
@@ -222,7 +231,7 @@ public final class EconomyMarketKits implements Listener {
             try { seller = UUID.fromString(market.getString(path + ".seller")); } catch (Exception ex) { return; }
             double price = market.getDouble(path + ".price");
             ItemStack item = market.getItemStack(path + ".item");
-            if (seller.equals(p.getUniqueId()) || item == null || balance(p.getUniqueId()) < price || p.getInventory().firstEmpty() == -1) {
+            if (seller.equals(p.getUniqueId()) || item == null || balance(p.getUniqueId()) < price || !canFit(p, item)) {
                 p.sendMessage(prefix() + "&cNão foi possível comprar este anúncio."); return;
             }
             // Remove o anúncio e persiste antes de transferir saldo/item para impedir recompra após crash.
@@ -237,8 +246,14 @@ public final class EconomyMarketKits implements Listener {
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
             setBalance(seller, balance(seller) + price);
             if (!saveChecked(economy, economyFile)) {
-                plugin.getLogger().severe("Falha ao salvar economia após compra de mercado " + id);
-                p.sendMessage(prefix() + "&cFalha ao salvar a economia. Avise a administração.");
+                setBalance(p.getUniqueId(), balance(p.getUniqueId()) + price);
+                setBalance(seller, balance(seller) - price);
+                saveChecked(economy, economyFile);
+                market.set(path + ".seller", seller.toString());
+                market.set(path + ".price", price);
+                market.set(path + ".item", item);
+                saveChecked(market, marketFile);
+                p.sendMessage(prefix() + "&cFalha ao salvar a economia. A compra foi cancelada.");
                 return;
             }
             p.getInventory().addItem(item);
@@ -285,7 +300,23 @@ public final class EconomyMarketKits implements Listener {
         p.sendMessage(prefix() + "&aKit &f" + kit + " &arecebido!");
     }
 
-    private void give(Player p, Material m, int amount) { p.getInventory().addItem(new ItemStack(m, amount)); }
+    private boolean canFit(Player p, ItemStack item) {
+        int remaining = item.getAmount();
+        for (ItemStack content : p.getInventory().getStorageContents()) {
+            if (content == null || content.getType().isAir()) {
+                remaining -= item.getMaxStackSize();
+            } else if (content.isSimilar(item)) {
+                remaining -= Math.max(0, content.getMaxStackSize() - content.getAmount());
+            }
+            if (remaining <= 0) return true;
+        }
+        return remaining <= 0;
+    }
+    private void give(Player p, Material m, int amount) {
+        ItemStack item = new ItemStack(m, amount);
+        java.util.Map<Integer, ItemStack> leftovers = p.getInventory().addItem(item);
+        for (ItemStack leftover : leftovers.values()) p.getWorld().dropItemNaturally(p.getLocation(), leftover);
+    }
     private ItemStack named(Material m, String name, List<String> lore) { ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(color(name)); meta.setLore(lore.stream().map(EconomyMarketKits::color).toList()); i.setItemMeta(meta); return i; }
     private double balance(UUID id) { return economy.getDouble("balances." + id, 0); }
     private void addBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, balance(id) + amount)); save(economy, economyFile); }
