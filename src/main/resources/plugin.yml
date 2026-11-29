@@ -47,7 +47,7 @@ commands:
     usage: /kit <nome>
   terreno:
     description: Cria e gerencia proteções no Survival.
-    usage: /terreno [criar|deletar|info]
+    usage: /terreno [criar|deletar|info|convidar|aceitar|sair]
 
 permissions:
   ciriland.admin:
