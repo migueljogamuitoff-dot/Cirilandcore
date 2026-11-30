@@ -50,13 +50,14 @@ public final class ClaimsManager implements Listener {
             return true;
         }
         switch (args[0].toLowerCase()) {
+            case "menu" -> openMenu(p);
             case "criar" -> create(p);
             case "deletar", "apagar" -> delete(p);
             case "info" -> info(p);
             case "convidar" -> invite(p, args);
             case "aceitar" -> accept(p);
             case "sair" -> leave(p);
-            default -> p.sendMessage(prefix() + "&cUse /terreno [criar|deletar|info|convidar|aceitar|sair].");
+            default -> p.sendMessage(prefix() + "&cUse /terreno [menu|criar|deletar|info|convidar|aceitar|sair].");
         }
         return true;
     }
