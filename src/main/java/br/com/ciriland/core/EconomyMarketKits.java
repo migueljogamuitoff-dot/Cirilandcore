@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -26,6 +27,7 @@ public final class EconomyMarketKits implements Listener {
     private YamlConfiguration economy, market;
     private static final String SHOP = color("&8✦ &5Ciriland &8- &dLoja");
     private static final String MARKET = color("&8✦ &5Ciriland &8- &dMercado");
+    private static final String SELL = color("&8✦ &5Ciriland &8- &dVender itens");
     private static final String TAG = color("&0CIRILAND_");
 
     public EconomyMarketKits(CirilandCore plugin) {
@@ -34,6 +36,7 @@ public final class EconomyMarketKits implements Listener {
         marketFile = new File(plugin.getDataFolder(), "market.yml");
         economy = YamlConfiguration.loadConfiguration(economyFile);
         market = YamlConfiguration.loadConfiguration(marketFile);
+        initializePrices();
     }
 
     public boolean command(CommandSender sender, Command command, String label, String[] args) {
@@ -84,11 +87,11 @@ public final class EconomyMarketKits implements Listener {
             return true;
         }
         if (name.equals("loja")) {
-            if (sender instanceof Player p) openShop(p);
+            if (sender instanceof Player p) openShop(p, 0);
             return true;
         }
         if (name.equals("sell") || name.equals("vender")) {
-            if (sender instanceof Player p) sellHand(p);
+            if (sender instanceof Player p) openSell(p);
             return true;
         }
         if (name.equals("mercado")) {
@@ -108,49 +111,102 @@ public final class EconomyMarketKits implements Listener {
         return false;
     }
 
-    private void openShop(Player p) {
-        Inventory inv = Bukkit.createInventory(null, 54, SHOP);
-        int slot = 10;
-        org.bukkit.configuration.ConfigurationSection shopItems = plugin.getConfig().getConfigurationSection("shop.items");
-        if (shopItems == null) {
-            p.sendMessage(prefix() + "&cA loja ainda não foi configurada.");
-            return;
+
+    private void initializePrices() {
+        boolean changed = false;
+        for (Material m : Material.values()) {
+            if (!m.isItem() || m.isAir()) continue;
+            if (!plugin.getConfig().contains("shop.prices." + m.name())) {
+                plugin.getConfig().set("shop.prices." + m.name(), defaultPrice(m)); changed = true;
+            }
+            if (!plugin.getConfig().contains("sell-prices." + m.name())) {
+                plugin.getConfig().set("sell-prices." + m.name(), Math.max(0.1, defaultPrice(m) * 0.35)); changed = true;
+            }
         }
-        for (String key : shopItems.getKeys(false)) {
-            Material mat = Material.matchMaterial(plugin.getConfig().getString("shop.items." + key + ".material", "STONE"));
-            if (mat == null) continue;
-            int amount = plugin.getConfig().getInt("shop.items." + key + ".amount", 1);
-            double price = plugin.getConfig().getDouble("shop.items." + key + ".price", 10);
-            ItemStack item = new ItemStack(mat, Math.max(1, Math.min(amount, mat.getMaxStackSize())));
+        if (changed) plugin.saveConfig();
+    }
+
+    private double defaultPrice(Material m) {
+        String n = m.name();
+        if (n.contains("NETHERITE") || n.contains("ELYTRA") || n.contains("DRAGON_EGG") || n.contains("TOTEM") || n.contains("BEACON") || n.contains("ENCHANTED_GOLDEN_APPLE")) return 25000;
+        if (n.contains("DIAMOND") || n.contains("EMERALD") || n.contains("ANCIENT_DEBRIS") || n.contains("SHULKER") || n.contains("TRIDENT") || n.contains("HEAVY_CORE")) return 2500;
+        if (n.contains("GOLD") || n.contains("IRON") || n.contains("EXPERIENCE") || n.contains("ENDER")) return 350;
+        if (n.contains("SPAWN_EGG") || n.contains("COMMAND") || n.contains("BARRIER") || n.contains("BEDROCK")) return 50000;
+        if (n.contains("LOG") || n.contains("PLANK") || n.contains("STONE") || n.contains("WOOD")) return 12;
+        if (n.contains("BEEF") || n.contains("PORK") || n.contains("CHICKEN") || n.contains("BREAD") || n.contains("CARROT") || n.contains("POTATO")) return 18;
+        if (n.contains("SWORD") || n.contains("PICKAXE") || n.contains("AXE") || n.contains("HELMET") || n.contains("CHESTPLATE") || n.contains("LEGGINGS") || n.contains("BOOTS")) return 900;
+        if (m == Material.ENCHANTED_BOOK) return 5000;
+        return 35;
+    }
+
+    private double shopPrice(Material m) {
+        return Math.max(0.01, plugin.getConfig().getDouble("shop.prices." + m.name(), defaultPrice(m)));
+    }
+    private double sellPrice(Material m) {
+        return Math.max(0, plugin.getConfig().getDouble("sell-prices." + m.name(), Math.max(0.1, defaultPrice(m) * 0.35)));
+    }
+
+    private void openShop(Player p, int page) {
+        List<Material> all = new ArrayList<>();
+        for (Material m : Material.values()) if (m.isItem() && !m.isAir()) all.add(m);
+        all.sort((x,y) -> x.name().compareTo(y.name()));
+        int pages = Math.max(1, (all.size() + 44) / 45);
+        page = Math.max(0, Math.min(page, pages - 1));
+        Inventory inv = Bukkit.createInventory(null, 54, SHOP + " &8(" + (page + 1) + "/" + pages + ")");
+        int end = Math.min(all.size(), (page + 1) * 45);
+        for (int i = page * 45; i < end; i++) {
+            Material m = all.get(i);
+            ItemStack item = new ItemStack(m);
             ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName(color("&f" + key.replace('_', ' ')));
-            meta.setLore(List.of(color("&7Preço: &e" + price + " moedas"), TAG + "SHOP:" + key));
+            meta.setDisplayName(color("&f" + m.name().replace('_', ' ').toLowerCase()));
+            meta.setLore(List.of(color("&7Preço: &e" + shopPrice(m) + " moedas"), color("&aClique para comprar"), TAG + "CATALOG:" + m.name()));
             item.setItemMeta(meta);
-            inv.setItem(slot++, item);
-            if (slot == 17 || slot == 26 || slot == 35 || slot == 44) slot += 2;
-            if (slot >= 53) break;
+            inv.setItem(i - page * 45, item);
         }
+        if (page > 0) inv.setItem(45, named(Material.ARROW, "&ePágina anterior", List.of("&7Voltar")));
+        inv.setItem(49, named(Material.BOOK, "&dCatálogo", List.of("&7" + all.size() + " itens disponíveis")));
+        if (page + 1 < pages) inv.setItem(53, named(Material.ARROW, "&ePróxima página", List.of("&7Avançar")));
         p.openInventory(inv);
     }
 
-    private void sellHand(Player p) {
-        ItemStack hand = p.getInventory().getItemInMainHand();
-        if (hand.getType().isAir()) { p.sendMessage(prefix() + "&cSegure o item que deseja vender."); return; }
-        String key = hand.getType().name();
-        double unit = plugin.getConfig().getDouble("sell-prices." + key, 0);
-        if (unit <= 0) { p.sendMessage(prefix() + "&cEsse item não pode ser vendido."); return; }
-        int amount = hand.getAmount();
-        double total = unit * amount;
-        ItemStack sold = hand.clone();
-        p.getInventory().setItemInMainHand(null);
+    private void openSell(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, SELL);
+        ItemStack[] contents = p.getInventory().getStorageContents();
+        int shown = 0;
+        for (int slot = 0; slot < contents.length && shown < 45; slot++) {
+            ItemStack stack = contents[slot];
+            if (stack == null || stack.getType().isAir()) continue;
+            ItemStack display = stack.clone();
+            ItemMeta meta = display.getItemMeta();
+            List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+            lore.add(color("&7Valor da pilha: &e" + (sellPrice(stack.getType()) * stack.getAmount()) + " moedas"));
+            lore.add(color("&aClique para vender a pilha"));
+            lore.add(TAG + "SELL:" + slot);
+            meta.setLore(lore); display.setItemMeta(meta);
+            inv.setItem(shown++, display);
+        }
+        if (shown == 0) inv.setItem(22, named(Material.BARRIER, "&cInventário vazio", List.of("&7Não há itens para vender.")));
+        p.openInventory(inv);
+    }
+
+    private void sellSlot(Player p, int slot) {
+        ItemStack[] contents = p.getInventory().getStorageContents();
+        if (slot < 0 || slot >= contents.length) return;
+        ItemStack stack = contents[slot];
+        if (stack == null || stack.getType().isAir()) return;
+        double unit = sellPrice(stack.getType());
+        if (unit <= 0) { p.sendMessage(prefix() + "&cEste item não pode ser vendido."); return; }
+        ItemStack backup = stack.clone();
+        double total = unit * backup.getAmount();
+        p.getInventory().setItem(slot, null);
         setBalance(p.getUniqueId(), balance(p.getUniqueId()) + total);
         if (!saveChecked(economy, economyFile)) {
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - total);
-            p.getInventory().setItemInMainHand(sold);
-            p.sendMessage(prefix() + "&cFalha ao salvar a venda. Seus itens foram devolvidos.");
-            return;
+            p.getInventory().setItem(slot, backup);
+            p.sendMessage(prefix() + "&cFalha ao salvar. Item devolvido."); return;
         }
-        p.sendMessage(prefix() + "&aVocê vendeu &f" + amount + "x " + key + " &apor &e" + total + " moedas.");
+        p.sendMessage(prefix() + "&aVenda concluída: &e" + total + " moedas.");
+        openSell(p);
     }
 
     private void openMarket(Player p, boolean own) {
@@ -201,12 +257,35 @@ public final class EconomyMarketKits implements Listener {
     public void click(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
         String title = e.getView().getTitle();
-        if (!title.equals(SHOP) && !title.equals(MARKET)) return;
+        if (title.equals(SELL)) {
+            e.setCancelled(true);
+            ItemStack item = e.getCurrentItem();
+            if (e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize() || item == null || !item.hasItemMeta() || item.getItemMeta().getLore() == null) return;
+            String sellTag = item.getItemMeta().getLore().stream().filter(x -> x.startsWith(TAG + "SELL:")).findFirst().orElse("");
+            if (sellTag.startsWith(TAG + "SELL:")) try { sellSlot(p, Integer.parseInt(sellTag.substring((TAG + "SELL:").length()))); } catch (NumberFormatException ignored) {}
+            return;
+        }
+        if (!title.startsWith(SHOP) && !title.equals(MARKET)) return;
         e.setCancelled(true);
         ItemStack clicked = e.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
         String tag = clicked.getItemMeta().getLore().stream().filter(s -> s.startsWith(TAG)).findFirst().orElse("");
-        if (title.equals(SHOP) && tag.startsWith(TAG + "SHOP:")) {
+        if (title.startsWith(SHOP) && (e.getRawSlot() == 45 || e.getRawSlot() == 53)) {
+            int current = 0;
+            try { int open = title.lastIndexOf('('), slash = title.lastIndexOf('/'); current = Integer.parseInt(title.substring(open + 1, slash).trim()) - 1; } catch (Exception ignored) {}
+            openShop(p, Math.max(0, current + (e.getRawSlot() == 53 ? 1 : -1)));
+        } else if (title.startsWith(SHOP) && tag.startsWith(TAG + "CATALOG:")) {
+            Material mat = Material.matchMaterial(tag.substring((TAG + "CATALOG:").length()));
+            if (mat == null || !mat.isItem()) return;
+            double price = shopPrice(mat);
+            ItemStack purchase = new ItemStack(mat);
+            if (balance(p.getUniqueId()) < price) { p.sendMessage(prefix() + "&cSaldo insuficiente."); return; }
+            if (!canFit(p, purchase)) { p.sendMessage(prefix() + "&cInventário cheio."); return; }
+            setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
+            if (!saveChecked(economy, economyFile)) { setBalance(p.getUniqueId(), balance(p.getUniqueId()) + price); p.sendMessage(prefix() + "&cFalha ao salvar a compra."); return; }
+            p.getInventory().addItem(purchase);
+            p.sendMessage(prefix() + "&aCompra realizada por &e" + price + " moedas&a.");
+        } else if (title.equals(SHOP) && tag.startsWith(TAG + "SHOP:")) {
             String key = tag.substring((TAG + "SHOP:").length());
             String path = "shop.items." + key;
             Material mat = Material.matchMaterial(plugin.getConfig().getString(path + ".material", "STONE"));
@@ -260,6 +339,12 @@ public final class EconomyMarketKits implements Listener {
             p.sendMessage(prefix() + "&aItem comprado com sucesso!");
             openMarket(p, false);
         }
+    }
+
+    @EventHandler
+    public void drag(InventoryDragEvent e) {
+        String title = e.getView().getTitle();
+        if (title.equals(SELL) || title.startsWith(SHOP) || title.equals(MARKET)) e.setCancelled(true);
     }
 
     private void giveKit(Player p, String[] args) {
