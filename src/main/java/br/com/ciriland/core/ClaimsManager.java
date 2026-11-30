@@ -19,6 +19,8 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.inventory.ItemStack;
@@ -30,6 +32,8 @@ public final class ClaimsManager implements Listener {
     private final YamlConfiguration data;
     private final Map<UUID, Location> pos1 = new HashMap<>(), pos2 = new HashMap<>();
     private static final String SHOVEL = color("&6Pá de Proteção");
+    private static final String MENU = color("&8✦ &5Ciriland &8- &dTerrenos");
+    private static final String MENU_TAG = color("&0CIRILAND_CLAIM:");
 
     public ClaimsManager(CirilandCore plugin) {
         this.plugin = plugin;
@@ -42,6 +46,7 @@ public final class ClaimsManager implements Listener {
             p.sendMessage(prefix() + "&e/terreno criar &7- cria sua proteção");
             p.sendMessage(prefix() + "&e/terreno deletar &7- remove sua proteção atual");
             p.sendMessage(prefix() + "&e/terreno info &7- mostra o dono da área");
+            p.sendMessage(prefix() + "&e/terreno menu &7- abre o menu de proteção");
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -69,7 +74,7 @@ public final class ClaimsManager implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void select(PlayerInteractEvent e) {
-        if (e.getClickedBlock() == null || !holdingShovel(e.getPlayer())) return;
+        if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || e.getClickedBlock() == null || !holdingShovel(e.getPlayer())) return;
         Player p = e.getPlayer();
         if (!isSurvival(p.getWorld())) { p.sendMessage(prefix() + "&cA pá só funciona no Survival principal."); e.setCancelled(true); return; }
         if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
@@ -80,6 +85,41 @@ public final class ClaimsManager implements Listener {
             pos2.put(p.getUniqueId(), e.getClickedBlock().getLocation());
             p.sendMessage(prefix() + "&aSegundo ponto selecionado: &f" + coords(e.getClickedBlock()));
             e.setCancelled(true);
+        }
+    }
+
+    private void openMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, MENU);
+        inv.setItem(10, menuItem(org.bukkit.Material.GOLDEN_SHOVEL, "&6Selecionar terreno", "&7Esquerdo: ponto 1 | Direito: ponto 2"));
+        inv.setItem(12, menuItem(org.bukkit.Material.EMERALD_BLOCK, "&aCriar proteção", "&7Cria usando os dois pontos selecionados."));
+        inv.setItem(14, menuItem(org.bukkit.Material.MAP, "&eInformações", "&7Mostra o dono da área atual."));
+        inv.setItem(16, menuItem(org.bukkit.Material.BARRIER, "&cRemover proteção", "&7Remove seu terreno atual."));
+        p.openInventory(inv);
+    }
+
+    private ItemStack menuItem(org.bukkit.Material material, String title, String lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(color(title));
+        meta.setLore(java.util.List.of(color(lore), MENU_TAG + material.name()));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    @EventHandler
+    public void menuClick(InventoryClickEvent e) {
+        if (!MENU.equals(e.getView().getTitle())) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player p) || e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()) return;
+        ItemStack item = e.getCurrentItem();
+        if (item == null || !item.hasItemMeta() || item.getItemMeta().getLore() == null) return;
+        String tag = item.getItemMeta().getLore().stream().filter(line -> line.startsWith(MENU_TAG)).findFirst().orElse("");
+        if (!tag.startsWith(MENU_TAG)) return;
+        switch (tag.substring(MENU_TAG.length())) {
+            case "GOLDEN_SHOVEL" -> p.sendMessage(prefix() + "&eUse a pá dourada: clique esquerdo para o ponto 1 e direito para o ponto 2.");
+            case "EMERALD_BLOCK" -> { p.closeInventory(); create(p); }
+            case "MAP" -> { p.closeInventory(); info(p); }
+            case "BARRIER" -> { p.closeInventory(); delete(p); }
         }
     }
 
