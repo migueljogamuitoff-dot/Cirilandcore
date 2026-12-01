@@ -28,6 +28,9 @@ public final class SpawnerManager implements Listener {
     private final Map<UUID,List<ItemStack>> overflow = new HashMap<>();
     private final Map<UUID,String> pendingClose = new HashMap<>();
     private static final String SHOP = color("&8Loja de Spawners");
+    private static final String CATEGORY_MENU = color("&8Categorias de Spawners");
+    private static final String PRODUCTS_MENU = color("&8Spawners disponíveis");
+    private final NamespacedKey profileKey, itemCountKey;
     private static final String MENU = color("&8Gerenciar Spawner");
     private static final String STORAGE = color("&8Armazenamento do Spawner");
     private static final EntityType[] TYPES = {
@@ -45,6 +48,27 @@ public final class SpawnerManager implements Listener {
         EntityType.IRON_GOLEM
     };
     private static final EntityType[] BOSSES = {EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.WARDEN};
+    private record Profile(String id,String category,String label,EntityType entity,Material drop,int min,int max,double price) { }
+    private static final List<Profile> PROFILES=List.of(
+        new Profile("WOOD_GOLEM","RESOURCES","Golem de Madeira",EntityType.IRON_GOLEM,Material.OAK_LOG,2,4,12000),
+        new Profile("COAL_GOLEM","RESOURCES","Golem de Carvão",EntityType.IRON_GOLEM,Material.COAL,3,6,22000),
+        new Profile("COPPER_GOLEM","RESOURCES","Golem de Cobre",EntityType.IRON_GOLEM,Material.COPPER_INGOT,2,4,38000),
+        new Profile("IRON_GOLEM","RESOURCES","Golem de Ferro",EntityType.IRON_GOLEM,Material.IRON_INGOT,2,4,65000),
+        new Profile("REDSTONE_GOLEM","RESOURCES","Golem de Redstone",EntityType.IRON_GOLEM,Material.REDSTONE,4,8,82000),
+        new Profile("LAPIS_GOLEM","RESOURCES","Golem de Lápis-Lazúli",EntityType.IRON_GOLEM,Material.LAPIS_LAZULI,3,6,110000),
+        new Profile("GOLD_GOLEM","RESOURCES","Golem de Ouro",EntityType.IRON_GOLEM,Material.GOLD_INGOT,1,3,180000),
+        new Profile("EMERALD_GOLEM","RESOURCES","Golem de Esmeralda",EntityType.IRON_GOLEM,Material.EMERALD,1,2,420000),
+        new Profile("DIAMOND_GOLEM","RESOURCES","Golem de Diamante",EntityType.IRON_GOLEM,Material.DIAMOND,1,2,850000),
+        new Profile("NETHERITE_GOLEM","RESOURCES","Golem de Netherita",EntityType.IRON_GOLEM,Material.NETHERITE_INGOT,1,1,5000000),
+        new Profile("CHICKEN","FOOD","Galinha",EntityType.CHICKEN,Material.COOKED_CHICKEN,1,3,7000),
+        new Profile("COW","FOOD","Vaca",EntityType.COW,Material.COOKED_BEEF,2,4,11000),
+        new Profile("PIG","FOOD","Porco",EntityType.PIG,Material.COOKED_PORKCHOP,2,4,11000),
+        new Profile("SHEEP","FOOD","Ovelha",EntityType.SHEEP,Material.COOKED_MUTTON,2,4,12500),
+        new Profile("BREAD","FOOD","Produtor de Pão",EntityType.COW,Material.BREAD,1,3,85000),
+        new Profile("APPLE","FOOD","Produtor de Maçãs",EntityType.COW,Material.APPLE,1,3,140000),
+        new Profile("GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada",EntityType.COW,Material.GOLDEN_APPLE,1,1,850000),
+        new Profile("ENCHANTED_GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada Encantada",EntityType.COW,Material.ENCHANTED_GOLDEN_APPLE,1,1,6500000)
+    );
 
     public SpawnerManager(CirilandCore plugin, EconomyMarketKits economy) {
         this.plugin=plugin; this.economy=economy;
@@ -56,6 +80,8 @@ public final class SpawnerManager implements Listener {
         stackKey=new NamespacedKey(plugin,"twsmp_mob_stack");
         dropKey=new NamespacedKey(plugin,"twsmp_spawner_drop");
         holoKey=new NamespacedKey(plugin,"twsmp_spawner_hologram");
+        profileKey=new NamespacedKey(plugin,"twsmp_spawner_profile");
+        itemCountKey=new NamespacedKey(plugin,"twsmp_spawner_item_count");
         Bukkit.getScheduler().runTaskTimer(plugin,this::spawnTick,100L,200L);
     }
     private static String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
@@ -80,35 +106,42 @@ public final class SpawnerManager implements Listener {
     private boolean isBoss(EntityType t){for(EntityType b:BOSSES)if(t==b)return true;return false;}
     private boolean valid(EntityType t){return t!=null&&!isBoss(t)&&t.isAlive()&&t.isSpawnable()&&t.getEntityClass()!=null&&LivingEntity.class.isAssignableFrom(t.getEntityClass());}
     private String label(EntityType t){String[] words=t.name().toLowerCase(Locale.ROOT).split("_");StringBuilder b=new StringBuilder();for(String w:words){if(b.length()>0)b.append(' ');b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}return b.toString();}
-    private double price(EntityType t){
-        for(int i=0;i<TYPES.length;i++)if(TYPES[i]==t)return Math.round(1800.0*Math.pow(1.12,i));
-        return 25000.0;
-    }
+    private Profile profile(String id){for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(id))return p;return null;}
+    private EntityType entityType(String id){Profile p=profile(id);if(p!=null)return p.entity();try{return EntityType.valueOf(id);}catch(Exception ignored){return EntityType.ZOMBIE;}}
+    private double price(String id){Profile p=profile(id);if(p!=null)return p.price();try{int i=Arrays.asList(TYPES).indexOf(EntityType.valueOf(id));return Math.max(1800,Math.round(1800.0*Math.pow(1.12,Math.max(0,i))));}catch(Exception ignored){return 25000.0;}}
     public void openShop(Player p){
-        Inventory inv=Bukkit.createInventory(null,54,SHOP);
-        int slot=0;
-        for(EntityType t:TYPES){
-            if(!valid(t))continue;
-            Material m=Material.SPAWNER;
-            inv.setItem(slot++,icon(m,"&eSpawner de "+label(t),List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",price(t))+" moedas","&aClique para comprar"),"BUY:"+t.name()));
-            if(slot>=45)break;
-        }
-        inv.setItem(49,icon(Material.GOLD_INGOT,"&6Seu saldo",List.of("&7"+String.format(Locale.US,"%,.0f",economy.balance(p.getUniqueId()))+" moedas"),"NONE"));
-        inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
-        p.openInventory(inv);
+        Inventory inv=Bukkit.createInventory(null,27,CATEGORY_MENU);
+        inv.setItem(11,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Golems de madeira, carvão e minérios","&7Golem de netherita é o mais caro","&eClique para abrir"),"CAT:RESOURCES"));
+        inv.setItem(15,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Galinha, vaca, porco e ovelha","&7Pão, maçãs e maçãs douradas","&eClique para abrir"),"CAT:FOOD"));
+        inv.setItem(22,icon(Material.GOLD_INGOT,"&6Seu saldo",List.of("&7"+String.format(Locale.US,"%,.0f",economy.balance(p.getUniqueId()))+" moedas"),"NONE"));
+        inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
-    private ItemStack spawnerItem(EntityType type){
+    private void openCategory(Player p,String category){
+        Inventory inv=Bukkit.createInventory(null,54,PRODUCTS_MENU);int slot=0;
+        for(Profile profile:PROFILES)if(profile.category().equals(category))
+            inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profile.label(),
+                List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",profile.price())+" moedas",
+                    "&7Drops por unidade: &f"+profile.min()+"-"+profile.max()+"x "+label(profile.drop().name()),
+                    "&7Uma entidade representa toda a pilha","&aClique para comprar"),"BUY:"+profile.id()));
+        inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
+        inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
+    }
+    private ItemStack spawnerItem(String type,int count){
         ItemStack item=new ItemStack(Material.SPAWNER);ItemMeta meta=item.getItemMeta();
-        meta.setDisplayName(color("&eSpawner de "+label(type)));
-        meta.setLore(List.of(color("&7Coloque para gerar mobs empilhados"),color("&0TWSMP_SPAWNER_ITEM:"+type.name())));
-        meta.getPersistentDataContainer().set(itemKey,PersistentDataType.STRING,type.name());item.setItemMeta(meta);return item;
+        meta.setDisplayName(color("&eSpawner de "+(profile(type)==null?label(entityType(type)):profile(type).label())+" &7X"+count));
+        meta.setLore(List.of(color("&7Quantidade empilhada: &f"+count),color("&0TWSMP_SPAWNER_ITEM:"+type)));
+        meta.getPersistentDataContainer().set(itemKey,PersistentDataType.STRING,type);
+        meta.getPersistentDataContainer().set(profileKey,PersistentDataType.STRING,type);
+        meta.getPersistentDataContainer().set(itemCountKey,PersistentDataType.INTEGER,Math.max(1,count));
+        item.setItemMeta(meta);return item;
     }
-    private void buy(Player p,EntityType type){
-        if(!valid(type))return;double cost=price(type);
+    private void buy(Player p,String type){
+        EntityType mob=entityType(type);if(profile(type)==null&&!valid(mob))return;
+        double cost=price(type);
         if(!economy.withdrawBalance(p.getUniqueId(),cost)){p.sendMessage(color("&cSaldo insuficiente. Custa "+String.format(Locale.US,"%,.0f",cost)+" moedas."));return;}
-        Map<Integer,ItemStack> left=p.getInventory().addItem(spawnerItem(type));
+        Map<Integer,ItemStack> left=p.getInventory().addItem(spawnerItem(type,1));
         for(ItemStack item:left.values())p.getWorld().dropItemNaturally(p.getLocation(),item);
-        p.sendMessage(color("&aVocê comprou um Spawner de "+label(type)+"!"));
+        p.sendMessage(color("&aVocê comprou um Spawner de "+(profile(type)==null?label(mob):profile(type).label())+"!"));
     }
     @EventHandler(ignoreCancelled=true)
     public void place(BlockPlaceEvent e){
