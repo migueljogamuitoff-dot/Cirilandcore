@@ -187,7 +187,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             };
 
             if (key == null) {
-                sender.sendMessage(prefix() + color("&cUse: /ciriland setspawn <principal|nether|end>"));
+                sender.sendMessage(prefix() + color("&cUse: /theworld setspawn <principal|nether|end>"));
                 return true;
             }
 
@@ -197,10 +197,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         }
 
         sender.sendMessage(prefix() + color("&eComandos:"));
-        sender.sendMessage(color("&f/ciriland setspawn <principal|nether|end>"));
-        sender.sendMessage(color("&f/ciriland reload"));
-        sender.sendMessage(color("&f/ciriland gerarlobbies"));
-        sender.sendMessage(color("&f/ciriland exportlobbies"));
+        sender.sendMessage(color("&f/theworld setspawn <principal|nether|end>"));
+        sender.sendMessage(color("&f/theworld reload"));
+        sender.sendMessage(color("&f/theworld gerarlobbies"));
+        sender.sendMessage(color("&f/theworld exportlobbies"));
         return true;
     }
 
