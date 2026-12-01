@@ -358,8 +358,8 @@ public final class PetManager implements Listener {
         if (isOwner(player)) { openOwnerForms(player); return; }
         Inventory inv = Bukkit.createInventory(null, 54, PET_SKINS);
         inv.setItem(4, icon(Material.NETHER_STAR, "&d&lTHE WORLD SMP — SKINS DE PET",
-            List.of("&7Compre uma skin permanente para seu pet", "&7Cada skin ativa a habilidade especial daquela espécie",
-                "&7VIP: mini Wither Boss | SuperVIP: mini Warden"), "HEADER"));
+            List.of("&7Compre skins permanentes para seu pet", "&7Cada skin aumenta a inteligência da conta",
+                "&7Inteligência atual: &e" + intelligence(player) + "/10", "&7VIP: mini Wither Boss | SuperVIP: mini Warden"), "HEADER"));
         Material[] icons = {Material.ZOMBIE_HEAD, Material.SKELETON_SKULL, Material.SPIDER_EYE,
             Material.BONE, Material.SWEET_BERRIES, Material.HONEYCOMB, Material.GUNPOWDER,
             Material.BLAZE_ROD, Material.IRON_BLOCK, Material.ENDER_PEARL};
