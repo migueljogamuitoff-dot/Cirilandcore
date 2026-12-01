@@ -214,6 +214,13 @@ public final class EconomyMarketKits implements Listener {
 
     private boolean isShopMaterial(Material material) {
         if (material == null || material.isAir() || !material.isItem()) return false;
+        String name = material.name();
+        if (name.endsWith("_SPAWN_EGG") || name.equals("EGG") || name.equals("TURTLE_EGG")
+            || name.equals("ELYTRA") || name.equals("BEACON") || name.equals("DRAGON_EGG")
+            || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER") || name.equals("VAULT")
+            || name.equals("TOTEM_OF_UNDYING") || name.equals("ENCHANTED_GOLDEN_APPLE")
+            || name.equals("MACE") || name.equals("TRIDENT") || name.startsWith("NETHERITE_")
+            || name.equals("END_CRYSTAL") || name.equals("NETHER_STAR")) return false;
         return switch (material) {
             case BEDROCK, BARRIER, COMMAND_BLOCK, CHAIN_COMMAND_BLOCK, REPEATING_COMMAND_BLOCK,
                  COMMAND_BLOCK_MINECART, STRUCTURE_BLOCK, STRUCTURE_VOID, JIGSAW, LIGHT,
@@ -629,13 +636,15 @@ public final class EconomyMarketKits implements Listener {
             case "dono" -> "ciriland.kit.dono";
             default -> null;
         };
-        boolean ownerAccess = kit.equals("dono") && (p.hasPermission("ciriland.kit.dono")
+        boolean ownerAccess = kit.equals("dono") && (p.getName().equalsIgnoreCase("Cirilo01")
+            || p.hasPermission("ciriland.kit.dono")
             || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin"));
         if (permission == null) { p.sendMessage(prefix() + color("&cKit não encontrado.")); return; }
         if (!ownerAccess && !p.hasPermission(permission)) {
             p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return;
         }
         long cooldown = plugin.getConfig().getLong("kits.cooldown-seconds", 86400);
+        if (ownerAccess) cooldown = 0L;
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
@@ -646,55 +655,55 @@ public final class EconomyMarketKits implements Listener {
         }
         switch (kit) {
             case "inicial" -> {
-                giveArmor(p, Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS, 1, 1);
-                giveEnchanted(p, Material.STONE_SWORD, 1, "sharpness:1", "unbreaking:1");
-                giveEnchanted(p, Material.IRON_PICKAXE, 1, "efficiency:1", "unbreaking:1");
-                giveEnchanted(p, Material.IRON_AXE, 1, "efficiency:1", "unbreaking:1");
-                give(p, Material.BREAD, 24);
-                give(p, Material.COOKED_BEEF, 16);
+                giveArmor(p, kit, Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS, 1, 1);
+                giveKitEnchanted(p, kit, Material.STONE_SWORD, 1, "sharpness:1", "unbreaking:1");
+                giveKitEnchanted(p, kit, Material.IRON_PICKAXE, 1, "efficiency:1", "unbreaking:1");
+                giveKitEnchanted(p, kit, Material.IRON_AXE, 1, "efficiency:1", "unbreaking:1");
+                giveKitItem(p, Material.BREAD, 24);
+                giveKitItem(p, Material.COOKED_BEEF, 16);
             }
-            case "comida" -> { give(p, Material.COOKED_BEEF, 32); give(p, Material.GOLDEN_CARROT, 16); }
+            case "comida" -> { giveKitItem(p, Material.COOKED_BEEF, 32); giveKitItem(p, Material.GOLDEN_CARROT, 16); }
             case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
             case "vip" -> {
-                giveArmor(p, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
-                giveEnchanted(p, Material.DIAMOND_SWORD, 1, "sharpness:3", "unbreaking:2", "fire_aspect:1", "looting:2");
-                giveEnchanted(p, Material.DIAMOND_PICKAXE, 1, "efficiency:3", "unbreaking:2", "fortune:2");
-                giveEnchanted(p, Material.DIAMOND_AXE, 1, "efficiency:3", "unbreaking:2");
-                give(p, Material.GOLDEN_APPLE, 8);
-                give(p, Material.ENDER_PEARL, 8);
-                give(p, Material.TOTEM_OF_UNDYING, 1);
+                giveArmor(p, kit, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
+                giveKitEnchanted(p, kit, Material.DIAMOND_SWORD, 1, "sharpness:3", "unbreaking:2", "fire_aspect:1", "looting:2");
+                giveKitEnchanted(p, kit, Material.DIAMOND_PICKAXE, 1, "efficiency:3", "unbreaking:2", "fortune:2");
+                giveKitEnchanted(p, kit, Material.DIAMOND_AXE, 1, "efficiency:3", "unbreaking:2");
+                giveKitItem(p, Material.GOLDEN_APPLE, 8);
+                giveKitItem(p, Material.ENDER_PEARL, 8);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 1);
             }
             case "supervip" -> {
-                giveArmor(p, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
-                giveEnchanted(p, Material.NETHERITE_SWORD, 1, "sharpness:5", "unbreaking:3", "fire_aspect:2", "looting:3", "mending:1");
-                giveEnchanted(p, Material.NETHERITE_PICKAXE, 1, "efficiency:5", "unbreaking:3", "fortune:3", "mending:1");
-                giveEnchanted(p, Material.NETHERITE_AXE, 1, "efficiency:5", "unbreaking:3", "mending:1");
-                giveEnchanted(p, Material.MACE, 1, "density:4", "wind_burst:2", "unbreaking:3", "mending:1");
-                giveEnchanted(p, Material.TRIDENT, 1, "impaling:5", "loyalty:3", "channeling:1", "unbreaking:3", "mending:1");
-                give(p, Material.SHULKER_BOX, 1);
-                give(p, Material.TOTEM_OF_UNDYING, 2);
-                give(p, Material.GOLDEN_APPLE, 16);
-                give(p, Material.ENDER_PEARL, 16);
+                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
+                giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:5", "unbreaking:3", "fire_aspect:2", "looting:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:5", "unbreaking:3", "fortune:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.MACE, 1, "density:4", "wind_burst:2", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:5", "loyalty:3", "channeling:1", "unbreaking:3", "mending:1");
+                giveKitItem(p, Material.SHULKER_BOX, 1);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 2);
+                giveKitItem(p, Material.GOLDEN_APPLE, 16);
+                giveKitItem(p, Material.ENDER_PEARL, 16);
             }
             case "dono" -> {
-                giveArmor(p, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
-                giveEnchanted(p, Material.NETHERITE_SWORD, 1, "sharpness:7", "unbreaking:5", "fire_aspect:3", "looting:5", "mending:1");
-                giveEnchanted(p, Material.NETHERITE_PICKAXE, 1, "efficiency:7", "unbreaking:5", "fortune:5", "mending:1");
-                giveEnchanted(p, Material.NETHERITE_AXE, 1, "efficiency:7", "unbreaking:5", "sharpness:6", "mending:1");
-                giveEnchanted(p, Material.NETHERITE_SHOVEL, 1, "efficiency:7", "unbreaking:5", "silk_touch:1", "mending:1");
-                giveEnchanted(p, Material.NETHERITE_HOE, 1, "efficiency:7", "unbreaking:5", "fortune:5", "mending:1");
-                giveEnchanted(p, Material.MACE, 1, "density:7", "wind_burst:4", "breach:5", "unbreaking:5", "mending:1");
-                giveEnchanted(p, Material.TRIDENT, 1, "impaling:7", "loyalty:5", "channeling:1", "unbreaking:5", "mending:1");
-                giveEnchanted(p, Material.BOW, 1, "power:7", "punch:3", "flame:1", "infinity:1", "unbreaking:5");
-                giveEnchanted(p, Material.CROSSBOW, 1, "quick_charge:4", "multishot:1", "piercing:6", "unbreaking:5", "mending:1");
-                giveEnchanted(p, Material.ELYTRA, 1, "unbreaking:5", "mending:1");
-                give(p, Material.SHULKER_BOX, 3);
-                give(p, Material.TOTEM_OF_UNDYING, 8);
-                give(p, Material.ENCHANTED_GOLDEN_APPLE, 16);
-                give(p, Material.GOLDEN_APPLE, 32);
-                give(p, Material.ENDER_PEARL, 32);
-                give(p, Material.NETHERITE_BLOCK, 8);
-                give(p, Material.BEACON, 2);
+                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
+                giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:7", "unbreaking:5", "fire_aspect:3", "looting:5", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:7", "unbreaking:5", "fortune:5", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:7", "unbreaking:5", "sharpness:6", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:7", "unbreaking:5", "silk_touch:1", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:7", "unbreaking:5", "fortune:5", "mending:1");
+                giveKitEnchanted(p, kit, Material.MACE, 1, "density:7", "wind_burst:4", "breach:5", "unbreaking:5", "mending:1");
+                giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:7", "loyalty:5", "channeling:1", "unbreaking:5", "mending:1");
+                giveKitEnchanted(p, kit, Material.BOW, 1, "power:7", "punch:3", "flame:1", "infinity:1", "unbreaking:5");
+                giveKitEnchanted(p, kit, Material.CROSSBOW, 1, "quick_charge:4", "multishot:1", "piercing:6", "unbreaking:5", "mending:1");
+                giveKitEnchanted(p, kit, Material.ELYTRA, 1, "unbreaking:5", "mending:1");
+                giveKitItem(p, Material.SHULKER_BOX, 3);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 8);
+                giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 16);
+                giveKitItem(p, Material.GOLDEN_APPLE, 32);
+                giveKitItem(p, Material.ENDER_PEARL, 32);
+                giveKitItem(p, Material.NETHERITE_BLOCK, 8);
+                giveKitItem(p, Material.BEACON, 2);
             }
         }
         economy.set(cooldownPath, now + cooldown);
@@ -702,18 +711,39 @@ public final class EconomyMarketKits implements Listener {
         p.sendMessage(prefix() + color("&aKit &f") + kit + " &arecebido!");
     }
 
-    private void giveArmor(Player p, Material helmet, Material chestplate, Material leggings, Material boots,
+    private void giveArmor(Player p, String kit, Material helmet, Material chestplate, Material leggings, Material boots,
                            int protection, int durability) {
-        giveEnchanted(p, helmet, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "respiration:3", "aqua_affinity:1");
-        giveEnchanted(p, chestplate, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "thorns:2");
-        giveEnchanted(p, leggings, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "swift_sneak:3");
-        giveEnchanted(p, boots, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "feather_falling:4", "depth_strider:3", "soul_speed:3");
+        giveKitEnchanted(p, kit, helmet, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "respiration:3", "aqua_affinity:1");
+        giveKitEnchanted(p, kit, chestplate, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "thorns:2");
+        giveKitEnchanted(p, kit, leggings, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "swift_sneak:3");
+        giveKitEnchanted(p, kit, boots, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "feather_falling:4", "depth_strider:3", "soul_speed:3");
     }
 
-    private void giveEnchanted(Player p, Material material, int amount, String... enchantments) {
+    private String kitPrefix(String kit) {
+        return switch (kit) {
+            case "inicial" -> "&8[&aINICIANTE&8] ";
+            case "vip" -> "&8[&eVIP&8] ";
+            case "supervip" -> "&8[&6SUPERVIP&8] ";
+            default -> "&8[&dDONO&8] ";
+        };
+    }
+
+    private void giveKitItem(Player p, Material material, int amount, String kit) {
+        if (amount <= 0) return;
         ItemStack item = new ItemStack(material, amount);
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
+            meta.setDisplayName(color(kitPrefix(kit) + "&f" + prettyMaterial(material)));
+            item.setItemMeta(meta);
+        }
+        give(p, item);
+    }
+
+    private void giveKitEnchanted(Player p, String kit, Material material, int amount, String... enchantments) {
+        ItemStack item = new ItemStack(material, amount);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(color(kitPrefix(kit) + "&f" + prettyMaterial(material)));
             for (String entry : enchantments) {
                 String[] pair = entry.split(":", 2);
                 org.bukkit.enchantments.Enchantment enchantment = org.bukkit.Registry.ENCHANTMENT.get(
