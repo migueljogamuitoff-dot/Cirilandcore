@@ -245,7 +245,11 @@ public final class ClaimsManager implements Listener {
     @EventHandler
     public void onProtectionShovelInventoryClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (!isProtectionShovel(event.getCurrentItem()) && !isProtectionShovel(event.getCursor())) return;
+        int hotbarButton = event.getHotbarButton();
+        boolean hotbarHasShovel = hotbarButton >= 0
+            && isProtectionShovel(player.getInventory().getItem(hotbarButton));
+        if (!isProtectionShovel(event.getCurrentItem()) && !isProtectionShovel(event.getCursor())
+            && !hotbarHasShovel) return;
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!player.isOnline()) return;
             if (isProtectionShovel(player.getInventory().getItemInMainHand())) refreshPreview(player);
