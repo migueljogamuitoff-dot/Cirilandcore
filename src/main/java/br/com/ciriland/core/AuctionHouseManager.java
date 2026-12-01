@@ -19,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -50,6 +51,8 @@ public final class AuctionHouseManager implements Listener {
         if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
         this.market = YamlConfiguration.loadConfiguration(marketFile);
         this.protectedToolKey = new NamespacedKey(plugin, "claim_selection_tool");
+        expireListings();
+        Bukkit.getScheduler().runTaskTimer(plugin, this::expireListings, 1200L, 1200L);
     }
 
     public boolean command(Player player, String[] args) {
@@ -62,6 +65,7 @@ public final class AuctionHouseManager implements Listener {
         switch (sub) {
             case "comprar", "buy" -> openCategories(player);
             case "meus", "anuncios", "anúncios", "my" -> openListings(player, true, 0);
+            case "coletar", "collect" -> deliverReturns(player);
             case "vender", "sell" -> {
                 if (args.length < 2) {
                     player.sendMessage(prefix() + color("&cUse /ah sell <preço> segurando o item."));
@@ -148,6 +152,8 @@ public final class AuctionHouseManager implements Listener {
             lore.add(color("&8&m--------------------"));
             lore.add(color("&7Vendedor: &f" + sellerName));
             lore.add(color("&7Preço total: &e" + money(market.getDouble(path + ".price")) + " moedas"));
+            long remaining = Math.max(0L, market.getLong(path + ".expiresAt", System.currentTimeMillis() + 86400000L) - System.currentTimeMillis());
+            lore.add(color("&7Expira em: &f" + (remaining / 3600000L) + "h " + ((remaining % 3600000L) / 60000L) + "min"));
             if (own) {
                 lore.add(color("&cClique para cancelar e recuperar"));
                 lore.add(HIDDEN + "CANCEL:" + id);
@@ -220,7 +226,9 @@ public final class AuctionHouseManager implements Listener {
         market.set(path + ".seller", player.getUniqueId().toString());
         market.set(path + ".price", price);
         market.set(path + ".item", offered);
-        market.set(path + ".createdAt", System.currentTimeMillis());
+        long createdAt = System.currentTimeMillis();
+        market.set(path + ".createdAt", createdAt);
+        market.set(path + ".expiresAt", createdAt + 86400000L);
         if (!saveMarket()) {
             market.set(path, null);
             player.getInventory().setItemInMainHand(offered);
@@ -455,6 +463,70 @@ public final class AuctionHouseManager implements Listener {
         if (item == null || item.getType().isAir() || !item.hasItemMeta() || item.getItemMeta().getLore() == null) return "";
         return item.getItemMeta().getLore().stream().filter(line -> line.startsWith(HIDDEN))
             .map(line -> line.substring(HIDDEN.length())).findFirst().orElse("");
+    }
+
+
+    @EventHandler
+    public void onPlayerJoin(PlayerJoinEvent event) {
+        Bukkit.getScheduler().runTask(plugin, () -> deliverReturns(event.getPlayer()));
+    }
+
+    private void expireListings() {
+        ConfigurationSection section = market.getConfigurationSection("listings");
+        if (section == null) return;
+        long now = System.currentTimeMillis();
+        boolean changed = false;
+        for (String id : new ArrayList<>(section.getKeys(false))) {
+            String path = "listings." + id;
+            long created = market.getLong(path + ".createdAt", now);
+            long expires = market.getLong(path + ".expiresAt", created + 86400000L);
+            if (!market.contains(path + ".expiresAt")) {
+                market.set(path + ".createdAt", created);
+                market.set(path + ".expiresAt", expires);
+                changed = true;
+            }
+            if (now < expires) continue;
+            ItemStack item = market.getItemStack(path + ".item");
+            String rawSeller = market.getString(path + ".seller", "");
+            if (item != null && !item.getType().isAir()) {
+                try {
+                    UUID seller = UUID.fromString(rawSeller);
+                    List<ItemStack> returned = new ArrayList<>(market.getList("returns." + seller, List.of()).stream()
+                        .filter(ItemStack.class::isInstance).map(ItemStack.class::cast).toList());
+                    returned.add(item.clone());
+                    market.set("returns." + seller, returned);
+                } catch (IllegalArgumentException ignored) {
+                    plugin.getLogger().warning("Anúncio expirado com UUID de vendedor inválido: " + id);
+                }
+            }
+            market.set(path, null);
+            changed = true;
+        }
+        if (changed) saveMarket();
+        for (Player online : Bukkit.getOnlinePlayers()) deliverReturns(online);
+    }
+
+    private void deliverReturns(Player player) {
+        String key = "returns." + player.getUniqueId();
+        List<?> raw = market.getList(key);
+        if (raw == null || raw.isEmpty()) return;
+        List<ItemStack> remaining = new ArrayList<>();
+        for (Object value : raw) {
+            if (!(value instanceof ItemStack item) || item.getType().isAir()) continue;
+            if (canFit(player, item)) {
+                Map<Integer, ItemStack> overflow = player.getInventory().addItem(item.clone());
+                remaining.addAll(overflow.values());
+            } else {
+                remaining.add(item.clone());
+            }
+        }
+        if (remaining.isEmpty()) market.set(key, null);
+        else market.set(key, remaining);
+        if (saveMarket()) {
+            int returnedCount = raw.size() - remaining.size();
+            if (returnedCount > 0)
+                player.sendMessage(prefix() + color("&aVocê recebeu &f" + returnedCount + " &aitem(ns) de anúncios expirados. Use &f/ah coletar &ase precisar retirar o restante."));
+        }
     }
 
     private boolean saveMarket() {
