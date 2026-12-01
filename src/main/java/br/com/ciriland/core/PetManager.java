@@ -1370,6 +1370,12 @@ public final class PetManager implements Listener {
                 }
                 continue;
             }
+            if (pet.getLocation().getBlock().isLiquid() && !owner.getLocation().getBlock().isLiquid()) {
+                Vector swim = owner.getLocation().toVector().subtract(pet.getLocation().toVector());
+                if (swim.lengthSquared() > 0.01) pet.setVelocity(swim.normalize().multiply(0.24).setY(0.36));
+                pet.getPathfinder().moveTo(owner.getLocation(), 1.25);
+                continue;
+            }
             String currentMode = mode(owner);
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
@@ -1425,7 +1431,7 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
-            if (pet instanceof Warden warden) { pet.setAware(false); try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
+            if (pet instanceof Warden warden) calmWarden(warden, owner);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             double energy = energy(owner);
@@ -1787,7 +1793,8 @@ public final class PetManager implements Listener {
         EntityType wanted;
         try { wanted=EntityType.valueOf(selected); } catch (IllegalArgumentException ex) { return; }
         LivingEntity target=null;double best=Double.MAX_VALUE;
-        for(Entity entity:owner.getWorld().getNearbyEntities(owner.getLocation(),48,16,48)){
+        int search = 48 + intelligence(owner) * 4;
+        for(Entity entity:pet.getWorld().getNearbyEntities(pet.getLocation(),search,20 + intelligence(owner),search)){
             if(!(entity instanceof LivingEntity living)||entity.equals(owner)||isForbidden(entity)
                 ||entity.getType()!=wanted||entity.isDead())continue;
             double distance=entity.getLocation().distanceSquared(pet.getLocation());
@@ -1796,10 +1803,10 @@ public final class PetManager implements Listener {
         if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();pet.getPathfinder().moveTo(owner.getLocation(),1.0);playModel(pet,"walk",false);return;}
         pet.setAI(true);pet.setAware(true);pet.setTarget(target);
         if(best>6.25){
-            pet.getPathfinder().moveTo(target.getLocation(),1.15);
+            pet.getPathfinder().moveTo(target.getLocation(),1.10 + intelligence(owner) * 0.035);
             Vector chase=target.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
             if(chase.lengthSquared()>0.01){
-                chase.normalize().multiply(0.24);
+                chase.normalize().multiply(0.20 + intelligence(owner) * 0.012);
                 Block ahead=pet.getLocation().clone().add(chase).getBlock();
                 if(pet.isOnGround()&&!ahead.isPassable())chase.setY(0.32);
                 else chase.setY(Math.max(0,pet.getVelocity().getY()));
