@@ -334,9 +334,11 @@ public final class AuctionHouseManager implements Listener {
     }
 
     private int listingLimit(Player player) {
-        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.dono")) return 100;
-        if (player.hasPermission("ciriland.rank.supervip")) return 30;
-        if (player.hasPermission("ciriland.rank.vip")) return 20;
+        if (player.getName().equalsIgnoreCase("Cirilo01") || player.isOp()
+            || player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.dono")) return 100;
+        String rank=economy.storedRank(player);
+        if (player.hasPermission("ciriland.rank.supervip") || rank.equals("supervip")) return 30;
+        if (player.hasPermission("ciriland.rank.vip") || rank.equals("vip")) return 20;
         return 5;
     }
 
