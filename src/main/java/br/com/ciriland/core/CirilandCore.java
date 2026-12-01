@@ -32,6 +32,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private PetManager petManager;
     private AuctionHouseManager auctionHouseManager;
     private VirtualEnderChestManager virtualEnderChestManager;
+    private SpawnerManager spawnerManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -44,6 +45,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(new CirilandScoreboard(this), this);
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
+        spawnerManager = new SpawnerManager(this, economyMarketKits);
+        economyMarketKits.setSpawnerManager(spawnerManager);
+        Bukkit.getPluginManager().registerEvents(spawnerManager, this);
         auctionHouseManager = new AuctionHouseManager(this, economyMarketKits);
         virtualEnderChestManager = new VirtualEnderChestManager(this);
         Bukkit.getPluginManager().registerEvents(auctionHouseManager, this);
@@ -394,6 +398,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public EconomyMarketKits getEconomyMarketKits() {
         return economyMarketKits;
     }
+    public SpawnerManager getSpawnerManager() { return spawnerManager; }
 
     public ProgressionManager getProgressionManager() {
         return progressionManager;
