@@ -310,11 +310,18 @@ public final class ProgressionManager implements Listener {
         };
         player.setDisplayName(text + player.getName());
         player.setPlayerListName(text + player.getName());
-        org.bukkit.scoreboard.Scoreboard board = player.getScoreboard();
-        org.bukkit.scoreboard.Team team = board.getTeam("twsmp_tag");
-        if (team == null) team = board.registerNewTeam("twsmp_tag");
-        team.setPrefix(text);
-        if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
+        // A tag precisa ser adicionada ao scoreboard de CADA observador,
+        // pois o The World SMP usa um scoreboard individual por jogador.
+        String teamName = "tw" + id.toString().replace("-", "").substring(0, 14);
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+            org.bukkit.scoreboard.Scoreboard board = viewer.getScoreboard();
+            org.bukkit.scoreboard.Team team = board.getTeam(teamName);
+            if (team == null) team = board.registerNewTeam(teamName);
+            team.setPrefix(text);
+            team.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY,
+                org.bukkit.scoreboard.Team.OptionStatus.ALWAYS);
+            if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
+        }
     }
 
     private String path(Player p, String suffix) {
