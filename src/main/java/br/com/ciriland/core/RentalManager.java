@@ -572,12 +572,12 @@ public final class RentalManager implements Listener {
         if (renter != null) removeRentalCopies(renter, id);
         removePlacedRentalBlocks(id);
         ItemStack original = data.getItemStack(path + ".item");
+        boolean ownerAlreadyReturned = data.getBoolean(path + ".owner-returned", false);
         UUID owner;
         try { owner = UUID.fromString(data.getString(path + ".owner")); }
         catch (Exception ex) { data.set(path, null); save(); return; }
         data.set(path, null);
-        if (original != null && !data.getBoolean(path + ".owner-returned", false))
-            deliverToOwner(owner, original);
+        if (original != null && !ownerAlreadyReturned) deliverToOwner(owner, original);
         save();
         if (renter != null) renter.sendMessage(msg("&eO aluguel expirou. O item foi removido e devolvido ao dono."));
     }
