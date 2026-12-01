@@ -161,7 +161,7 @@ public final class SpawnerManager implements Listener {
         if(profile(type)==null&&!valid(entity)){e.setCancelled(true);return;}
         Block b=e.getBlockPlaced();if(!(b.getState() instanceof CreatureSpawner sp)){e.setCancelled(true);return;}
         String id=key(b.getLocation());
-        sp.setSpawnedType(entity);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
+        sp.setSpawnedType(entity);disableVanillaSpawner(sp);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
         int incoming=Math.max(1,hand.getItemMeta().getPersistentDataContainer().getOrDefault(itemCountKey,PersistentDataType.INTEGER,1));
         String mergeId=null;
         for(Block relative:List.of(b.getRelative(1,0,0),b.getRelative(-1,0,0),b.getRelative(0,1,0),b.getRelative(0,-1,0),b.getRelative(0,0,1),b.getRelative(0,0,-1))){
@@ -367,11 +367,23 @@ public final class SpawnerManager implements Listener {
             if(entity instanceof ArmorStand a&&id.equals(a.getPersistentDataContainer().get(holoKey,PersistentDataType.STRING)))a.remove();
     }
 
+    private void disableVanillaSpawner(CreatureSpawner sp){
+        // O plugin controla a quantidade da pilha; o spawner vanilla não pode gerar entidades extras.
+        sp.setRequiredPlayerRange(0);
+        sp.setMinSpawnDelay(Short.MAX_VALUE);
+        sp.setMaxSpawnDelay(Short.MAX_VALUE);
+        sp.setDelay(Short.MAX_VALUE);
+    }
+
     private void spawnTick(){
         var section=data.getConfigurationSection("spawners");if(section==null)return;
         for(String id:section.getKeys(false)){
             Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;
             updateHologram(id);
+            if(at.getBlock().getState() instanceof CreatureSpawner vanilla
+                && (vanilla.getRequiredPlayerRange()!=0 || vanilla.getMinSpawnDelay()!=Short.MAX_VALUE)){
+                disableVanillaSpawner(vanilla);vanilla.update(true,false);
+            }
             String typeName=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
             EntityType type=entityType(typeName);if(profile(typeName)==null&&!valid(type))continue;
             Entity existing=null;String raw=data.getString("spawners."+id+".mob-uuid","");
