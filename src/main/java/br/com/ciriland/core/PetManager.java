@@ -1001,7 +1001,16 @@ public final class PetManager implements Listener {
 
     private void equipmentClick(Player player, InventoryClickEvent event, int raw, String action) {
         Inventory top = event.getView().getTopInventory();
-        if (raw == 26 || action.equals("CLOSE")) { saveGear(player, top); player.closeInventory(); return; }\n        if (raw < top.getSize() && indexOf(SLOTS, raw) >= 0) {\n            ItemStack cursor=event.getCursor(); ItemStack old=top.getItem(raw); int idx=indexOf(SLOTS,raw);\n            if(cursor!=null&&!cursor.getType().isAir()) {\n                int target=gearSlot(cursor.getType());\n                if(idx==0 || target==idx) { top.setItem(raw,cursor.clone()); event.setCursor(old==null?new ItemStack(Material.AIR):old.clone()); saveGear(player,top); }\n                else player.sendMessage(prefix()+color("&cEsse item não combina com este espaço."));\n            } else if(old!=null&&!old.getType().isAir()) { give(player,old); top.setItem(raw,new ItemStack(Material.AIR)); saveGear(player,top); }\n            return;\n        }
+        if (raw == 26 || action.equals("CLOSE")) { saveGear(player, top); player.closeInventory(); return; }
+        if (raw < top.getSize() && indexOf(SLOTS, raw) >= 0) {
+            ItemStack cursor=event.getCursor(); ItemStack old=top.getItem(raw); int idx=indexOf(SLOTS,raw);
+            if(cursor!=null&&!cursor.getType().isAir()) {
+                int target=gearSlot(cursor.getType());
+                if(idx==0 || target==idx) { top.setItem(raw,cursor.clone()); event.setCursor(old==null?new ItemStack(Material.AIR):old.clone()); saveGear(player,top); }
+                else player.sendMessage(prefix()+color("&cEsse item não combina com este espaço."));
+            } else if(old!=null&&!old.getType().isAir()) { give(player,old); top.setItem(raw,new ItemStack(Material.AIR)); saveGear(player,top); }
+            return;
+        }
         if (raw == 22 || action.equals("ENCHANT")) { saveGear(player, top); enchantGear(player); refreshGear(player, top); return; }
 
         if (raw >= top.getSize()) {
@@ -1771,7 +1780,13 @@ public final class PetManager implements Listener {
         owner.getWorld().spawnParticle(Particle.PORTAL,center.clone().add(0,1,0),heavy?24:14,1.0,0.6,1.0,0.08);
     }
 
-    private void registerOwnerWarning(Player owner, Mob pet, boolean directHit) {\n        // Não pune cliques acidentais: o companheiro nunca fica agressivo contra o dono.\n    }\n\n    private boolean isAngry(Player owner) { return false; }\n\n    private void angryBehavior(Player owner, Mob pet, long now) {
+    private void registerOwnerWarning(Player owner, Mob pet, boolean directHit) {
+        // Não pune cliques acidentais: o companheiro nunca fica agressivo contra o dono.
+    }
+
+    private boolean isAngry(Player owner) { return false; }
+
+    private void angryBehavior(Player owner, Mob pet, long now) {
         long angerEnd = Math.max(angryUntil.getOrDefault(owner.getUniqueId(), 0L),
             data.getLong(path(owner, "anger-until"), 0L));
         if (now >= angerEnd) {
