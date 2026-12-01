@@ -386,17 +386,28 @@ public final class SpawnerManager implements Listener {
             }
             String typeName=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
             EntityType type=entityType(typeName);if(profile(typeName)==null&&!valid(type))continue;
-            Entity existing=null;String raw=data.getString("spawners."+id+".mob-uuid","");
-            try{if(!raw.isBlank())existing=Bukkit.getEntity(UUID.fromString(raw));}catch(Exception ignored){}
-            if(existing instanceof LivingEntity living&&living.isValid()&&!living.isDead()){
-                int count=living.getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1);
-                int next=Math.min(256,count+Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
-                if(next>count)tagMob(living,id,next);
+            List<LivingEntity> representatives=new ArrayList<>();
+            for(Entity candidate:at.getWorld().getNearbyEntities(at.clone().add(.5,.5,.5),32,16,32)){
+                if(candidate instanceof LivingEntity living&&id.equals(
+                    living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING)))
+                    representatives.add(living);
+            }
+            LivingEntity representative=null;int stackedTotal=0;
+            for(LivingEntity candidate:representatives){
+                stackedTotal+=Math.max(1,candidate.getPersistentDataContainer()
+                    .getOrDefault(stackKey,PersistentDataType.INTEGER,1));
+                if(representative==null)representative=candidate;
+                else candidate.remove();
+            }
+            if(representative!=null){
+                int next=Math.min(256,stackedTotal+Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
+                tagMob(representative,id,next);
             }else{
                 int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
                 Location spawn=at.clone().add(.5,1,.5);
                 Entity entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);
-                if(entity instanceof LivingEntity living)tagMob(living,id,Math.max(1,pending>0?pending:data.getInt("spawners."+id+".spawner-count",1)));
+                if(entity instanceof LivingEntity living)
+                    tagMob(living,id,Math.max(1,pending>0?pending:data.getInt("spawners."+id+".spawner-count",1)));
                 else entity.remove();
             }
         }
