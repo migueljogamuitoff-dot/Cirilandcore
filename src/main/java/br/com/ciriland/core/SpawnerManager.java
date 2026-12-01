@@ -206,12 +206,22 @@ public final class SpawnerManager implements Listener {
         }
         if(mergeId!=null){
             int amount=Math.max(1,data.getInt("spawners."+mergeId+".spawner-count",1));
-            int merged=Math.min(64,amount+incoming);
+            int accepted=Math.min(incoming,Math.max(0,64-amount));
+            int merged=amount+accepted;
+            int excess=incoming-accepted;
             data.set("spawners."+mergeId+".spawner-count",merged);
             String finalId=mergeId;
-            Bukkit.getScheduler().runTask(plugin,()->{if(b.getType()==Material.SPAWNER)b.setType(Material.AIR,false);updateHologram(finalId);});
+            Bukkit.getScheduler().runTask(plugin,()->{
+                if(b.getType()==Material.SPAWNER)b.setType(Material.AIR,false);
+                updateHologram(finalId);
+            });
+            if(excess>0){
+                Map<Integer,ItemStack> leftovers=e.getPlayer().getInventory().addItem(spawnerItem(type,excess));
+                for(ItemStack item:leftovers.values())e.getPlayer().getWorld().dropItemNaturally(e.getPlayer().getLocation(),item);
+            }
             save();
-            e.getPlayer().sendMessage(color("&aSpawner combinado! Agora há &fX"+merged+" &ano bloco existente."));
+            e.getPlayer().sendMessage(color("&aSpawner combinado! Agora há &fX"+merged+"&a no bloco existente."
+                +(excess>0?" &eO excedente X"+excess+" foi devolvido.":"")));
             return;
         }
         data.set("spawners."+id+".type",type);data.set("spawners."+id+".profile",type);
@@ -462,9 +472,11 @@ public final class SpawnerManager implements Listener {
     }
 
     private void disableVanillaSpawner(CreatureSpawner sp){
-        // O plugin controla a quantidade da pilha; o spawner vanilla não pode gerar entidades extras.
+        // A geração é controlada pelo plugin. Mantemos valores válidos no estado vanilla
+        // e também cancelamos SpawnerSpawnEvent para impedir duplicação.
         sp.setRequiredPlayerRange(0);
-        sp.setSpawnCount(0);sp.setMaxNearbyEntities(0);
+        sp.setSpawnCount(1);
+        sp.setMaxNearbyEntities(1);
         sp.setMinSpawnDelay(Short.MAX_VALUE);
         sp.setMaxSpawnDelay(Short.MAX_VALUE);
         sp.setDelay(Short.MAX_VALUE);
@@ -486,39 +498,73 @@ public final class SpawnerManager implements Listener {
     }
 
     private void spawnTick(){
-        var section=data.getConfigurationSection("spawners");if(section==null)return;
-        for(String id:section.getKeys(false)){
-            Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;
+        var section=data.getConfigurationSection("spawners");
+        if(section==null)return;
+        for(String id:new ArrayList<>(section.getKeys(false))){
+            Location at=location(id);
+            if(at==null)continue;
+            if(!at.getWorld().isChunkLoaded(at.getBlockX()>>4,at.getBlockZ()>>4))continue;
+            if(at.getBlock().getType()!=Material.SPAWNER)continue;
+            if(!(at.getBlock().getState() instanceof CreatureSpawner vanilla))continue;
+
+            String storedId=vanilla.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
+            if(!id.equals(storedId)){
+                vanilla.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);
+                disableVanillaSpawner(vanilla);
+                vanilla.update(true,false);
+            }else if(vanilla.getRequiredPlayerRange()!=0 || vanilla.getMinSpawnDelay()!=Short.MAX_VALUE
+                || vanilla.getMaxSpawnDelay()!=Short.MAX_VALUE){
+                disableVanillaSpawner(vanilla);
+                vanilla.update(true,false);
+            }
             updateHologram(id);
-            if(at.getBlock().getState() instanceof CreatureSpawner vanilla
-                && (vanilla.getRequiredPlayerRange()!=0 || vanilla.getMinSpawnDelay()!=Short.MAX_VALUE)){
-                disableVanillaSpawner(vanilla);vanilla.update(true,false);
-            }
-            String typeName=canonicalProfile(data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM")));
-            data.set("spawners."+id+".profile",typeName);data.set("spawners."+id+".type",typeName);
-            Profile selected=profile(typeName);if(selected==null)continue;
-            EntityType type=selected.category().equals("FOOD")?selected.entity():EntityType.IRON_GOLEM;
+
+            String typeName=canonicalProfile(data.getString("spawners."+id+".profile",
+                data.getString("spawners."+id+".type","IRON_GOLEM")));
+            data.set("spawners."+id+".profile",typeName);
+            data.set("spawners."+id+".type",typeName);
+            Profile selected=profile(typeName);
+            if(selected==null)continue;
+
+            EntityType entityType=selected.entity();
             int desired=Math.min(64,Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
-            int existing=0;
+            int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
+            int stackAmount=pending>0?Math.min(desired,pending):desired;
+
+            LivingEntity representative=null;
+            List<Entity> duplicates=new ArrayList<>();
             for(Entity candidate:at.getWorld().getNearbyEntities(at.clone().add(.5,.5,.5),32,16,32)){
-                if(candidate instanceof LivingEntity living&&id.equals(living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING))){
-                    existing++;
-                    living.getPersistentDataContainer().set(stackKey,PersistentDataType.INTEGER,1);
-                    living.setCustomName(color("&e"+selected.label()+" &fX"+desired));
-                    living.setCustomNameVisible(true);
-                    if(living instanceof IronGolem golem){golem.setAI(false);golem.setRemoveWhenFarAway(false);}
-                }
+                if(!(candidate instanceof LivingEntity living))continue;
+                if(!id.equals(living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING)))continue;
+                if(representative==null)representative=living;
+                else duplicates.add(living);
             }
-            if(existing>=desired)continue;
-            Location spawn=findSpawnLocation(at,type);if(spawn==null)continue;
+            for(Entity duplicate:duplicates)duplicate.remove();
+
+            if(representative!=null){
+                tagMob(representative,id,stackAmount);
+                if(representative instanceof IronGolem golem){
+                    golem.setAI(false);
+                    golem.setRemoveWhenFarAway(false);
+                }
+                continue;
+            }
+
+            Location spawn=findSpawnLocation(at,entityType);
+            if(spawn==null)continue;
             Entity entity;
-            try{entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);}
-            catch(RuntimeException ex){plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());continue;}
+            try{
+                entity=at.getWorld().spawnEntity(spawn,entityType,CreatureSpawnEvent.SpawnReason.SPAWNER);
+            }catch(RuntimeException ex){
+                plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());
+                continue;
+            }
             if(entity instanceof LivingEntity living){
-                tagMob(living,id,1);
-                if(living instanceof IronGolem golem){golem.setAI(false);golem.setRemoveWhenFarAway(false);}
-                living.setCustomName(color("&e"+selected.label()+" &fX"+desired));
-                living.setCustomNameVisible(true);
+                tagMob(living,id,stackAmount);
+                if(living instanceof IronGolem golem){
+                    golem.setAI(false);
+                    golem.setRemoveWhenFarAway(false);
+                }
             }else entity.remove();
         }
         save();
