@@ -31,7 +31,7 @@ public final class SpawnerManager implements Listener {
     private static final String STORAGE = color("&8Armazenamento do Spawner");
     private static final EntityType[] TYPES = {
         EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CAVE_SPIDER,
-        EntityType.SILVERFISH, EntityType.ENDermITE, EntityType.HUSK, EntityType.STRAY,
+        EntityType.SILVERFISH, EntityType.ENDERMITE, EntityType.HUSK, EntityType.STRAY,
         EntityType.DROWNED, EntityType.PHANTOM, EntityType.WITCH, EntityType.SLIME,
         EntityType.MAGMA_CUBE, EntityType.BLAZE, EntityType.GHAST, EntityType.PIGLIN,
         EntityType.HOGLIN, EntityType.ZOGLIN, EntityType.PIGLIN_BRUTE, EntityType.VINDICATOR,
@@ -188,7 +188,7 @@ public final class SpawnerManager implements Listener {
         if(id==null||!data.contains("spawners."+id))return;
         int count=Math.max(1,e.getEntity().getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1));
         if(count>1){
-            e.getDrops().clear();e.setDroppedExp(0);
+            e.setDroppedExp(0);
             Bukkit.getScheduler().runTask(plugin,()->{
                 Location at=e.getEntity().getLocation();Location sp=location(id);
                 if(sp==null||sp.getBlock().getType()!=Material.SPAWNER)return;
@@ -197,7 +197,8 @@ public final class SpawnerManager implements Listener {
             });
         }
         if(!data.getBoolean("spawners."+id+".drop-ground",false)){
-            List<ItemStack> stored=new ArrayList<>();for(ItemStack item:data.getList("spawners."+id+".items",List.of(),ItemStack.class))stored.add(item);
+            List<ItemStack> stored=new ArrayList<>();
+            for(Object value:data.getList("spawners."+id+".items",List.of())) if(value instanceof ItemStack item) stored.add(item.clone());
             for(ItemStack drop:e.getDrops())stored.add(drop.clone());
             data.set("spawners."+id+".items",stored);e.getDrops().clear();
         }
