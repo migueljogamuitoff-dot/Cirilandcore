@@ -13,6 +13,9 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Monster;
+import org.bukkit.entity.EnderDragon;
+import org.bukkit.entity.Warden;
+import org.bukkit.entity.Wither;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -102,38 +105,134 @@ public final class ProgressionManager implements Listener {
     }
 
     private void openTags(Player player) {
-        Inventory inv = Bukkit.createInventory(null, 27, TAGS_TITLE);
-        inv.setItem(4, icon(Material.NAME_TAG, "&e&lSUAS TAGS",
-            List.of("&7Nível geral: &f" + overallLevel(player.getUniqueId()),
-                "&7Tag equipada: &f" + activeTag(player.getUniqueId())), "HEADER"));
+        Inventory inv = Bukkit.createInventory(null, 54, TAGS_TITLE);
+        UUID id = player.getUniqueId();
+        inv.setItem(4, icon(Material.NAME_TAG, "&d&lCENTRAL DE TAGS",
+            List.of("&7Escolha um título para aparecer acima do seu nome",
+                "&7Blocos: &f" + stat(id, "blocks-broken") + " &8| &7Mobs: &f" + stat(id, "mobs-killed"),
+                "&7Bosses: &f" + stat(id, "bosses-killed") + " &8| &7Nível: &f" + overallLevel(id),
+                "&7Tag equipada: &f" + activeTag(id)), "HEADER"));
+
         String[][] tags = {
-            {"NOVATO","&7[Novato] ","5","PAPER"},
-            {"AVENTUREIRO","&a[Aventureiro] ","10","IRON_SWORD"},
-            {"EXPLORADOR","&b[Explorador] ","15","COMPASS"},
-            {"MESTRE","&d[Mestre] ","25","ENCHANTED_BOOK"},
-            {"LENDA","&6[Lenda] ","40","NETHER_STAR"},
-            {"IMORTAL","&c[Imortal] ","60","TOTEM_OF_UNDYING"}
+            {"NOVATO","Novato","&7","0","always","PAPER"},
+            {"AVENTUREIRO","Aventureiro","&a","5","level","IRON_SWORD"},
+            {"EXPLORADOR","Explorador","&b","15","level","COMPASS"},
+            {"MESTRE","Mestre","&d","25","level","ENCHANTED_BOOK"},
+            {"LENDA","Lenda","&6","40","level","NETHER_STAR"},
+            {"IMORTAL","Imortal","&c","60","level","TOTEM_OF_UNDYING"},
+            {"MINERADOR","Minerador","&e","100","blocks","IRON_PICKAXE"},
+            {"CONSTRUTOR","Construtor","&b","500","blocks","BRICKS"},
+            {"CACADOR","Caçador","&2","100","mobs","BOW"},
+            {"EXTERMINADOR","Exterminador","&c","500","mobs","NETHERITE_SWORD"},
+            {"MATADOR_BOSS","Matador de Boss","&5","1","bosses","WITHER_SKELETON_SKULL"},
+            {"LENDARIO_BOSS","Lenda dos Bosses","&6","10","bosses","DRAGON_HEAD"},
+            {"PESCADOR","Pescador","&3","100","fish","FISHING_ROD"},
+            {"AGRICULTOR","Agricultor","&a","250","crops","GOLDEN_HOE"}
         };
-        int[] slots = {10,11,12,14,15,16};
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25};
         for (int i = 0; i < tags.length; i++) {
-            int required = Integer.parseInt(tags[i][2]);
-            boolean unlocked = overallLevel(player.getUniqueId()) >= required;
-            Material material = Material.matchMaterial(tags[i][3]);
+            String[] t = tags[i];
+            boolean unlocked = tagUnlocked(player, t[0]);
+            Material material = Material.matchMaterial(t[5]);
             if (material == null) material = Material.NAME_TAG;
-            inv.setItem(slots[i], icon(material, tags[i][1] + "&f" + tags[i][0],
-                List.of("&7Requisito: nível &e" + required,
+            String current = t[0].equals(activeTag(id)) ? " &a(EQUIPADA)" : "";
+            inv.setItem(slots[i], icon(material, color(t[2] + "&l[" + t[1] + "]") + current,
+                List.of("&7Requisito: &f" + tagRequirement(t[0]),
                     unlocked ? "&aDesbloqueada" : "&cBloqueada",
-                    "&eClique para equipar"), "TAG:" + tags[i][0]));
+                    "&eClique para equipar"), "TAG:" + t[0]));
         }
-        inv.setItem(22, icon(Material.ARROW, "&eVoltar", List.of("&7Voltar aos trabalhos"), "BACK_JOBS"));
+        inv.setItem(49, icon(Material.ARROW, "&eVoltar", List.of("&7Voltar aos trabalhos"), "BACK_JOBS"));
         fillFrame(inv);
-        inv.setItem(4, icon(Material.NAME_TAG, "&e&lSUAS TAGS",
-            List.of("&7Nível geral: &f" + overallLevel(player.getUniqueId()),
-                "&7Tag equipada: &f" + activeTag(player.getUniqueId())), "HEADER"));
-        inv.setItem(22, icon(Material.ARROW, "&eVoltar", List.of("&7Voltar aos trabalhos"), "BACK_JOBS"));
+        inv.setItem(4, icon(Material.NAME_TAG, "&d&lCENTRAL DE TAGS",
+            List.of("&7Blocos: &f" + stat(id, "blocks-broken") + " &8| &7Mobs: &f" + stat(id, "mobs-killed"),
+                "&7Bosses: &f" + stat(id, "bosses-killed") + " &8| &7Nível: &f" + overallLevel(id),
+                "&7Tag equipada: &f" + activeTag(id)), "HEADER"));
+        inv.setItem(49, icon(Material.ARROW, "&eVoltar", List.of("&7Voltar aos trabalhos"), "BACK_JOBS"));
         player.openInventory(inv);
     }
 
+    private long stat(UUID id, String key) {
+        return data.getLong("players." + id + ".stats." + key, 0L);
+    }
+
+    private boolean tagUnlocked(Player player, String tag) {
+        UUID id = player.getUniqueId();
+        return switch (tag) {
+            case "NOVATO" -> true;
+            case "AVENTUREIRO" -> overallLevel(id) >= 5;
+            case "EXPLORADOR" -> overallLevel(id) >= 15;
+            case "MESTRE" -> overallLevel(id) >= 25;
+            case "LENDA" -> overallLevel(id) >= 40;
+            case "IMORTAL" -> overallLevel(id) >= 60;
+            case "MINERADOR" -> stat(id, "blocks-broken") >= 100;
+            case "CONSTRUTOR" -> stat(id, "blocks-broken") >= 500;
+            case "CACADOR" -> stat(id, "mobs-killed") >= 100;
+            case "EXTERMINADOR" -> stat(id, "mobs-killed") >= 500;
+            case "MATADOR_BOSS" -> stat(id, "bosses-killed") >= 1;
+            case "LENDARIO_BOSS" -> stat(id, "bosses-killed") >= 10;
+            case "PESCADOR" -> stat(id, "fish-caught") >= 100;
+            case "AGRICULTOR" -> stat(id, "crops-harvested") >= 250;
+            default -> false;
+        };
+    }
+
+    private String tagRequirement(String tag) {
+        return switch (tag) {
+            case "NOVATO" -> "sem requisito";
+            case "AVENTUREIRO" -> "nível geral 5";
+            case "EXPLORADOR" -> "nível geral 15";
+            case "MESTRE" -> "nível geral 25";
+            case "LENDA" -> "nível geral 40";
+            case "IMORTAL" -> "nível geral 60";
+            case "MINERADOR" -> "quebrar 100 blocos";
+            case "CONSTRUTOR" -> "quebrar 500 blocos";
+            case "CACADOR" -> "matar 100 mobs";
+            case "EXTERMINADOR" -> "matar 500 mobs";
+            case "MATADOR_BOSS" -> "derrotar 1 boss";
+            case "LENDARIO_BOSS" -> "derrotar 10 bosses";
+            case "PESCADOR" -> "pescar 100 itens";
+            case "AGRICULTOR" -> "colher 250 plantações";
+            default -> "requisito especial";
+        };
+    }
+
+    private String tagPrefix(String tag) {
+        return switch (tag) {
+            case "AVENTUREIRO" -> color("&a&l[Aventureiro] ");
+            case "EXPLORADOR" -> color("&b&l[Explorador] ");
+            case "MESTRE" -> color("&d&l[Mestre] ");
+            case "LENDA" -> color("&6&l[Lenda] ");
+            case "IMORTAL" -> color("&c&l[Imortal] ");
+            case "MINERADOR" -> color("&e&l[Minerador] ");
+            case "CONSTRUTOR" -> color("&b&l[Construtor] ");
+            case "CACADOR" -> color("&2&l[Caçador] ");
+            case "EXTERMINADOR" -> color("&c&l[Exterminador] ");
+            case "MATADOR_BOSS" -> color("&5&l[Matador de Boss] ");
+            case "LENDARIO_BOSS" -> color("&6&l[Lenda dos Bosses] ");
+            case "PESCADOR" -> color("&3&l[Pescador] ");
+            case "AGRICULTOR" -> color("&a&l[Agricultor] ");
+            default -> color("&7&l[Novato] ");
+        };
+    }
+
+    public String getNameplatePrefix(Player player) {
+        String stored = plugin.getEconomyMarketKits() == null ? "" :
+            plugin.getEconomyMarketKits().storedRank(player);
+        if (player.getName().equalsIgnoreCase("Cirilo01")) return color("&d&l[DONO] ");
+        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
+            return color("&c&l[ADMIN] ");
+        if (player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
+            return color("&d&l[DONO] ");
+        if (stored.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
+            return color("&6&l[SUPERVIP] ");
+        if (stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
+            return color("&e&l[VIP] ");
+        return tagPrefix(activeTag(player.getUniqueId()));
+    }
+
+    public String getNameplateSuffix(Player player) {
+        return color(" &8| &e" + player.getPing() + "ms");
+    }
     private ItemStack icon(Material material, String name, List<String> lore, String action) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -172,23 +271,15 @@ public final class ProgressionManager implements Listener {
         else if (action.equals("BACK_JOBS")) openJobs(player);
         else if (action.startsWith("TAG:")) {
             String tag = action.substring(4);
-            int required = switch (tag) {
-                case "NOVATO" -> 5;
-                case "AVENTUREIRO" -> 10;
-                case "EXPLORADOR" -> 15;
-                case "MESTRE" -> 25;
-                case "LENDA" -> 40;
-                case "IMORTAL" -> 60;
-                default -> Integer.MAX_VALUE;
-            };
-            if (overallLevel(player.getUniqueId()) < required) {
-                player.sendMessage(prefix() + color("&cVocê ainda não desbloqueou esta tag."));
+            if (!tagUnlocked(player, tag)) {
+                player.sendMessage(prefix() + color("&cVocê ainda não desbloqueou esta tag. Requisito: &f" + tagRequirement(tag)));
                 return;
             }
             data.set(path(player, "tag"), tag);
             save();
             applyTag(player);
             player.sendMessage(prefix() + color("&aTag equipada: &f" + tag));
+            player.setDisplayName(getNameplatePrefix(player) + player.getName());
             openTags(player);
         }
     }
@@ -202,19 +293,31 @@ public final class ProgressionManager implements Listener {
         if (isOre(m)) { skill = "MINING"; amount = 8; }
         else if (isLog(m)) { skill = "WOODCUTTING"; amount = 6; }
         else if (isCrop(m)) { skill = "FARMING"; amount = 3; }
+        incrementStat(player, "blocks-broken", 1);
+        if (isCrop(m)) incrementStat(player, "crops-harvested", 1);
         if (skill != null) award(player, skill, amount);
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onFish(PlayerFishEvent event) {
-        if (event.getState() == PlayerFishEvent.State.CAUGHT_FISH) award(event.getPlayer(), "FISHING", 15);
+        if (event.getState() == PlayerFishEvent.State.CAUGHT_FISH) {
+            incrementStat(event.getPlayer(), "fish-caught", 1);
+            award(event.getPlayer(), "FISHING", 15);
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onMobKill(EntityDeathEvent event) {
         Player killer = event.getEntity().getKiller();
-        if (killer == null || !(event.getEntity() instanceof Monster)) return;
-        award(killer, "COMBAT", 12);
+        if (killer == null) return;
+        if (event.getEntity() instanceof EnderDragon || event.getEntity() instanceof Wither
+            || event.getEntity() instanceof Warden) {
+            incrementStat(killer, "bosses-killed", 1);
+            award(killer, "COMBAT", 150);
+        } else if (event.getEntity() instanceof Monster) {
+            incrementStat(killer, "mobs-killed", 1);
+            award(killer, "COMBAT", 12);
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -229,6 +332,12 @@ public final class ProgressionManager implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         applyTag(event.getPlayer());
+    }
+
+    private void incrementStat(Player player, String key, long amount) {
+        String path = "players." + player.getUniqueId() + ".stats." + key;
+        data.set(path, data.getLong(path, 0L) + amount);
+        save();
     }
 
     private void award(Player player, String skill, long amount) {
@@ -343,30 +452,9 @@ public final class ProgressionManager implements Listener {
     }
 
     private void applyTag(Player player) {
-        UUID id = player.getUniqueId();
-        String tag = activeTag(id);
-        String text = switch (tag) {
-            case "AVENTUREIRO" -> color("&a[Aventureiro] ");
-            case "EXPLORADOR" -> color("&b[Explorador] ");
-            case "MESTRE" -> color("&d[Mestre] ");
-            case "LENDA" -> color("&6[Lenda] ");
-            case "IMORTAL" -> color("&c[Imortal] ");
-            default -> color("&7[Novato] ");
-        };
+        String text = getNameplatePrefix(player);
         player.setDisplayName(text + player.getName());
         player.setPlayerListName(text + player.getName());
-        // A tag precisa ser adicionada ao scoreboard de CADA observador,
-        // pois o The World SMP usa um scoreboard individual por jogador.
-        String teamName = "tw" + id.toString().replace("-", "").substring(0, 14);
-        for (Player viewer : Bukkit.getOnlinePlayers()) {
-            org.bukkit.scoreboard.Scoreboard board = viewer.getScoreboard();
-            org.bukkit.scoreboard.Team team = board.getTeam(teamName);
-            if (team == null) team = board.registerNewTeam(teamName);
-            team.setPrefix(text);
-            team.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY,
-                org.bukkit.scoreboard.Team.OptionStatus.ALWAYS);
-            if (!team.hasEntry(player.getName())) team.addEntry(player.getName());
-        }
     }
 
     private String path(Player p, String suffix) {
