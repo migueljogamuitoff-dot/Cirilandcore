@@ -34,7 +34,7 @@ public final class AuctionHouseManager implements Listener {
     private static final String MAIN = color("&8✦ &5THE WORLD SMP &8- &dMercado");
     private static final String CATEGORIES = color("&8✦ &5THE WORLD SMP &8- &dComprar");
     private static final String BUY_LISTINGS = color("&8✦ &5THE WORLD SMP &8- &aVitrine");
-    private static final String MY_LISTINGS = color("&8✦ &5THE WORLD SMP &8- &eSeus anúncios");
+    private static final String MY_LISTINGS = color("&8✦ &5THE WORLD SMP &8- &eSeus itens");
     private static final String HIDDEN = color("&0TWSMP_AH:");
     private static final String[] CATS = {
         "ARMOR", "TOOLS", "PVP", "BLOCKS", "MISC", "FOOD", "RESOURCES", "DECOR"
@@ -168,7 +168,7 @@ public final class AuctionHouseManager implements Listener {
                 "EMPTY"));
         }
         inv.setItem(45, icon(Material.ARROW, "&ePágina anterior", List.of("&7Voltar uma página"), "PREV"));
-        inv.setItem(49, icon(Material.BOOK, "&d&l" + (own ? "SEUS ANÚNCIOS" : categoryName(category)),
+        inv.setItem(49, icon(Material.BOOK, "&d&l" + (own ? "SEUS ITENS" : categoryName(category)),
             List.of("&7Página: &f" + (safePage + 1) + "&7/&f" + pages,
                 "&7Anúncios: &f" + ids.size(),
                 "&7Saldo: &a" + money(economy.balance(player.getUniqueId()))),
