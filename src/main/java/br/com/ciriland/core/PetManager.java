@@ -829,7 +829,7 @@ public final class PetManager implements Listener {
 
         if (title.equals(PET_STORE)) {
             if (action.equals("BACK")) { player.closeInventory(); return; }
-            if (action.startsWith("BUY:")) { buyPet(player, action.substring(4)); openPetStore(player); return; }
+            if (action.startsWith("BUY:")) { buyPet(player, action.substring(4)); if (getPet(player) != null) openMain(player); else openPetStore(player); return; }
             if (action.startsWith("USE:")) { setPetType(player, action.substring(4)); return; }
             if (action.startsWith("RANK:")) {
                 String premium=action.substring(5);
