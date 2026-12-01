@@ -1791,10 +1791,10 @@ public final class PetManager implements Listener {
         }
         // Cabana avançada 7x7: fundação, estrutura de troncos, paredes, janelas e telhado em duas águas.
         Map<Material,Integer> cost = new java.util.LinkedHashMap<>();
-        cost.put(Material.OAK_PLANKS, 68);
-        cost.put(Material.OAK_LOG, 24);
+        cost.put(Material.OAK_PLANKS, 99);
+        cost.put(Material.OAK_LOG, 16);
         cost.put(Material.OAK_STAIRS, 28);
-        cost.put(Material.OAK_SLAB, 14);
+        cost.put(Material.OAK_SLAB, 21);
         cost.put(Material.GLASS_PANE, 8);
         for (Map.Entry<Material,Integer> entry : cost.entrySet()) {
             if (countMaterial(owner, entry.getKey()) < entry.getValue()) {
