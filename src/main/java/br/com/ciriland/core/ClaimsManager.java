@@ -43,6 +43,11 @@ public final class ClaimsManager implements Listener {
     private final Map<UUID, Location> pos2 = new HashMap<>();
     private final Map<UUID, BukkitTask> previewTasks = new HashMap<>();
     private final NamespacedKey shovelKey;
+    private WorkOrderManager workOrders;
+
+    public void setWorkOrderManager(WorkOrderManager manager) {
+        this.workOrders = manager;
+    }
 
     public ClaimsManager(CirilandCore plugin) {
         this.plugin = plugin;
@@ -147,6 +152,7 @@ public final class ClaimsManager implements Listener {
     }
 
     private void showSelection(Player p) {
+        if (!isProtectionShovel(p.getInventory().getItemInMainHand())) return;
         Location a = pos1.get(p.getUniqueId());
         Location b = pos2.get(p.getUniqueId());
         if (a == null && b == null) return;
@@ -328,11 +334,25 @@ public final class ClaimsManager implements Listener {
     }
 
     public boolean canBuildAt(Player p, Location l) {
+        if (workOrders != null && workOrders.isContractor(p)) return workOrders.canWorkAt(p, l);
         if (p.hasPermission("ciriland.claims.bypass")) return true;
         String id=findClaim(l);
         if (id==null) return true;
         String uuid=p.getUniqueId().toString();
         return uuid.equals(data.getString("claims."+id+".owner")) || data.getStringList("claims."+id+".members").contains(uuid);
+    }
+
+    public boolean isAreaInsideClaim(Player owner, String claimId, Location a, Location b) {
+        if (claimId == null || a == null || b == null || a.getWorld() == null || b.getWorld() == null
+            || !a.getWorld().equals(b.getWorld()) || !isClaimOwner(owner, claimId)) return false;
+        String path = "claims." + claimId;
+        if (!a.getWorld().getName().equalsIgnoreCase(data.getString(path + ".world", ""))) return false;
+        int minX = Math.min(a.getBlockX(), b.getBlockX());
+        int maxX = Math.max(a.getBlockX(), b.getBlockX());
+        int minZ = Math.min(a.getBlockZ(), b.getBlockZ());
+        int maxZ = Math.max(a.getBlockZ(), b.getBlockZ());
+        return minX >= data.getInt(path + ".minX") && maxX <= data.getInt(path + ".maxX")
+            && minZ >= data.getInt(path + ".minZ") && maxZ <= data.getInt(path + ".maxZ");
     }
 
     public String claimIdAt(Location location) {
