@@ -137,9 +137,10 @@ public final class ProgressionManager implements Listener {
             {"MATADOR_BOSS","Matador de Boss","&5","1","bosses","WITHER_SKELETON_SKULL"},
             {"LENDARIO_BOSS","Lenda dos Bosses","&6","10","bosses","DRAGON_HEAD"},
             {"PESCADOR","Pescador","&3","100","fish","FISHING_ROD"},
-            {"AGRICULTOR","Agricultor","&a","250","crops","GOLDEN_HOE"}
+            {"AGRICULTOR","Agricultor","&a","250","crops","GOLDEN_HOE"},
+            {"MAE_DO_CIRILO01","Mãe do Cirilo01","&d","1","special","NETHER_STAR"}
         };
-        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25};
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28};
         for (int i = 0; i < tags.length; i++) {
             String[] t = tags[i];
             boolean unlocked = tagUnlocked(player, t[0]);
@@ -169,6 +170,7 @@ public final class ProgressionManager implements Listener {
         UUID id = player.getUniqueId();
         return switch (tag) {
             case "NOVATO" -> true;
+            case "MAE_DO_CIRILO01" -> player.getName().equalsIgnoreCase("Maedocirilo01");
             case "AVENTUREIRO" -> overallLevel(id) >= 5;
             case "EXPLORADOR" -> overallLevel(id) >= 15;
             case "MESTRE" -> overallLevel(id) >= 25;
@@ -189,6 +191,7 @@ public final class ProgressionManager implements Listener {
     private String tagRequirement(String tag) {
         return switch (tag) {
             case "NOVATO" -> "sem requisito";
+            case "MAE_DO_CIRILO01" -> "exclusiva da conta Maedocirilo01";
             case "AVENTUREIRO" -> "nível geral 5";
             case "EXPLORADOR" -> "nível geral 15";
             case "MESTRE" -> "nível geral 25";
@@ -213,6 +216,7 @@ public final class ProgressionManager implements Listener {
             case "MESTRE" -> color("&d&l[Mestre] ");
             case "LENDA" -> color("&6&l[Lenda] ");
             case "IMORTAL" -> color("&c&l[Imortal] ");
+            case "MAE_DO_CIRILO01" -> color("&d&l[MÃE DO CIRILO01] ");
             case "MINERADOR" -> color("&e&l[Minerador] ");
             case "CONSTRUTOR" -> color("&b&l[Construtor] ");
             case "CACADOR" -> color("&2&l[Caçador] ");
