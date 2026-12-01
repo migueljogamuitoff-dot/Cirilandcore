@@ -265,7 +265,8 @@ public final class EconomyMarketKits implements Listener {
         String name = material.name();
         if (name.endsWith("_SPAWN_EGG") || name.equals("EGG") || name.equals("TURTLE_EGG")
             || name.equals("DRAGON_EGG") || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER")
-            || name.equals("VAULT") || name.equals("END_CRYSTAL")) return false;
+            || name.equals("VAULT") || name.equals("END_CRYSTAL")
+            || name.endsWith("_BOAT") || name.endsWith("_CHEST_BOAT")) return false;
         return switch (material) {
             case BEDROCK, BARRIER, COMMAND_BLOCK, CHAIN_COMMAND_BLOCK, REPEATING_COMMAND_BLOCK,
                  COMMAND_BLOCK_MINECART, STRUCTURE_BLOCK, STRUCTURE_VOID, JIGSAW, LIGHT,
@@ -352,6 +353,9 @@ public final class EconomyMarketKits implements Listener {
         String path = "shop-prices." + material.name() + ".buy";
         if (plugin.getConfig().contains(path)) return Math.max(1.0, plugin.getConfig().getDouble(path));
         String n = material.name();
+        if (n.endsWith("_SHULKER_BOX")) return 2200;
+        if (n.equals("SUGAR")) return 40;
+        if (n.equals("SUGAR_CANE")) return 30;
         if (n.equals("BEACON")) return 12000;
         if (n.equals("ELYTRA")) return 18000;
         if (n.equals("TOTEM_OF_UNDYING")) return 8000;
@@ -402,10 +406,18 @@ public final class EconomyMarketKits implements Listener {
 
     private double sellPrice(Material material) {
         String path = "shop-prices." + material.name() + ".sell";
-        if (plugin.getConfig().contains(path)) return Math.max(0, plugin.getConfig().getDouble(path));
-        // Valores antigos de sell-prices eram muito baixos e quebravam a economia.
-        // A partir desta versão, a venda padrão é 30% do preço oficial de compra.
-        return Math.round(Math.max(1.0, buyPrice(material) * 0.55) * 100.0) / 100.0;
+        if (plugin.getConfig().contains(path)) return Math.max(1.0, plugin.getConfig().getDouble(path));
+        return Math.max(1.0, Math.round(Math.max(1.0, buyPrice(material) * 0.55) * 100.0) / 100.0);
+    }
+
+    private double sellPrice(ItemStack stack) {
+        if(stack==null||stack.getType().isAir())return 0.0;
+        double base=sellPrice(stack.getType());
+        if(stack.hasItemMeta()){
+            int levels=stack.getEnchantments().values().stream().mapToInt(Integer::intValue).sum();
+            base*=1.0+Math.min(0.75,levels*0.04);
+        }
+        return Math.round(base*100.0)/100.0;
     }
 
     private String money(double value) {
@@ -413,11 +425,13 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private boolean isPlainSellable(ItemStack stack) {
-        if (stack == null || stack.getType().isAir() || !isShopMaterial(stack.getType())) return false;
-        if (!stack.hasItemMeta()) return true;
-        ItemMeta meta = stack.getItemMeta();
-        return !meta.hasDisplayName() && !meta.hasLore() && meta.getEnchants().isEmpty()
-            && meta.getPersistentDataContainer().getKeys().isEmpty();
+        if(stack==null||stack.getType().isAir()||!stack.getType().isItem())return false;
+        String name=stack.getType().name();
+        if(name.endsWith("_BOAT")||name.endsWith("_CHEST_BOAT"))return false;
+        if(!stack.hasItemMeta())return true;
+        // Nomes, lore e encantamentos de kits são vendáveis; PDC continua protegido
+        // para evitar vender ferramentas de terreno, aluguel e itens especiais vinculados.
+        return stack.getItemMeta().getPersistentDataContainer().getKeys().isEmpty();
     }
 
     private void openSellMenu(Player p) {
@@ -431,7 +445,7 @@ public final class EconomyMarketKits implements Listener {
             ItemMeta meta = display.getItemMeta();
             meta.setLore(List.of(
                 color("&7Quantidade: &f" + stack.getAmount()),
-                color("&7Valor por unidade: &e" + money(sellPrice(stack.getType()))),
+                color("&7Valor por unidade: &e" + money(sellPrice(stack))),
                 color("&aClique para vender esta pilha"),
                 TAG + "SELLSLOT:" + slot
             ));
@@ -460,7 +474,7 @@ public final class EconomyMarketKits implements Listener {
         ItemStack stack = p.getInventory().getItem(slot);
         if (!isPlainSellable(stack)) return;
         ItemStack original = stack.clone();
-        double total = sellPrice(stack.getType()) * stack.getAmount();
+        double total = sellPrice(stack) * stack.getAmount();
         p.getInventory().setItem(slot, null);
         setBalance(p.getUniqueId(), balance(p.getUniqueId()) + total);
         if (!saveChecked(economy, economyFile)) {
@@ -480,7 +494,7 @@ public final class EconomyMarketKits implements Listener {
             ItemStack stack = p.getInventory().getItem(slot);
             if (!isPlainSellable(stack)) continue;
             backup.put(slot, stack.clone());
-            total += sellPrice(stack.getType()) * stack.getAmount();
+            total += sellPrice(stack) * stack.getAmount();
             p.getInventory().setItem(slot, null);
         }
         if (backup.isEmpty()) {
