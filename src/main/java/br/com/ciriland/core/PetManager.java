@@ -759,10 +759,10 @@ public final class PetManager implements Listener {
         inv.setItem(16, icon(Material.WIND_CHARGE, "&bCargas de vento",
             List.of("&7Armazenadas: &f" + data.getInt(path(player, "wind"), 0),
                 "&7Clique em uma Carga de Vento do inventário para depositar."), "WIND"));
-        inv.setItem(22, icon(Material.ENCHANTED_BOOK, "&dEncantar automaticamente",
-            List.of("&7Clava: Densidade V + Rajada de Vento III",
-                "&7Lança: Afiação V + Lunge III + Pilhagem III",
-                "&7Armadura: Proteção IV + Inquebrável III + Remendo"), "ENCHANT"));
+        inv.setItem(22, icon(Material.BOOK, "&aEquipamento preservado",
+            List.of("&7Itens encantados são aceitos normalmente.",
+                "&7Encantamentos, nomes e atributos são mantidos.",
+                "&7A mão principal aceita qualquer item."), "INFO"));
         inv.setItem(26, icon(Material.BARRIER, "&cFechar", List.of(), "CLOSE"));
         player.openInventory(inv);
     }
@@ -980,7 +980,6 @@ public final class PetManager implements Listener {
             player.closeInventory();
             return;
         }
-        if (action.equals("ENCHANT")) { enchantGear(player); openEquipment(player); }
         if (action.equals("PET_ENCHANT")) { openPetEnchant(player); }
     }
 
@@ -1092,7 +1091,10 @@ public final class PetManager implements Listener {
             } else if(old!=null&&!old.getType().isAir()) { give(player,old); top.setItem(raw,new ItemStack(Material.AIR)); saveGear(player,top); }
             return;
         }
-        if (raw == 22 || action.equals("ENCHANT")) { saveGear(player, top); enchantGear(player); refreshGear(player, top); return; }
+        if (raw == 22 || action.equals("INFO")) {
+            player.sendMessage(prefix() + color("&aO pet mantém os encantamentos originais dos itens equipados."));
+            return;
+        }
 
         if (raw >= top.getSize()) {
             ItemStack item = event.getCurrentItem();
@@ -1787,40 +1789,68 @@ public final class PetManager implements Listener {
             owner.sendMessage(prefix() + color("&cO companheiro precisa descansar antes de construir."));
             return;
         }
-        // Abrigo 5x5, com piso, paredes de 4 blocos, teto e entrada 2 blocos alta.
-        int required = 96;
-        int available = countMaterial(owner, Material.OAK_PLANKS);
-        if (available < required) {
-            owner.sendMessage(prefix() + color("&cO pet precisa de &f" + required + " &ctábuas de carvalho para construir um abrigo completo."));
-            return;
-        }
-        Vector forward = owner.getLocation().getDirection().setY(0);
-        if (forward.lengthSquared() < 0.01) forward = new Vector(0, 0, 1);
-        forward.normalize();
-        Vector right = new Vector(-forward.getZ(), 0, forward.getX());
-        Location base = owner.getLocation().getBlock().getLocation()
-            .add(right.multiply(3)).add(forward.multiply(3));
-        int built = 0;
-        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
-            for (int y = 0; y <= 4; y++) {
-                boolean floor = y == 0;
-                boolean roof = y == 4;
-                boolean wall = y >= 1 && y <= 3 && (x == 0 || x == 4 || z == 0 || z == 4);
-                boolean doorway = z == 0 && x == 2 && y <= 2;
-                if ((!floor && !roof && !wall) || doorway) continue;
-                Block block = base.getWorld().getBlockAt(base.getBlockX()+x, base.getBlockY()+y, base.getBlockZ()+z);
-                if (!block.getType().isAir() || !claims.canBuildAt(owner, block.getLocation())) continue;
-                block.setType(Material.OAK_PLANKS, false);
-                takeMaterial(owner, Material.OAK_PLANKS, 1);
-                built++;
+        // Cabana avançada 7x7: fundação, estrutura de troncos, paredes, janelas e telhado em duas águas.
+        Map<Material,Integer> cost = new java.util.LinkedHashMap<>();
+        cost.put(Material.OAK_PLANKS, 68);
+        cost.put(Material.OAK_LOG, 24);
+        cost.put(Material.OAK_STAIRS, 28);
+        cost.put(Material.OAK_SLAB, 14);
+        cost.put(Material.GLASS_PANE, 8);
+        for (Map.Entry<Material,Integer> entry : cost.entrySet()) {
+            if (countMaterial(owner, entry.getKey()) < entry.getValue()) {
+                owner.sendMessage(prefix() + color("&cMateriais insuficientes: precisa de &f"
+                    + entry.getValue() + "x " + entry.getKey().name() + "&c."));
+                return;
             }
         }
-        if (built > 0) {
-            addPetXp(owner, built * 2L);
-            drainEnergy(owner, 25);
-            owner.sendMessage(prefix() + color("&aSeu companheiro construiu um abrigo ampliado com &f" + built + " blocos&a."));
-            emote(getPet(owner), "happy");
-        } else owner.sendMessage(prefix() + color("&cNão há espaço livre ou permissão para construir aqui."));
+        Vector forward = owner.getLocation().getDirection().setY(0);
+        if (forward.lengthSquared() < 0.01) forward = new Vector(0,0,1);
+        forward.normalize();
+        Vector right = new Vector(-forward.getZ(),0,forward.getX());
+        Location base = owner.getLocation().getBlock().getLocation().add(right.multiply(4)).add(forward.multiply(4));
+        int minX=base.getBlockX(), minY=base.getBlockY(), minZ=base.getBlockZ();
+        List<java.util.function.BooleanSupplier> placements = new ArrayList<>();
+        // Foundation and timber corner posts.
+        for(int x=0;x<7;x++)for(int z=0;z<7;z++){
+            final int fx=x,fz=z;
+            placements.add(()->placeOwned(owner,minX+fx,minY,minZ+fz,Material.OAK_PLANKS));
+        }
+        for(int[] c:new int[][]{{0,0},{0,6},{6,0},{6,6}}){
+            for(int y=1;y<=4;y++){final int x=c[0],z=c[1],fy=y;placements.add(()->placeOwned(owner,minX+x,minY+fy,minZ+z,Material.OAK_LOG));}
+        }
+        // Wall frame and panels, leaving a centered doorway and four window openings.
+        for(int y=1;y<=3;y++)for(int x=0;x<7;x++)for(int z=0;z<7;z++){
+            boolean perimeter=x==0||x==6||z==0||z==6;
+            if(!perimeter || (y==1 && z==0 && x==3) || (y==2 && z==0 && x==3))continue;
+            boolean window=y==2 && ((z==0||z==6)&&(x==2||x==4) || (x==0||x==6)&&(z==2||z==4));
+            if(window){final int fx=x,fy=y,fz=z;placements.add(()->placeOwned(owner,minX+fx,minY+fy,minZ+fz,Material.GLASS_PANE));}
+            else if(!((x==0||x==6)&&(z==0||z==6))){final int fx=x,fy=y,fz=z;placements.add(()->placeOwned(owner,minX+fx,minY+fy,minZ+fz,Material.OAK_PLANKS));}
+        }
+        // Raised roof ridge and stepped eaves.
+        for(int x=0;x<7;x++){
+            final int fx=x;
+            placements.add(()->placeOwned(owner,minX+fx,minY+4,minZ,Material.OAK_STAIRS));
+            placements.add(()->placeOwned(owner,minX+fx,minY+4,minZ+6,Material.OAK_STAIRS));
+            placements.add(()->placeOwned(owner,minX+fx,minY+5,minZ+1,Material.OAK_STAIRS));
+            placements.add(()->placeOwned(owner,minX+fx,minY+5,minZ+5,Material.OAK_STAIRS));
+            placements.add(()->placeOwned(owner,minX+fx,minY+6,minZ+2,Material.OAK_SLAB));
+            placements.add(()->placeOwned(owner,minX+fx,minY+6,minZ+3,Material.OAK_SLAB));
+            placements.add(()->placeOwned(owner,minX+fx,minY+6,minZ+4,Material.OAK_SLAB));
+        }
+        int built=0;
+        for(java.util.function.BooleanSupplier placement:placements)if(placement.getAsBoolean())built++;
+        if(built>0){
+            for(Map.Entry<Material,Integer> entry:cost.entrySet())takeMaterial(owner,entry.getKey(),entry.getValue());
+            addPetXp(owner,built*3L);drainEnergy(owner,35);
+            owner.sendMessage(prefix()+color("&aSeu companheiro construiu uma cabana avançada 7x7 com estrutura, janelas e telhado."));
+            emote(getPet(owner),"happy");
+        }else owner.sendMessage(prefix()+color("&cNão há espaço livre ou permissão para construir aqui."));
+    }
+
+    private boolean placeOwned(Player owner,int x,int y,int z,Material material){
+        Block block=owner.getWorld().getBlockAt(x,y,z);
+        if(!block.getType().isAir() || !claims.canBuildAt(owner,block.getLocation()))return false;
+        block.setType(material,false);return true;
     }
 
     private int countMaterial(Player player, Material material) {
