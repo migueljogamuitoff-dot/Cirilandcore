@@ -148,32 +148,47 @@ public final class SpawnerManager implements Listener {
         ItemStack hand=e.getItemInHand();if(hand==null||!hand.hasItemMeta())return;
         String type=hand.getItemMeta().getPersistentDataContainer().get(itemKey,PersistentDataType.STRING);
         if(type==null)return;
-        EntityType entity;try{entity=EntityType.valueOf(type);}catch(Exception ex){e.setCancelled(true);return;}
-        if(!valid(entity)){e.setCancelled(true);return;}
+        EntityType entity=entityType(type);
+        if(profile(type)==null&&!valid(entity)){e.setCancelled(true);return;}
         Block b=e.getBlockPlaced();if(!(b.getState() instanceof CreatureSpawner sp)){e.setCancelled(true);return;}
-        String id=key(b.getLocation());sp.setSpawnedType(entity);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
+        String id=key(b.getLocation());
+        sp.setSpawnedType(entity);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
+        int incoming=Math.max(1,hand.getItemMeta().getPersistentDataContainer().getOrDefault(itemCountKey,PersistentDataType.INTEGER,1));
         String mergeId=null;
         for(Block relative:List.of(b.getRelative(1,0,0),b.getRelative(-1,0,0),b.getRelative(0,1,0),b.getRelative(0,-1,0),b.getRelative(0,0,1),b.getRelative(0,0,-1))){
             if(!(relative.getState() instanceof CreatureSpawner other))continue;
             String candidate=other.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
-            if(candidate!=null&&data.contains("spawners."+candidate)&&type.equals(data.getString("spawners."+candidate+".type",""))){mergeId=candidate;break;}
+            if(candidate==null||!data.contains("spawners."+candidate))continue;
+            String existing=data.getString("spawners."+candidate+".profile",data.getString("spawners."+candidate+".type",""));
+            if(type.equalsIgnoreCase(existing)){mergeId=candidate;break;}
         }
         if(mergeId!=null){
             int amount=Math.max(1,data.getInt("spawners."+mergeId+".spawner-count",1));
-            data.set("spawners."+mergeId+".spawner-count",Math.min(64,amount+1));
-            b.setType(Material.AIR,false);save();
-            e.getPlayer().sendMessage(color("&aSpawner combinado! Agora há &fX"+Math.min(64,amount+1)+" &ano bloco existente."));
+            int merged=Math.min(64,amount+incoming);
+            data.set("spawners."+mergeId+".spawner-count",merged);
+            String finalId=mergeId;
+            Bukkit.getScheduler().runTask(plugin,()->{if(b.getType()==Material.SPAWNER)b.setType(Material.AIR,false);updateHologram(finalId);});
+            save();
+            e.getPlayer().sendMessage(color("&aSpawner combinado! Agora há &fX"+merged+" &ano bloco existente."));
             return;
         }
-        data.set("spawners."+id+".type",type);data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());data.set("spawners."+id+".spawner-count",1);data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();updateHologram(id);
-        e.getPlayer().sendMessage(color("&aSpawner de "+label(entity)+" colocado! Clique com o direito para configurar."));
+        data.set("spawners."+id+".type",type);data.set("spawners."+id+".profile",type);
+        data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());
+        data.set("spawners."+id+".spawner-count",incoming);
+        data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);
+        data.set("spawners."+id+".items",new ArrayList<ItemStack>());
+        save();Bukkit.getScheduler().runTask(plugin,()->updateHologram(id));
+        e.getPlayer().sendMessage(color("&aSpawner de "+(profile(type)==null?label(entity):profile(type).label())+" colocado!"));
     }
     @EventHandler(ignoreCancelled=true)
     public void breakSpawner(BlockBreakEvent e){
         Block b=e.getBlock();if(!(b.getState() instanceof CreatureSpawner sp))return;
         String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
         if(id==null||!data.contains("spawners."+id))return;
-        e.setDropItems(false);ItemStack returned=spawnerItem(EntityType.valueOf(data.getString("spawners."+id+".type","ZOMBIE")));returned.setAmount(Math.max(1,Math.min(64,data.getInt("spawners."+id+".spawner-count",1))));b.getWorld().dropItemNaturally(b.getLocation(),returned);
+        e.setDropItems(false);
+        String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
+        int count=Math.max(1,data.getInt("spawners."+id+".spawner-count",1));
+        b.getWorld().dropItemNaturally(b.getLocation(),spawnerItem(type,count));
         removeHologram(id);data.set("spawners."+id,null);save();
     }
     @EventHandler(ignoreCancelled=true)
@@ -185,11 +200,16 @@ public final class SpawnerManager implements Listener {
         e.setCancelled(true);openMenu(e.getPlayer(),id);
     }
     private void openMenu(Player p,String id){
-        String type=data.getString("spawners."+id+".type","ZOMBIE");
+        String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
         Inventory inv=Bukkit.createInventory(null,27,MENU);
-        inv.setItem(11,icon(Material.COMPARATOR,"&eConfigurações",List.of("&7Drops no chão: "+(data.getBoolean("spawners."+id+".drop-ground")?"&aSIM":"&cNÃO"),"&7Drops públicos: "+(data.getBoolean("spawners."+id+".public-drops")?"&aSIM":"&cNÃO"),"&eClique para configurar"),"SETTINGS:"+id));
+        inv.setItem(11,icon(Material.COMPARATOR,"&eConfigurações",List.of(
+            "&7Drops no chão: "+(data.getBoolean("spawners."+id+".drop-ground")?"&aSIM":"&cNÃO"),
+            "&7Drops públicos: "+(data.getBoolean("spawners."+id+".public-drops")?"&aSIM":"&cNÃO"),
+            "&eClique para configurar"),"SETTINGS:"+id));
         inv.setItem(15,icon(Material.CHEST,"&6Itens armazenados",List.of("&7Ver e retirar os drops guardados","&7Clique para abrir o baú"),"STORAGE:"+id));
-        inv.setItem(4,icon(Material.SPAWNER,"&fSpawner de "+label(EntityType.valueOf(type)),List.of("&7Mobs empilhados automaticamente"),"NONE"));
+        inv.setItem(4,icon(Material.SPAWNER,"&fSpawner de "+(profile(type)==null?label(entityType(type)):profile(type).label()),
+            List.of("&7Spawners no bloco: &eX"+data.getInt("spawners."+id+".spawner-count",1),
+                "&7Criaturas na pilha: &eX"+countMobStack(id)),"NONE"));
         p.openInventory(inv);
     }
     private void openSettings(Player p,String id){
@@ -208,18 +228,28 @@ public final class SpawnerManager implements Listener {
     }
     @EventHandler
     public void clicks(InventoryClickEvent e){
-        if(!(e.getWhoClicked() instanceof Player p))return;String title=e.getView().getTitle();
-        if(title.equals(SHOP)){
+        if(!(e.getWhoClicked() instanceof Player p))return;
+        String title=e.getView().getTitle();
+        if(title.equals(SHOP)||title.equals(CATEGORY_MENU)){
             e.setCancelled(true);String t=tag(e.getCurrentItem());if(t==null)return;
-            if(t.startsWith("BUY:")){try{buy(p,EntityType.valueOf(t.substring(4)));}catch(Exception ignored){}}
-            else if(t.equals("CLOSE"))p.closeInventory();return;
+            if(t.startsWith("CAT:"))openCategory(p,t.substring(4));
+            else if(t.equals("CLOSE"))p.closeInventory();
+            return;
+        }
+        if(title.equals(PRODUCTS_MENU)){
+            e.setCancelled(true);String t=tag(e.getCurrentItem());if(t==null)return;
+            if(t.startsWith("BUY:"))buy(p,t.substring(4));
+            else if(t.equals("BACK"))openShop(p);
+            else if(t.equals("CLOSE"))p.closeInventory();
+            return;
         }
         if(title.equals(MENU)){
             e.setCancelled(true);String t=tag(e.getCurrentItem());if(t==null)return;
             if(t.startsWith("SETTINGS:"))openSettings(p,t.substring(9));
             else if(t.startsWith("STORAGE:"))openStorage(p,t.substring(8));
             else if(t.startsWith("TOGGLE:")){
-                String[] a=t.split(":",3);if(a.length==3){String path="spawners."+a[2]+"."+a[1];data.set(path,!data.getBoolean(path));save();openSettings(p,a[2]);}
+                String[] a=t.split(":",3);
+                if(a.length==3){String setting="spawners."+a[2]+"."+a[1];data.set(setting,!data.getBoolean(setting));save();openSettings(p,a[2]);}
             }else if(t.startsWith("BACK:"))openMenu(p,t.substring(5));
         }
         if(title.equals(STORAGE)){
@@ -239,35 +269,47 @@ public final class SpawnerManager implements Listener {
     public void death(EntityDeathEvent e){
         String id=e.getEntity().getPersistentDataContainer().get(mobKey,PersistentDataType.STRING);
         if(id==null||!data.contains("spawners."+id))return;
-        int count=Math.max(1,e.getEntity().getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1));
-        if(count>1){
-            e.setDroppedExp(0);
-            Bukkit.getScheduler().runTask(plugin,()->{
-                Location at=e.getEntity().getLocation();Location sp=location(id);
-                if(sp==null||sp.getBlock().getType()!=Material.SPAWNER)return;
-                EntityType type=EntityType.valueOf(data.getString("spawners."+id+".type","ZOMBIE"));
-                Entity next=at.getWorld().spawnEntity(at,type);if(next instanceof LivingEntity mob)tagMob(mob,id,count-1);
-            });
+        int stacked=Math.max(1,e.getEntity().getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1));
+        Player killer=e.getEntity().getKiller();
+        int killed=killer!=null&&killer.isSneaking()?stacked:1;
+        String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
+        Profile profile=profile(type);Location at=e.getEntity().getLocation().clone();
+        List<ItemStack> drops=new ArrayList<>();
+        if(profile!=null){
+            int amount=0;
+            for(int i=0;i<killed;i++)amount+=java.util.concurrent.ThreadLocalRandom.current().nextInt(profile.min(),profile.max()+1);
+            int max=profile.drop().getMaxStackSize();
+            while(amount>0){int n=Math.min(max,amount);drops.add(new ItemStack(profile.drop(),n));amount-=n;}
+        }else{
+            for(ItemStack original:e.getDrops()){
+                int amount=original.getAmount()*killed,max=original.getMaxStackSize();
+                while(amount>0){int n=Math.min(max,amount);ItemStack copy=original.clone();copy.setAmount(n);drops.add(copy);amount-=n;}
+            }
         }
+        e.getDrops().clear();e.setDroppedExp(Math.max(0,e.getDroppedExp())*killed);
+        int remaining=stacked-killed;
+        data.set("spawners."+id+".mob-uuid",null);
+        if(remaining>0){
+            data.set("spawners."+id+".pending-mob-count",remaining);
+            Bukkit.getScheduler().runTask(plugin,()->{
+                Location sp=location(id);if(sp==null||sp.getBlock().getType()!=Material.SPAWNER)return;
+                Entity next=at.getWorld().spawnEntity(at,entityType(type),CreatureSpawnEvent.SpawnReason.SPAWNER);
+                if(next instanceof LivingEntity mob){tagMob(mob,id,remaining);}else next.remove();
+                save();
+            });
+        }else data.set("spawners."+id+".pending-mob-count",0);
         if(!data.getBoolean("spawners."+id+".drop-ground",false)){
             List<ItemStack> stored=new ArrayList<>();
-            for(Object value:data.getList("spawners."+id+".items",List.of())) if(value instanceof ItemStack item) stored.add(item.clone());
-            for(ItemStack drop:e.getDrops())stored.add(drop.clone());
-            data.set("spawners."+id+".items",stored);e.getDrops().clear();
-        } else {
-            Location deathAt=e.getEntity().getLocation().clone();
-            Bukkit.getScheduler().runTask(plugin,()->{
-                String owner=data.getString("spawners."+id+".owner","");
-                boolean isPublic=data.getBoolean("spawners."+id+".public-drops",false);
-                for(Entity entity:deathAt.getWorld().getNearbyEntities(deathAt,2,2,2)){
-                    if(entity instanceof Item item && item.getPickupDelay()<=10){
-                        item.getPersistentDataContainer().set(dropKey,PersistentDataType.STRING,id);
-                        if(!isPublic&&!owner.isBlank()){
-                            try{item.setOwner(UUID.fromString(owner));}catch(Exception ignored){}
-                        }
-                    }
-                }
-            });
+            for(Object value:data.getList("spawners."+id+".items",List.of()))if(value instanceof ItemStack item)stored.add(item.clone());
+            stored.addAll(drops);data.set("spawners."+id+".items",stored);
+        }else{
+            String owner=data.getString("spawners."+id+".owner","");
+            boolean isPublic=data.getBoolean("spawners."+id+".public-drops",false);
+            for(ItemStack drop:drops){
+                Item item=at.getWorld().dropItemNaturally(at,drop);
+                item.getPersistentDataContainer().set(dropKey,PersistentDataType.STRING,id);
+                if(!isPublic&&!owner.isBlank())try{item.setOwner(UUID.fromString(owner));}catch(Exception ignored){}
+            }
         }
         save();
     }
@@ -281,12 +323,22 @@ public final class SpawnerManager implements Listener {
     private void tagMob(LivingEntity mob,String id,int count){
         mob.getPersistentDataContainer().set(mobKey,PersistentDataType.STRING,id);
         mob.getPersistentDataContainer().set(stackKey,PersistentDataType.INTEGER,count);
-        mob.setCustomNameVisible(true);mob.setCustomName(color("&e"+label(mob.getType())+" &fX"+count));
+        String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type",mob.getType().name()));
+        mob.setCustomNameVisible(true);
+        mob.setCustomName(color("&e"+(profile(type)==null?label(entityType(type)):profile(type).label())+" &fX"+count));
+        data.set("spawners."+id+".mob-uuid",mob.getUniqueId().toString());
+        data.set("spawners."+id+".pending-mob-count",0);
     }
-
+    private int countMobStack(String id){
+        String raw=data.getString("spawners."+id+".mob-uuid","");
+        try{Entity entity=Bukkit.getEntity(UUID.fromString(raw));if(entity instanceof LivingEntity living&&living.isValid()&&!living.isDead())
+            return living.getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1);}
+        catch(Exception ignored){}
+        return Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
+    }
     private void updateHologram(String id){
         Location block=location(id);if(block==null)return;
-        String typeName=data.getString("spawners."+id+".type","ZOMBIE");
+        String typeName=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
         int count=Math.max(1,data.getInt("spawners."+id+".spawner-count",1));
         ArmorStand stand=null;
         for(Entity entity:block.getWorld().getNearbyEntities(block.clone().add(.5,1.4,.5),1.2,1.5,1.2)){
@@ -298,8 +350,7 @@ public final class SpawnerManager implements Listener {
             stand.getPersistentDataContainer().set(holoKey,PersistentDataType.STRING,id);
         }
         stand.setCustomNameVisible(true);
-        EntityType type;try{type=EntityType.valueOf(typeName);}catch(Exception ex){type=EntityType.ZOMBIE;}
-        stand.setCustomName(color("&e"+label(type)+" &fX"+count));
+        stand.setCustomName(color("&e"+(profile(typeName)==null?label(entityType(typeName)):profile(typeName).label())+" &fX"+count));
     }
     private void removeHologram(String id){
         Location block=location(id);if(block==null)return;
@@ -312,18 +363,23 @@ public final class SpawnerManager implements Listener {
         for(String id:section.getKeys(false)){
             Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;
             updateHologram(id);
-            String typeName=data.getString("spawners."+id+".type","ZOMBIE");EntityType type;
-            try{type=EntityType.valueOf(typeName);}catch(Exception ex){continue;}
-            if(!valid(type))continue;
-            Entity nearby=null;for(Entity entity:at.getWorld().getNearbyEntities(at.clone().add(.5,.5,.5),8,4,8))
-                if(entity instanceof LivingEntity living&&id.equals(living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING))){nearby=entity;break;}
-            if(nearby instanceof LivingEntity living){
+            String typeName=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
+            EntityType type=entityType(typeName);if(profile(typeName)==null&&!valid(type))continue;
+            Entity existing=null;String raw=data.getString("spawners."+id+".mob-uuid","");
+            try{if(!raw.isBlank())existing=Bukkit.getEntity(UUID.fromString(raw));}catch(Exception ignored){}
+            if(existing instanceof LivingEntity living&&living.isValid()&&!living.isDead()){
                 int count=living.getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1);
-                if(count<64)tagMob(living,id,count+1);
+                int next=Math.min(256,count+Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
+                if(next>count)tagMob(living,id,next);
             }else{
-                Location spawn=at.clone().add(.5,1,.5);Entity entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);
-                if(entity instanceof LivingEntity living)tagMob(living,id,Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));else entity.remove();
+                int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
+                Location spawn=at.clone().add(.5,1,.5);
+                Entity entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);
+                if(entity instanceof LivingEntity living)tagMob(living,id,Math.max(1,pending>0?pending:data.getInt("spawners."+id+".spawner-count",1)));
+                else entity.remove();
             }
         }
+        save();
     }
+
 }
