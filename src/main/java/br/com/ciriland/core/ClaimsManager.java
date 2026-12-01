@@ -38,6 +38,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
 
@@ -52,8 +53,13 @@ public final class ClaimsManager implements Listener {
     private WorkOrderManager workOrders;
     private static final String TERRAIN_TITLE = color("&8Seus Terrenos");
     private static final String SETTINGS_TITLE = color("&8Configurações do Terreno");
+    private static final String EXPANSION_TITLE = color("&8Expandir Terreno");
+    private static final String INVITE_TITLE = color("&8Convidar Jogadores");
+    private static final String MEMBERS_TITLE = color("&8Permissões do Terreno");
+    private static final String DELETE_TITLE = color("&cConfirmar Remoção");
     private final Map<UUID, String> settingsView = new HashMap<>();
     private final Map<UUID, String> resizeClaims = new HashMap<>();
+    private final Map<UUID, String> renameClaims = new HashMap<>();
 
     public void setWorkOrderManager(WorkOrderManager manager) {
         this.workOrders = manager;
@@ -84,14 +90,6 @@ public final class ClaimsManager implements Listener {
     public boolean command(Player p, String[] args) {
         if (args.length == 0) {
             openTerrains(p);
-            p.sendMessage(msg("&d&lTERRENOS"));
-            p.sendMessage(msg("&e/terreno criar &7- cria a área selecionada"));
-            p.sendMessage(msg("&e/terreno deletar &7- remove seu terreno"));
-            p.sendMessage(msg("&e/terreno info &7- mostra o proprietário"));
-            p.sendMessage(msg("&e/terreno convidar <jogador> &7- adiciona membro"));
-            p.sendMessage(msg("&e/terreno aceitar &7- aceita um convite"));
-            p.sendMessage(msg("&e/terreno sair &7- sai de um terreno"));
-            p.sendMessage(msg("&7Pá: esquerdo = P1 | direito = P2"));
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -130,12 +128,34 @@ public final class ClaimsManager implements Listener {
         Block clicked = e.getClickedBlock();
         if (clicked == null) return;
         Location point = clicked.getLocation();
-
+        UUID playerId = p.getUniqueId();
+        if (resizeClaims.containsKey(playerId)) {
+            if (!p.isSneaking()) {
+                p.sendMessage(msg("&eAgache para marcar os novos limites do terreno."));
+                return;
+            }
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+                pos1.put(playerId, point);
+                pos2.remove(playerId);
+                p.sendMessage(msg("&aNovo ponto 1 marcado. Agache e clique esquerdo no segundo canto."));
+                refreshPreview(p);
+                return;
+            }
+            if (pos1.get(playerId) == null) {
+                p.sendMessage(msg("&cPrimeiro agache e clique com o direito no novo ponto 1."));
+                return;
+            }
+            pos2.put(playerId, point);
+            p.sendMessage(msg("&bNovo ponto 2 marcado. Aplicando redimensionamento..."));
+            refreshPreview(p);
+            confirmResize(p);
+            return;
+        }
         if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
-            pos1.put(p.getUniqueId(), point);
+            pos1.put(playerId, point);
             p.sendMessage(msg("&a&lPONTO 1 &7marcado em &f" + coords(point)));
         } else {
-            pos2.put(p.getUniqueId(), point);
+            pos2.put(playerId, point);
             p.sendMessage(msg("&b&lPONTO 2 &7marcado em &f" + coords(point)));
         }
         refreshPreview(p);
@@ -197,7 +217,9 @@ public final class ClaimsManager implements Listener {
 
         // Limites verticais: a proteção vale do fundo do mundo até a altura máxima.
         double[][] corners = {{minX,minZ},{maxX,minZ},{maxX,maxZ},{minX,maxZ}};
-        double bottom = world.getMinHeight();
+        String resizingId = resizeClaims.get(p.getUniqueId());
+        if (resizingId != null) showClaimOutline(p, resizingId);
+        double bottom = Math.max(world.getMinHeight(), Math.min(255, Math.min(a != null ? a.getBlockY() : b.getBlockY(), b != null ? b.getBlockY() : a.getBlockY())));
         double top = Math.min(255, world.getMaxHeight() - 1);
         for (double[] corner : corners) {
             for (double py = bottom; py <= top; py += 8.0)
@@ -242,10 +264,17 @@ public final class ClaimsManager implements Listener {
         if (task != null) task.cancel();
         pos1.remove(id);
         pos2.remove(id);
+        resizeClaims.remove(id);
+        renameClaims.remove(id);
     }
 
     private void create(Player p) {
         if (!isSurvival(p.getWorld())) { p.sendMessage(msg("&cTerrenos só podem ser criados no Survival.")); return; }
+        int maxClaims = plugin.getConfig().getInt("claims.max-claims-per-player", 2);
+        if (ownedClaims(p).size() >= maxClaims) {
+            p.sendMessage(msg("&cVocê já possui o limite de &f" + maxClaims + " &cterrenos."));
+            return;
+        }
         Location a = pos1.get(p.getUniqueId()), b = pos2.get(p.getUniqueId());
         if (a == null || b == null || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) {
             p.sendMessage(msg("&cUse a pá: clique esquerdo no primeiro canto e direito no segundo."));
@@ -275,12 +304,22 @@ public final class ClaimsManager implements Listener {
         data.set(path+".world",a.getWorld().getName());
         data.set(path+".minX",minX); data.set(path+".maxX",maxX);
         data.set(path+".minZ",minZ); data.set(path+".maxZ",maxZ);
-        data.set(path+".members", List.of());\n        data.set(path+".name", "Terreno " + (ownedClaims(p).size() + 1));\n        data.set(path+".max-area", maxArea);
+        data.set(path+".members", List.of());
+        data.set(path+".name", "Terreno " + (ownedClaims(p).size() + 1));
+        data.set(path+".max-area", maxArea);
+        data.set(path+".minY", Math.max(a.getWorld().getMinHeight(), Math.min(a.getBlockY(), b.getBlockY())));
+        data.set(path+".maxY", Math.min(255, a.getWorld().getMaxHeight() - 1));
+        data.set(path+".disable-explosions", false);
+        data.set(path+".disable-mobs", false);
+        data.set(path+".public", false);
+        data.set(path+".disable-visitor-pickup", false);
         if (!save()) { data.set(path, null); p.sendMessage(msg("&cErro ao salvar o terreno. Tente novamente.")); return; }
         // Mantém os dois cantos selecionados: ao segurar a pá, o dono continua vendo o terreno.
         refreshPreview(p);
         p.sendMessage(msg("&a&lTERRENO CRIADO! &7Sua área está protegida."));
         p.sendMessage(msg("&7Tamanho: &f"+(maxX-minX+1)+" x "+(maxZ-minZ+1)+" &8| &7Área: &f"+area));
+        renameClaims.put(p.getUniqueId(), id);
+        p.sendMessage(msg("&eDigite no chat o nome do seu terreno (até 32 caracteres)."));
     }
 
     private void delete(Player p) {
@@ -313,8 +352,11 @@ public final class ClaimsManager implements Listener {
         for (String id:section.getKeys(false)) {
             String path="claims."+id;
             if (!l.getWorld().getName().equalsIgnoreCase(data.getString(path+".world",""))) continue;
+            int minY = data.getInt(path + ".minY", l.getWorld().getMinHeight());
+            int maxY = Math.min(255, l.getWorld().getMaxHeight() - 1);
             if (l.getBlockX()>=data.getInt(path+".minX") && l.getBlockX()<=data.getInt(path+".maxX")
-                && l.getBlockZ()>=data.getInt(path+".minZ") && l.getBlockZ()<=data.getInt(path+".maxZ")) return id;
+                && l.getBlockZ()>=data.getInt(path+".minZ") && l.getBlockZ()<=data.getInt(path+".maxZ")
+                && l.getBlockY() >= minY && l.getBlockY() <= maxY) return id;
         }
         return null;
     }
@@ -534,16 +576,22 @@ public final class ClaimsManager implements Listener {
         String id=findClaim(p.getLocation());
         if(id==null||!isClaimOwner(p,id)){p.sendMessage(msg("&cFique no seu terreno para renomear."));return;}
         String name=String.join(" ",java.util.Arrays.copyOfRange(args,1,args.length));
-        if(name.length()>32)name=name.substring(0,32);
-        data.set("claims."+id+".name",name);
-        if(save())p.sendMessage(msg("&aTerreno renomeado para &f"+name));
+        renameClaimTo(p, id, name);
     }
     private void beginResize(Player p) {
         String id=findClaim(p.getLocation());
         if(id==null||!isClaimOwner(p,id)){p.sendMessage(msg("&cFique no seu terreno para redimensionar."));return;}
-        resizeClaims.put(p.getUniqueId(),id);
-        pos1.remove(p.getUniqueId());pos2.remove(p.getUniqueId());
-        p.sendMessage(msg("&eRedimensionamento: pá, esquerdo = novo P1; direito = novo P2; depois /terrenos confirmar-redimensionar."));
+        beginResize(p, id);
+    }
+    private void beginResize(Player p, String id) {
+        if (!isClaimOwner(p, id)) return;
+        resizeClaims.put(p.getUniqueId(), id);
+        pos1.remove(p.getUniqueId());
+        pos2.remove(p.getUniqueId());
+        p.closeInventory();
+        p.sendMessage(msg("&eEditor ativado! Segure a pá, agache e clique com o direito no novo canto 1."));
+        p.sendMessage(msg("&7Depois agache e clique com o esquerdo no novo canto 2. A borda antiga continuará visível."));
+        refreshPreview(p);
     }
     private void confirmResize(Player p) {
         String id=resizeClaims.get(p.getUniqueId());
@@ -561,7 +609,15 @@ public final class ClaimsManager implements Listener {
         }
         String path="claims."+id;
         data.set(path+".minX",minX);data.set(path+".maxX",maxX);data.set(path+".minZ",minZ);data.set(path+".maxZ",maxZ);
-        if(save()){resizeClaims.remove(p.getUniqueId());p.sendMessage(msg("&aTerreno redimensionado."));}
+        data.set(path+".minY",Math.max(a.getWorld().getMinHeight(),Math.min(a.getBlockY(),b.getBlockY())));
+        data.set(path+".maxY",Math.min(255,a.getWorld().getMaxHeight()-1));
+        if(save()){
+            resizeClaims.remove(p.getUniqueId());
+            p.sendMessage(msg("&aTerreno redimensionado com sucesso."));
+            pos1.put(p.getUniqueId(), new Location(a.getWorld(), minX, a.getBlockY(), minZ));
+            pos2.put(p.getUniqueId(), new Location(a.getWorld(), maxX, b.getBlockY(), maxZ));
+            refreshPreview(p);
+        }
     }
 
     private ItemStack menuItem(Material material, String name, String... lore) {
@@ -634,8 +690,9 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true) public void onVisitorItemPickup(EntityPickupItemEvent e) {
         if(!(e.getEntity() instanceof Player p)||!isSurvival(p.getWorld()))return;
-        String id=findClaim(e.getItem().getLocation()); if(id==null||isClaimOwner(p,id)||isClaimMember(p.getUniqueId(),id)
-            ||data.getBoolean("claims."+id+".allow-visitor-pickup",false))return;
+        String id=findClaim(e.getItem().getLocation());
+        if(id==null||isClaimOwner(p,id)||isClaimMember(p.getUniqueId(),id)
+            ||!data.getBoolean("claims."+id+".disable-visitor-pickup",false))return;
         e.setCancelled(true);
     }
 
