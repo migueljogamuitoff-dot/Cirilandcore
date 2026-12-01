@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Map;
+import java.util.HashMap;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -40,9 +42,14 @@ public final class ProgressionManager implements Listener {
 
     private static final String JOBS_TITLE = color("&8✦ &5THE WORLD SMP &8- &dTrabalhos &7/ &dProgressão");
     private static final String TAGS_TITLE = color("&8✦ &5THE WORLD SMP &8- &eSuas Tags");
+    private static final String TREE_TITLE = color("&8✦ &5Árvore de Habilidades");
     private static final String HIDDEN = color("&0TWSMP_");
 
     private static final String[] SKILLS = {"MINING","COMBAT","WOODCUTTING","FISHING","FARMING"};
+    private static final int[] TREE_SLOTS = {10,12,14,19,21,23,28,30,32};
+    private record Upgrade(String id,String name,Material icon,String description,
+                           PotionEffectType effect,int amplifier,int cost,int requiredLevel) { }
+    private final Map<UUID,String> openTrees = new HashMap<>();
     private static final Material[] SKILL_ICONS = {
         Material.DIAMOND_PICKAXE, Material.IRON_SWORD, Material.IRON_AXE,
         Material.FISHING_ROD, Material.GOLDEN_HOE
@@ -81,7 +88,8 @@ public final class ProgressionManager implements Listener {
             long currentXp = xpIntoLevel(totalXp);
             long next = xpForNext(level);
             inv.setItem(slots[i], icon(SKILL_ICONS[i], "&f&l" + label(skill),
-                List.of("&7Nível: &e" + level + "&7/&e100",
+                List.of("&7Pontos disponíveis: &a"+availablePoints(player.getUniqueId(),skill),
+                    "&7Nível: &e" + level + "&7/&e100",
                     "&7XP: &f" + currentXp + "&7/&f" + next,
                     "&7Progresso: &a" + Math.min(100, (int)(currentXp * 100L / Math.max(1L, next))) + "%",
                     "&8Trabalhe nesta área para evoluir."), "SKILL:" + skill));
@@ -258,7 +266,7 @@ public final class ProgressionManager implements Listener {
     public void click(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = event.getView().getTitle();
-        if (!title.equals(JOBS_TITLE) && !title.equals(TAGS_TITLE)) return;
+        if (!title.equals(JOBS_TITLE) && !title.equals(TAGS_TITLE) && !title.equals(TREE_TITLE)) return;
         event.setCancelled(true);
         int raw = event.getRawSlot();
         if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
@@ -267,8 +275,15 @@ public final class ProgressionManager implements Listener {
         String action = item.getItemMeta().getLore().stream()
             .filter(line -> line.startsWith(HIDDEN)).map(line -> line.substring(HIDDEN.length()))
             .findFirst().orElse("");
+        if (title.equals(TREE_TITLE)) {
+            String skill=openTrees.get(player.getUniqueId());
+            if(action.equals("BACK_JOBS"))openJobs(player);
+            else if(action.startsWith("BUY_SKILL:")&&skill!=null)buyUpgrade(player,skill,action.substring(10));
+            return;
+        }
         if (action.equals("OPEN_TAGS")) openTags(player);
         else if (action.equals("BACK_JOBS")) openJobs(player);
+        else if (action.startsWith("SKILL:")) openTree(player,action.substring(6));
         else if (action.startsWith("TAG:")) {
             String tag = action.substring(4);
             if (!tagUnlocked(player, tag)) {
@@ -417,28 +432,137 @@ public final class ProgressionManager implements Listener {
         return remaining;
     }
 
-    private void applySkillAbilities() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            int mining = level(player.getUniqueId(), "MINING");
-            int wood = level(player.getUniqueId(), "WOODCUTTING");
-            int farming = level(player.getUniqueId(), "FARMING");
-            int fishing = level(player.getUniqueId(), "FISHING");
-            String hand = player.getInventory().getItemInMainHand().getType().name();
 
-            if (hand.endsWith("_PICKAXE") && mining >= 10) {
-                int amplifier = mining >= 75 ? 2 : mining >= 35 ? 1 : 0;
-                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 80, amplifier, true, false, true));
-            }
-            if (hand.endsWith("_AXE") && wood >= 10) {
-                int amplifier = wood >= 75 ? 2 : wood >= 35 ? 1 : 0;
-                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 80, amplifier, true, false, true));
-            }
-            if (farming >= 25) {
-                int amplifier = farming >= 75 ? 1 : 0;
-                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, amplifier, true, false, true));
-            }
-            if (fishing >= 25) {
-                player.addPotionEffect(new PotionEffect(PotionEffectType.LUCK, 80, 0, true, false, true));
+    private List<Upgrade> upgrades(String skill) {
+        return switch(skill) {
+            case "MINING" -> List.of(
+                new Upgrade("MINING_EFFICIENCY_IV","Eficiência IV",Material.DIAMOND_PICKAXE,"Haste IV permanente",PotionEffectType.HASTE,3,5,25),
+                new Upgrade("MINING_STAMINA","Vigor da Mina",Material.SHIELD,"Resistência I permanente",PotionEffectType.RESISTANCE,0,3,10),
+                new Upgrade("MINING_POWER","Força do Minerador",Material.IRON_SWORD,"Força I permanente",PotionEffectType.STRENGTH,0,3,15),
+                new Upgrade("MINING_REGEN","Regeneração Subterrânea",Material.GOLDEN_APPLE,"Regeneração I permanente",PotionEffectType.REGENERATION,0,4,20),
+                new Upgrade("MINING_SPEED","Passos de Caverna",Material.FEATHER,"Velocidade I permanente",PotionEffectType.SPEED,0,3,20),
+                new Upgrade("MINING_LUCK","Sorte Mineral",Material.EMERALD,"Sorte II permanente",PotionEffectType.LUCK,1,4,30),
+                new Upgrade("MINING_FIRE","Resistência Ígnea",Material.MAGMA_BLOCK,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,4,35),
+                new Upgrade("MINING_JUMP","Salto em Cavernas",Material.RABBIT_FOOT,"Pulo I permanente",PotionEffectType.JUMP_BOOST,0,3,40),
+                new Upgrade("MINING_EFFICIENCY_V","Eficiência V",Material.NETHERITE_PICKAXE,"Haste V permanente",PotionEffectType.HASTE,4,7,60)
+            );
+            case "COMBAT" -> List.of(
+                new Upgrade("COMBAT_STRENGTH_II","Força II",Material.NETHERITE_SWORD,"Força II permanente",PotionEffectType.STRENGTH,1,5,20),
+                new Upgrade("COMBAT_RESISTANCE_II","Resistência II",Material.SHIELD,"Resistência II permanente",PotionEffectType.RESISTANCE,1,5,25),
+                new Upgrade("COMBAT_SPEED_II","Reflexos de Batalha",Material.FEATHER,"Velocidade II permanente",PotionEffectType.SPEED,1,4,15),
+                new Upgrade("COMBAT_REGEN_II","Regeneração II",Material.GOLDEN_APPLE,"Regeneração II permanente",PotionEffectType.REGENERATION,1,6,35),
+                new Upgrade("COMBAT_HASTE","Golpe Rápido",Material.IRON_AXE,"Pressa I permanente",PotionEffectType.HASTE,0,3,10),
+                new Upgrade("COMBAT_FIRE","Fúria Flamejante",Material.BLAZE_POWDER,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,3,30),
+                new Upgrade("COMBAT_JUMP","Salto de Combate",Material.RABBIT_FOOT,"Pulo II permanente",PotionEffectType.JUMP_BOOST,1,4,40),
+                new Upgrade("COMBAT_ABSORPTION","Coração Extra",Material.TOTEM_OF_UNDYING,"Absorção II permanente",PotionEffectType.ABSORPTION,1,6,50),
+                new Upgrade("COMBAT_LUCK","Instinto de Caçador",Material.EMERALD,"Sorte II permanente",PotionEffectType.LUCK,1,4,60)
+            );
+            case "WOODCUTTING" -> List.of(
+                new Upgrade("WOOD_EFFICIENCY_IV","Eficiência IV",Material.DIAMOND_AXE,"Haste IV permanente",PotionEffectType.HASTE,3,5,20),
+                new Upgrade("WOOD_SPEED_II","Corrida do Lenhador",Material.FEATHER,"Velocidade II permanente",PotionEffectType.SPEED,1,4,15),
+                new Upgrade("WOOD_STRENGTH","Braços Fortes",Material.IRON_AXE,"Força I permanente",PotionEffectType.STRENGTH,0,3,10),
+                new Upgrade("WOOD_RESISTANCE","Casca Resistente",Material.SHIELD,"Resistência I permanente",PotionEffectType.RESISTANCE,0,3,25),
+                new Upgrade("WOOD_REGEN","Recuperação Natural",Material.GOLDEN_APPLE,"Regeneração I permanente",PotionEffectType.REGENERATION,0,4,30),
+                new Upgrade("WOOD_JUMP","Agilidade nas Árvores",Material.RABBIT_FOOT,"Pulo II permanente",PotionEffectType.JUMP_BOOST,1,4,35),
+                new Upgrade("WOOD_LUCK","Sorte do Lenhador",Material.EMERALD,"Sorte I permanente",PotionEffectType.LUCK,0,3,40),
+                new Upgrade("WOOD_FIRE","Coração da Floresta",Material.BLAZE_POWDER,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,4,50),
+                new Upgrade("WOOD_EFFICIENCY_V","Eficiência V",Material.NETHERITE_AXE,"Haste V permanente",PotionEffectType.HASTE,4,7,65)
+            );
+            case "FISHING" -> List.of(
+                new Upgrade("FISH_WATER","Respiração Aquática",Material.TURTLE_HELMET,"Respiração subaquática permanente",PotionEffectType.WATER_BREATHING,0,4,10),
+                new Upgrade("FISH_DOLPHIN","Graça do Golfinho",Material.PRISMARINE_SHARD,"Nado veloz permanente",PotionEffectType.DOLPHINS_GRACE,0,5,20),
+                new Upgrade("FISH_LUCK_II","Sorte do Pescador",Material.HEART_OF_THE_SEA,"Sorte II permanente",PotionEffectType.LUCK,1,4,15),
+                new Upgrade("FISH_RESISTANCE","Pele de Escamas",Material.TURTLE_SCUTE,"Resistência I permanente",PotionEffectType.RESISTANCE,0,3,25),
+                new Upgrade("FISH_REGEN","Recuperação das Marés",Material.GOLDEN_APPLE,"Regeneração I permanente",PotionEffectType.REGENERATION,0,4,30),
+                new Upgrade("FISH_SPEED","Correnteza",Material.FEATHER,"Velocidade I permanente",PotionEffectType.SPEED,0,3,35),
+                new Upgrade("FISH_JUMP","Salto de Onda",Material.RABBIT_FOOT,"Pulo I permanente",PotionEffectType.JUMP_BOOST,0,3,40),
+                new Upgrade("FISH_FIRE","Proteção Térmica",Material.MAGMA_BLOCK,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,4,50),
+                new Upgrade("FISH_HASTE","Mãos Rápidas",Material.FISHING_ROD,"Pressa I permanente",PotionEffectType.HASTE,0,3,60)
+            );
+            case "FARMING" -> List.of(
+                new Upgrade("FARM_SPEED_II","Passos Ligeiros",Material.FEATHER,"Velocidade II permanente",PotionEffectType.SPEED,1,4,10),
+                new Upgrade("FARM_JUMP","Pulo do Campo",Material.RABBIT_FOOT,"Pulo I permanente",PotionEffectType.JUMP_BOOST,0,3,15),
+                new Upgrade("FARM_REGEN","Colheita Revigorante",Material.GOLDEN_APPLE,"Regeneração I permanente",PotionEffectType.REGENERATION,0,4,20),
+                new Upgrade("FARM_RESISTANCE","Raízes Fortes",Material.SHIELD,"Resistência I permanente",PotionEffectType.RESISTANCE,0,3,25),
+                new Upgrade("FARM_HASTE","Mãos de Agricultor",Material.GOLDEN_HOE,"Pressa II permanente",PotionEffectType.HASTE,1,4,30),
+                new Upgrade("FARM_LUCK","Sorte da Colheita",Material.EMERALD,"Sorte II permanente",PotionEffectType.LUCK,1,4,35),
+                new Upgrade("FARM_ABSORPTION","Energia Natural",Material.HONEY_BOTTLE,"Absorção I permanente",PotionEffectType.ABSORPTION,0,4,40),
+                new Upgrade("FARM_FIRE","Proteção Solar",Material.BLAZE_POWDER,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,4,50),
+                new Upgrade("FARM_STRENGTH","Força da Terra",Material.IRON_AXE,"Força I permanente",PotionEffectType.STRENGTH,0,4,60)
+            );
+            default -> List.of();
+        };
+    }
+    private int pointsSpent(UUID id,String skill){return Math.max(0,data.getInt("players."+id+".skills."+skill+".points-spent",0));}
+    private int availablePoints(UUID id,String skill){return Math.max(0,level(id,skill)-1-pointsSpent(id,skill));}
+    private boolean hasUpgrade(UUID id,String upgrade){return data.getBoolean("players."+id+".unlocks."+upgrade,false);}
+    private void openTree(Player player,String skill) {
+        if(!List.of(SKILLS).contains(skill))return;
+        openTrees.put(player.getUniqueId(),skill);
+        Inventory inv=Bukkit.createInventory(null,54,TREE_TITLE);
+        UUID id=player.getUniqueId();
+        inv.setItem(4,icon(Material.NETHER_STAR,"&d&lÁRVORE: "+label(skill).toUpperCase(Locale.ROOT),
+            List.of("&7Nível do trabalho: &e"+level(id,skill)+"&7/100",
+                "&7Pontos disponíveis: &a"+availablePoints(id,skill),
+                "&8Ganhe níveis neste trabalho para receber pontos."),"TREE_HEADER"));
+        List<Upgrade> options=upgrades(skill);
+        for(int i=0;i<options.size()&&i<TREE_SLOTS.length;i++){
+            Upgrade u=options.get(i);boolean bought=hasUpgrade(id,u.id());
+            boolean levelOk=level(id,skill)>=u.requiredLevel();
+            inv.setItem(TREE_SLOTS[i],icon(bought?Material.ENCHANTED_BOOK:u.icon(),
+                (bought?"&a✔ ":"&e")+u.name(),
+                List.of("&7"+u.description(),"&7Nível necessário: &e"+u.requiredLevel(),
+                    "&7Custo: &b"+u.cost()+" pontos",
+                    bought?"&aDESBLOQUEADA":levelOk?"&eClique para desbloquear":"&cNível insuficiente",
+                    bought?"&7Habilidade permanente":"&7Disponíveis: &a"+availablePoints(id,skill)),
+                bought?"OWNED":"BUY_SKILL:"+u.id()));
+        }
+        inv.setItem(49,icon(Material.ARROW,"&eVoltar aos trabalhos",List.of(),"BACK_JOBS"));
+        fillFrame(inv);
+        inv.setItem(4,icon(Material.NETHER_STAR,"&d&lÁRVORE: "+label(skill).toUpperCase(Locale.ROOT),
+            List.of("&7Nível do trabalho: &e"+level(id,skill)+"&7/100",
+                "&7Pontos disponíveis: &a"+availablePoints(id,skill),
+                "&8Ganhe níveis neste trabalho para receber pontos."),"TREE_HEADER"));
+        inv.setItem(49,icon(Material.ARROW,"&eVoltar aos trabalhos",List.of(),"BACK_JOBS"));
+        player.openInventory(inv);
+    }
+    private void buyUpgrade(Player player,String skill,String upgradeId) {
+        Upgrade selected=upgrades(skill).stream().filter(u->u.id().equals(upgradeId)).findFirst().orElse(null);
+        if(selected==null)return;
+        UUID id=player.getUniqueId();
+        if(hasUpgrade(id,selected.id())){player.sendMessage(prefix()+color("&eVocê já desbloqueou essa habilidade."));openTree(player,skill);return;}
+        if(level(id,skill)<selected.requiredLevel()){
+            player.sendMessage(prefix()+color("&cVocê precisa do nível &e"+selected.requiredLevel()+" &cneste trabalho."));return;
+        }
+        int points=availablePoints(id,skill);
+        if(points<selected.cost()){
+            player.sendMessage(prefix()+color("&cPontos insuficientes. Você tem &e"+points+" &ce precisa de &e"+selected.cost()+"."));return;
+        }
+        data.set("players."+id+".skills."+skill+".points-spent",pointsSpent(id,skill)+selected.cost());
+        data.set("players."+id+".unlocks."+selected.id(),true);
+        save();
+        player.sendMessage(prefix()+color("&aHabilidade desbloqueada: &e"+selected.name()+" &7(-"+selected.cost()+" pontos)."));
+        player.playSound(player.getLocation(),org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE,0.8f,1.2f);
+        applySkillAbilities();openTree(player,skill);
+    }
+
+
+    private void applySkillAbilities() {
+        for(Player player:Bukkit.getOnlinePlayers()){
+            UUID id=player.getUniqueId();
+            Map<PotionEffectType,Integer> effects=new HashMap<>();
+            for(String skill:SKILLS)for(Upgrade u:upgrades(skill))
+                if(hasUpgrade(id,u.id()))effects.merge(u.effect(),u.amplifier(),Math::max);
+            int mining=level(id,"MINING"),wood=level(id,"WOODCUTTING"),farming=level(id,"FARMING"),fishing=level(id,"FISHING");
+            String hand=player.getInventory().getItemInMainHand().getType().name();
+            if(hand.endsWith("_PICKAXE")&&mining>=10)effects.merge(PotionEffectType.HASTE,mining>=75?2:mining>=35?1:0,Math::max);
+            if(hand.endsWith("_AXE")&&wood>=10)effects.merge(PotionEffectType.HASTE,wood>=75?2:wood>=35?1:0,Math::max);
+            if(farming>=25)effects.merge(PotionEffectType.SPEED,farming>=75?1:0,Math::max);
+            if(fishing>=25)effects.merge(PotionEffectType.LUCK,0,Math::max);
+            for(Map.Entry<PotionEffectType,Integer> effect:effects.entrySet()){
+                PotionEffect current=player.getPotionEffect(effect.getKey());
+                if(current==null||current.getAmplifier()<effect.getValue()||current.getDuration()<120000)
+                    player.addPotionEffect(new PotionEffect(effect.getKey(),Integer.MAX_VALUE,effect.getValue(),true,false,true),true);
             }
         }
     }
