@@ -1847,6 +1847,12 @@ public final class PetManager implements Listener {
     }
 
     private void hunt(Player owner, Mob pet, long now) {
+        int requested=data.getInt(path(owner,"work-amount"),64);
+        int collected=data.getInt(path(owner,"work-collected"),0);
+        if((requested>=0&&collected>=requested)||(requested<0&&petBag(owner).size()>=45)){
+            data.set(path(owner,"mode"),"FOLLOW");save();
+            owner.sendMessage(prefix()+color("&aExpedição de caça concluída! &7Alvos: &e"+collected));return;
+        }
         String selected=data.getString(path(owner,"work-target"),"COW");
         EntityType wanted;
         try { wanted=EntityType.valueOf(selected); } catch (IllegalArgumentException ex) { return; }
@@ -1861,6 +1867,9 @@ public final class PetManager implements Listener {
         if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();Location roam=randomWalkable(pet.getLocation(),6,12);if(roam!=null)pet.getPathfinder().moveTo(roam,0.95+intelligence(owner)*0.025);playModel(pet,"walk",false);return;}
         pet.setAI(true);pet.setAware(true);pet.setTarget(target);
         if(best>6.25){
+            if(isOwner(owner)&&best>4096&&target.getChunk().isLoaded()&&!dangerAt(target.getLocation())){
+                pet.teleport(target.getLocation().clone().add(1,0,0));return;
+            }
             pet.getPathfinder().moveTo(target.getLocation(),1.10 + intelligence(owner) * 0.035);
             Vector chase=target.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
             if(chase.lengthSquared()>0.01){
@@ -1889,6 +1898,10 @@ public final class PetManager implements Listener {
         Player owner=ownerOf(killer);
         if(owner==null||!owner.isOnline())return;
         for(ItemStack drop:new ArrayList<>(event.getDrops()))storePetItem(owner,drop);
+        if(mode(owner).equals("HUNT")){
+            data.set(path(owner,"work-collected"),data.getInt(path(owner,"work-collected"),0)+1);
+            save();
+        }
         event.getDrops().clear();
         event.setDroppedExp(0);
     }
