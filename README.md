@@ -53,7 +53,7 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 - Kit Proteção entrega uma pá dourada marcada por identificador interno; renomear na bigorna não remove sua função.
 - Clique esquerdo no bloco para o primeiro canto e direito para o segundo. A prévia da área é atualizada por partículas enquanto a seleção está ativa. Depois use /terreno criar.
 - /kit abre o painel visual. Os itens recebidos têm o nome do kit no próprio item. O dono Cirilo01 (comparação sem diferenciar maiúsculas/minúsculas) tem acesso ao Kit Dono sem depender de uma permissão LuckPerms e sem cooldown. O cooldown padrão dos demais kits é configurável em kits.cooldown-seconds.
-- Os lobbies principal, Nether e End são mundos distintos. /theworld regenerarlobbies cria novas versões e preserva os mundos antigos. Faça backup antes de regenerar.
+- Os lobbies principal, Nether e End são mundos distintos, separados do Survival. Cada um recebe um NPC cartógrafo protegido no centro; clique nele para abrir o menu RTP. /theworld gerarlobbies cria apenas os mundos ausentes; /theworld regenerarlobbies cria novas versões e preserva os mundos antigos. Faça backup antes de regenerar. /theworld exportlobbies exporta os três ZIPs individuais e também Lobby-Ultimate.zip, que reúne as três pastas de mundo no mesmo arquivo sem fundi-las.
 
 ## Obras contratadas
 
@@ -75,7 +75,7 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 
 - /tags abre títulos por progressão: blocos quebrados, mobs/bosses derrotados, pesca, agricultura e nível geral. Ao atingir um requisito o jogador recebe aviso e pode equipar a tag no menu.
 - VIP, SuperVIP, Dono e Admin usam tags de rank acima do nome; o rótulo também mostra ping e a vida aparece abaixo do nome. Cirilo01 recebe [DONO] [ADMIN].
-- VIP, SuperVIP, Dono e Admin podem voar apenas no Survival, dentro do próprio terreno ou de um terreno compartilhado com eles. O voo é desligado ao sair da área ou entrar no Nether/End.
+- VIP e SuperVIP podem voar apenas no Survival, dentro do próprio terreno ou de um terreno compartilhado com eles. O voo é desligado ao sair da área ou entrar no Nether/End. O proprietário Cirilo01 (ou jogador com permissão de Dono/Admin) tem bypass de voo em qualquer mundo.
 - /loja separa os itens por categorias e ordena equipamentos por família/nível. Ovos, ovos de invocação, Beacon e Elytra permanecem fora da loja.
 
 ## Pets e progressão
