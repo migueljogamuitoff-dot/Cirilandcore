@@ -33,44 +33,12 @@ public final class SpawnerManager implements Listener {
     private final NamespacedKey profileKey, itemCountKey;
     private static final String MENU = color("&8Gerenciar Spawner");
     private static final String STORAGE = color("&8Armazenamento do Spawner");
-    private static final EntityType[] TYPES = {
-        EntityType.ZOMBIE, EntityType.SKELETON, EntityType.SPIDER, EntityType.CAVE_SPIDER,
-        EntityType.SILVERFISH, EntityType.ENDERMITE, EntityType.HUSK, EntityType.STRAY,
-        EntityType.DROWNED, EntityType.PHANTOM, EntityType.WITCH, EntityType.SLIME,
-        EntityType.MAGMA_CUBE, EntityType.BLAZE, EntityType.GHAST, EntityType.PIGLIN,
-        EntityType.HOGLIN, EntityType.ZOGLIN, EntityType.PIGLIN_BRUTE, EntityType.VINDICATOR,
-        EntityType.PILLAGER, EntityType.EVOKER, EntityType.RAVAGER, EntityType.VEX,
-        EntityType.CREEPER, EntityType.ENDERMAN, EntityType.GUARDIAN, /* boss-like Elder Guardian excluded */
-        EntityType.SHULKER, EntityType.BOGGED, EntityType.BREEZE,
-        EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN,
-        EntityType.RABBIT, EntityType.WOLF, EntityType.FOX, EntityType.BEE,
-        EntityType.CAT, EntityType.MOOSHROOM, EntityType.GOAT, EntityType.TURTLE,
-        EntityType.IRON_GOLEM
-    };
-    private static final EntityType[] BOSSES = {EntityType.ENDER_DRAGON, EntityType.WITHER, EntityType.WARDEN};
+    private static final EntityType[] TYPES = {EntityType.IRON_GOLEM,EntityType.COW};
+    private static final EntityType[] BOSSES = {EntityType.ENDER_DRAGON,EntityType.WITHER,EntityType.WARDEN};
     private record Profile(String id,String category,String label,EntityType entity,Material drop,int min,int max,double price) { }
     private static final List<Profile> PROFILES=List.of(
-        new Profile("WOOD_GOLEM","RESOURCES","Golem de Madeira",EntityType.IRON_GOLEM,Material.OAK_LOG,2,4,12000),
-        new Profile("COAL_GOLEM","RESOURCES","Golem de Carvão",EntityType.IRON_GOLEM,Material.COAL,3,6,22000),
-        new Profile("COPPER_GOLEM","RESOURCES","Golem de Cobre",EntityType.IRON_GOLEM,Material.COPPER_INGOT,2,4,38000),
-        new Profile("IRON_GOLEM","RESOURCES","Golem de Ferro",EntityType.IRON_GOLEM,Material.IRON_INGOT,2,4,65000),
-        new Profile("REDSTONE_GOLEM","RESOURCES","Golem de Redstone",EntityType.IRON_GOLEM,Material.REDSTONE,4,8,82000),
-        new Profile("LAPIS_GOLEM","RESOURCES","Golem de Lápis-Lazúli",EntityType.IRON_GOLEM,Material.LAPIS_LAZULI,3,6,110000),
-        new Profile("GOLD_GOLEM","RESOURCES","Golem de Ouro",EntityType.IRON_GOLEM,Material.GOLD_INGOT,1,3,180000),
-        new Profile("EMERALD_GOLEM","RESOURCES","Golem de Esmeralda",EntityType.IRON_GOLEM,Material.EMERALD,1,2,420000),
-        new Profile("QUARTZ_GOLEM","RESOURCES","Golem de Quartzo",EntityType.IRON_GOLEM,Material.QUARTZ,2,4,150000),
-        new Profile("AMETHYST_GOLEM","RESOURCES","Golem de Ametista",EntityType.IRON_GOLEM,Material.AMETHYST_SHARD,2,4,220000),
-        new Profile("DIAMOND_GOLEM","RESOURCES","Golem de Diamante",EntityType.IRON_GOLEM,Material.DIAMOND,1,2,850000),
-        new Profile("ANCIENT_DEBRIS_GOLEM","RESOURCES","Golem de Detritos Ancestrais",EntityType.IRON_GOLEM,Material.ANCIENT_DEBRIS,1,2,2200000),
-        new Profile("NETHERITE_GOLEM","RESOURCES","Golem de Netherita",EntityType.IRON_GOLEM,Material.NETHERITE_INGOT,1,1,5000000),
-        new Profile("CHICKEN","FOOD","Galinha",EntityType.CHICKEN,Material.COOKED_CHICKEN,1,3,7000),
-        new Profile("COW","FOOD","Vaca",EntityType.COW,Material.COOKED_BEEF,2,4,11000),
-        new Profile("PIG","FOOD","Porco",EntityType.PIG,Material.COOKED_PORKCHOP,2,4,11000),
-        new Profile("SHEEP","FOOD","Ovelha",EntityType.SHEEP,Material.COOKED_MUTTON,2,4,12500),
-        new Profile("BREAD","FOOD","Produtor de Pão",EntityType.COW,Material.BREAD,1,3,85000),
-        new Profile("APPLE","FOOD","Produtor de Maçãs",EntityType.COW,Material.APPLE,1,3,140000),
-        new Profile("GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada",EntityType.COW,Material.GOLDEN_APPLE,1,1,850000),
-        new Profile("ENCHANTED_GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada Encantada",EntityType.COW,Material.ENCHANTED_GOLDEN_APPLE,1,1,8000000)
+        new Profile("IRON_GOLEM","RESOURCES","Iron Golem",EntityType.IRON_GOLEM,Material.IRON_INGOT,1,4,65000),
+        new Profile("COW","FOOD","Vaca",EntityType.COW,Material.COOKED_BEEF,1,4,11000)
     );
 
     public SpawnerManager(CirilandCore plugin, EconomyMarketKits economy) {
@@ -115,13 +83,20 @@ public final class SpawnerManager implements Listener {
         for(String w:words){if(b.length()>0)b.append(' ');if(!w.isEmpty())b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}
         return b.toString();
     }
-    private Profile profile(String id){for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(id))return p;return null;}
-    private EntityType entityType(String id){Profile p=profile(id);if(p!=null)return p.entity();try{return EntityType.valueOf(id);}catch(Exception ignored){return EntityType.ZOMBIE;}}
-    private double price(String id){Profile p=profile(id);if(p!=null)return p.price();try{int i=Arrays.asList(TYPES).indexOf(EntityType.valueOf(id));return Math.max(1800,Math.round(1800.0*Math.pow(1.12,Math.max(0,i))));}catch(Exception ignored){return 25000.0;}}
+    private String canonicalProfile(String id){
+        if(id==null)return "IRON_GOLEM";
+        String raw=id.toUpperCase(Locale.ROOT);
+        if(raw.equals("IRON_GOLEM")||raw.endsWith("_GOLEM"))return "IRON_GOLEM";
+        if(Set.of("COW","CHICKEN","PIG","SHEEP","BREAD","APPLE","GOLDEN_APPLE","ENCHANTED_GOLDEN_APPLE","MOOSHROOM").contains(raw))return "COW";
+        return raw;
+    }
+    private Profile profile(String id){String canonical=canonicalProfile(id);for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(canonical))return p;return null;}
+    private EntityType entityType(String id){Profile p=profile(id);if(p!=null)return p.entity();try{return EntityType.valueOf(id);}catch(Exception ignored){return EntityType.IRON_GOLEM;}}
+    private double price(String id){Profile p=profile(id);return p==null?65000.0:p.price();}
     public void openShop(Player p){
         Inventory inv=Bukkit.createInventory(null,27,CATEGORY_MENU);
-        inv.setItem(11,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Golems de madeira, carvão e minérios","&7Golem de netherita é o mais caro","&eClique para abrir"),"CAT:RESOURCES"));
-        inv.setItem(15,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Galinha, vaca, porco e ovelha","&7Pão, maçãs e maçãs douradas","&eClique para abrir"),"CAT:FOOD"));
+        inv.setItem(11,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Somente Iron Golem","&7Produz madeira e minérios variados","&eClique para abrir"),"CAT:RESOURCES"));
+        inv.setItem(15,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Somente Vaca","&7Produz carnes e alimentos variados","&eClique para abrir"),"CAT:FOOD"));
         inv.setItem(22,icon(Material.GOLD_INGOT,"&6Seu saldo",List.of("&7"+String.format(Locale.US,"%,.0f",economy.balance(p.getUniqueId()))+" moedas"),"NONE"));
         inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
@@ -130,7 +105,7 @@ public final class SpawnerManager implements Listener {
         for(Profile profile:PROFILES)if(profile.category().equals(category))
             inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profile.label(),
                 List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",profile.price())+" moedas",
-                    "&7Drops por unidade: &f"+profile.min()+"-"+profile.max()+"x "+label(profile.drop().name()),
+                    profile.category().equals("RESOURCES")?"&7Produz recursos variados":"&7Produz alimentos variados",
                     "&7Uma entidade representa toda a pilha","&aClique para comprar"),"BUY:"+profile.id()));
         inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
         inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
@@ -145,7 +120,7 @@ public final class SpawnerManager implements Listener {
         item.setItemMeta(meta);return item;
     }
     private void buy(Player p,String type){
-        EntityType mob=entityType(type);if(profile(type)==null&&!valid(mob))return;
+        EntityType mob=entityType(type);if(profile(type)==null)return;
         double cost=price(type);
         if(!economy.withdrawBalance(p.getUniqueId(),cost)){p.sendMessage(color("&cSaldo insuficiente. Custa "+String.format(Locale.US,"%,.0f",cost)+" moedas."));return;}
         Map<Integer,ItemStack> left=p.getInventory().addItem(spawnerItem(type,1));
@@ -158,10 +133,10 @@ public final class SpawnerManager implements Listener {
         String type=hand.getItemMeta().getPersistentDataContainer().get(itemKey,PersistentDataType.STRING);
         if(type==null)return;
         EntityType entity=entityType(type);
-        if(profile(type)==null&&!valid(entity)){e.setCancelled(true);return;}
+        if(profile(type)==null){e.setCancelled(true);return;}
         Block b=e.getBlockPlaced();if(!(b.getState() instanceof CreatureSpawner sp)){e.setCancelled(true);return;}
         String id=key(b.getLocation());
-        sp.setSpawnedType(entity);disableVanillaSpawner(sp);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
+        type=canonicalProfile(type);entity=entityType(type);sp.setSpawnedType(entity);disableVanillaSpawner(sp);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
         int incoming=Math.max(1,hand.getItemMeta().getPersistentDataContainer().getOrDefault(itemCountKey,PersistentDataType.INTEGER,1));
         String mergeId=null;
         for(Block relative:List.of(b.getRelative(1,0,0),b.getRelative(-1,0,0),b.getRelative(0,1,0),b.getRelative(0,-1,0),b.getRelative(0,0,1),b.getRelative(0,0,-1))){
@@ -216,6 +191,7 @@ public final class SpawnerManager implements Listener {
             "&7Drops públicos: "+(data.getBoolean("spawners."+id+".public-drops")?"&aSIM":"&cNÃO"),
             "&eClique para configurar"),"SETTINGS:"+id));
         inv.setItem(15,icon(Material.CHEST,"&6Itens armazenados",List.of("&7Ver e retirar os drops guardados","&7Clique para abrir o baú"),"STORAGE:"+id));
+        inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
         inv.setItem(4,icon(Material.SPAWNER,"&fSpawner de "+(profile(type)==null?label(entityType(type)):profile(type).label()),
             List.of("&7Spawners no bloco: &eX"+data.getInt("spawners."+id+".spawner-count",1),
                 "&7Criaturas na pilha: &eX"+countMobStack(id)),"NONE"));
@@ -225,16 +201,20 @@ public final class SpawnerManager implements Listener {
         Inventory inv=Bukkit.createInventory(null,27,MENU);
         inv.setItem(10,icon(Material.HOPPER,"&eDrops no chão: "+(data.getBoolean("spawners."+id+".drop-ground")?"&aSIM":"&cNÃO"),List.of("&7Ative para soltar itens ao matar mobs","&eClique para alternar"),"TOGGLE:drop-ground:"+id));
         inv.setItem(16,icon(Material.GOLD_INGOT,"&6Drops públicos: "+(data.getBoolean("spawners."+id+".public-drops")?"&aSIM":"&cNÃO"),List.of("&7Quando ativo, qualquer jogador pode pegar os drops","&eClique para alternar"),"TOGGLE:public-drops:"+id));
-        inv.setItem(22,icon(Material.ARROW,"&fVoltar",List.of(),"BACK:"+id));p.openInventory(inv);
+        inv.setItem(22,icon(Material.ARROW,"&fVoltar",List.of(),"BACK:"+id));
+        inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
+
     private void openStorage(Player p,String id){
         Inventory inv=Bukkit.createInventory(null,54,STORAGE);
-        List<?> items=data.getList("spawners."+id+".items",List.of());
+        List<ItemStack> compact=compactItems(data.getList("spawners."+id+".items",List.of()));
         int slot=0;List<ItemStack> extra=new ArrayList<>();
-        for(Object obj:items) if(obj instanceof ItemStack item){if(slot<54)inv.setItem(slot++,item.clone());else extra.add(item.clone());}
-        overflow.put(p.getUniqueId(),extra);
-        opened.put(p.getUniqueId(),id);p.openInventory(inv);
+        for(ItemStack item:compact)if(slot<45)inv.setItem(slot++,item.clone());else extra.add(item.clone());
+        inv.setItem(45,icon(Material.ARROW,"&eVoltar",List.of(),"BACK_STORAGE:"+id));
+        inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
+        overflow.put(p.getUniqueId(),extra);opened.put(p.getUniqueId(),id);p.openInventory(inv);
     }
+
     @EventHandler
     public void clicks(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;
@@ -260,19 +240,38 @@ public final class SpawnerManager implements Listener {
                 String[] a=t.split(":",3);
                 if(a.length==3){String setting="spawners."+a[2]+"."+a[1];data.set(setting,!data.getBoolean(setting));save();openSettings(p,a[2]);}
             }else if(t.startsWith("BACK:"))openMenu(p,t.substring(5));
+            else if(t.equals("CLOSE"))p.closeInventory();
         }
         if(title.equals(STORAGE)){
-            if(e.getRawSlot()>=54 || (e.getRawSlot()<54 && e.getCursor()!=null && !e.getCursor().getType().isAir())) e.setCancelled(true);
+            e.setCancelled(true);
+            String t=tag(e.getCurrentItem());
+            if(t!=null&&t.equals("CLOSE")){p.closeInventory();return;}
+            if(t!=null&&t.startsWith("BACK_STORAGE:")){openMenu(p,t.substring(13));return;}
+            int raw=e.getRawSlot();if(raw<0||raw>=45)return;
+            ItemStack stored=e.getView().getTopInventory().getItem(raw);
+            if(stored==null||stored.getType().isAir())return;
+            Map<Integer,ItemStack> left=p.getInventory().addItem(stored.clone());
+            if(left.isEmpty())e.getView().getTopInventory().setItem(raw,null);
+            else e.getView().getTopInventory().setItem(raw,left.values().iterator().next());
         }
     }
+    @EventHandler
+    public void storageDrag(InventoryDragEvent e){if(e.getView().getTitle().equals(STORAGE))e.setCancelled(true);}
     @EventHandler
     public void close(InventoryCloseEvent e){
         if(!e.getView().getTitle().equals(STORAGE)||!(e.getPlayer() instanceof Player p))return;
         String id=opened.remove(p.getUniqueId());if(id==null)return;
-        List<ItemStack> items=new ArrayList<>();for(ItemStack item:e.getInventory().getContents())if(item!=null)items.add(item.clone());
+        List<ItemStack> items=new ArrayList<>();for(int slot=0;slot<45;slot++){ItemStack item=e.getInventory().getItem(slot);if(item!=null&&!item.getType().isAir())items.add(item.clone());}
         items.addAll(overflow.getOrDefault(p.getUniqueId(),List.of()));
+        items=compactItems(items);
         overflow.remove(p.getUniqueId());
         data.set("spawners."+id+".items",items);save();
+    }
+    @EventHandler(ignoreCancelled=true)
+    public void preventNativeSpawnerSpawn(SpawnerSpawnEvent e){
+        CreatureSpawner sp=e.getSpawner();
+        String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
+        if(id!=null&&data.contains("spawners."+id))e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true)
     public void death(EntityDeathEvent e){
@@ -281,14 +280,16 @@ public final class SpawnerManager implements Listener {
         int stacked=Math.max(1,e.getEntity().getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1));
         Player killer=e.getEntity().getKiller();
         int killed=killer!=null&&killer.isSneaking()?stacked:1;
-        String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
+        String type=canonicalProfile(data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM")));
+        data.set("spawners."+id+".profile",type);data.set("spawners."+id+".type",type);
         Profile profile=profile(type);Location at=e.getEntity().getLocation().clone();
         List<ItemStack> drops=new ArrayList<>();
         if(profile!=null){
-            int amount=0;
-            for(int i=0;i<killed;i++)amount+=java.util.concurrent.ThreadLocalRandom.current().nextInt(profile.min(),profile.max()+1);
-            int max=profile.drop().getMaxStackSize();
-            while(amount>0){int n=Math.min(max,amount);drops.add(new ItemStack(profile.drop(),n));amount-=n;}
+            for(int i=0;i<killed;i++){
+                Material chosen=randomDrop(profile.id());
+                int amount=java.util.concurrent.ThreadLocalRandom.current().nextInt(profile.min(),profile.max()+1);
+                addStackedDrop(drops,chosen,amount);
+            }
         }else{
             for(ItemStack original:e.getDrops()){
                 int amount=original.getAmount()*killed,max=original.getMaxStackSize();
@@ -310,7 +311,7 @@ public final class SpawnerManager implements Listener {
         if(!data.getBoolean("spawners."+id+".drop-ground",false)){
             List<ItemStack> stored=new ArrayList<>();
             for(Object value:data.getList("spawners."+id+".items",List.of()))if(value instanceof ItemStack item)stored.add(item.clone());
-            stored.addAll(drops);data.set("spawners."+id+".items",stored);
+            stored.addAll(drops);data.set("spawners."+id+".items",compactItems(stored));
         }else{
             String owner=data.getString("spawners."+id+".owner","");
             boolean isPublic=data.getBoolean("spawners."+id+".public-drops",false);
@@ -328,6 +329,39 @@ public final class SpawnerManager implements Listener {
         if(id==null||!data.contains("spawners."+id)||data.getBoolean("spawners."+id+".public-drops",false))return;
         String owner=data.getString("spawners."+id+".owner","");
         if(!owner.equals(e.getEntity().getUniqueId().toString()))e.setCancelled(true);
+    }
+    private Material randomDrop(String profileId){
+        Material[] resources={Material.OAK_LOG,Material.COAL,Material.COPPER_INGOT,Material.IRON_INGOT,
+            Material.REDSTONE,Material.LAPIS_LAZULI,Material.GOLD_INGOT,Material.QUARTZ,Material.AMETHYST_SHARD,
+            Material.EMERALD,Material.DIAMOND,Material.ANCIENT_DEBRIS,Material.NETHERITE_INGOT};
+        int[] rw={24,20,16,14,10,8,6,5,3,2,1,1,1};
+        Material[] foods={Material.COOKED_BEEF,Material.COOKED_CHICKEN,Material.COOKED_PORKCHOP,
+            Material.COOKED_MUTTON,Material.BREAD,Material.APPLE,Material.GOLDEN_APPLE,Material.ENCHANTED_GOLDEN_APPLE};
+        int[] fw={28,22,18,14,10,6,2,1};
+        Material[] choices=profileId.equalsIgnoreCase("COW")?foods:resources;
+        int[] weights=profileId.equalsIgnoreCase("COW")?fw:rw;
+        int roll=java.util.concurrent.ThreadLocalRandom.current().nextInt(Arrays.stream(weights).sum());
+        for(int i=0;i<choices.length;i++){roll-=weights[i];if(roll<0)return choices[i];}
+        return choices[0];
+    }
+    private void addStackedDrop(List<ItemStack> drops,Material material,int amount){
+        int max=material.getMaxStackSize();
+        for(ItemStack existing:drops)if(existing.getType()==material&&existing.getAmount()<max){
+            int moved=Math.min(amount,max-existing.getAmount());existing.setAmount(existing.getAmount()+moved);amount-=moved;if(amount<=0)return;
+        }
+        while(amount>0){int moved=Math.min(max,amount);drops.add(new ItemStack(material,moved));amount-=moved;}
+    }
+    private List<ItemStack> compactItems(List<?> raw){
+        List<ItemStack> result=new ArrayList<>();
+        for(Object obj:raw){
+            if(!(obj instanceof ItemStack item)||item.getType().isAir())continue;
+            int amount=item.getAmount(),max=item.getMaxStackSize();
+            for(ItemStack existing:result)if(existing.isSimilar(item)&&existing.getAmount()<max){
+                int moved=Math.min(amount,max-existing.getAmount());existing.setAmount(existing.getAmount()+moved);amount-=moved;if(amount<=0)break;
+            }
+            while(amount>0){int moved=Math.min(max,amount);ItemStack copy=item.clone();copy.setAmount(moved);result.add(copy);amount-=moved;}
+        }
+        return result;
     }
     private void tagMob(LivingEntity mob,String id,int count){
         mob.getPersistentDataContainer().set(mobKey,PersistentDataType.STRING,id);
@@ -370,6 +404,7 @@ public final class SpawnerManager implements Listener {
     private void disableVanillaSpawner(CreatureSpawner sp){
         // O plugin controla a quantidade da pilha; o spawner vanilla não pode gerar entidades extras.
         sp.setRequiredPlayerRange(0);
+        sp.setSpawnCount(0);sp.setMaxNearbyEntities(0);
         sp.setMinSpawnDelay(Short.MAX_VALUE);
         sp.setMaxSpawnDelay(Short.MAX_VALUE);
         sp.setDelay(Short.MAX_VALUE);
@@ -400,7 +435,7 @@ public final class SpawnerManager implements Listener {
                 else candidate.remove();
             }
             if(representative!=null){
-                int next=Math.min(256,stackedTotal+Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
+                int next=Math.min(256,stackedTotal);
                 tagMob(representative,id,next);
             }else{
                 int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
