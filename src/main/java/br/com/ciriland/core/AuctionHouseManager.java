@@ -119,7 +119,7 @@ public final class AuctionHouseManager implements Listener {
     }
 
     private void openListings(Player player, boolean own, int page) {
-        String category = selectedCategory.getOrDefault(player.getUniqueId(), "ALL");
+        String category = own ? "ALL" : selectedCategory.getOrDefault(player.getUniqueId(), "ALL");
         List<String> ids = listingIds(player, own, category);
         int pages = Math.max(1, (ids.size() + 44) / 45);
         int safePage = Math.max(0, Math.min(page, pages - 1));
