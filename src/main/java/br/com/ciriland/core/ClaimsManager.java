@@ -343,20 +343,20 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void bucketEmpty(PlayerBucketEmptyEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuild(e.getPlayer(),e.getBlock().getLocation())) {
+        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) {
             e.setCancelled(true); e.getPlayer().sendMessage(msg("&cVocê não pode usar baldes neste terreno."));
         }
     }
     @EventHandler(ignoreCancelled=true)
     public void bucketFill(PlayerBucketFillEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuild(e.getPlayer(),e.getBlock().getLocation())) {
+        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) {
             e.setCancelled(true); e.getPlayer().sendMessage(msg("&cVocê não pode usar baldes neste terreno."));
         }
     }
     @EventHandler(ignoreCancelled=true)
     public void interact(PlayerInteractEvent e) {
         if (e.getClickedBlock()==null || !isSurvival(e.getPlayer().getWorld())
-            || canBuild(e.getPlayer(),e.getClickedBlock().getLocation())) return;
+            || canBuildAt(e.getPlayer(),e.getClickedBlock().getLocation())) return;
         Material m=e.getClickedBlock().getType();
         String n=m.name();
         if (e.getClickedBlock().getState() instanceof org.bukkit.block.Container
@@ -370,7 +370,7 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void interactEntity(PlayerInteractEntityEvent e) {
-        if (isSurvival(e.getPlayer().getWorld()) && !canBuild(e.getPlayer(),e.getRightClicked().getLocation())) {
+        if (isSurvival(e.getPlayer().getWorld()) && !canBuildAt(e.getPlayer(),e.getRightClicked().getLocation())) {
             e.setCancelled(true);
             e.getPlayer().sendMessage(msg("&cVocê não pode interagir com entidades neste terreno."));
         }
