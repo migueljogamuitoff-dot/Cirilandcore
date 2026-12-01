@@ -1838,46 +1838,94 @@ public final class PetManager implements Listener {
     private void work(Player owner, Mob pet, boolean mining, long now) {
         UUID id = owner.getUniqueId();
         if (energy(owner) < 15 || now < cooldowns.getOrDefault(id, 0L)) return;
+
         ItemStack tool = findBagItem(owner, m -> mining ? m.name().endsWith("_PICKAXE") : m.name().endsWith("_AXE"));
-        if (tool == null || tool.getType().isAir()) return;
+        if (tool == null || tool.getType().isAir()) {
+            workTargets.remove(id);
+            return;
+        }
+
         String selected = data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG");
         Location saved = workTargets.get(id);
         Block target = saved == null ? null : saved.getBlock();
-        if (target != null && !isWorkTarget(target, selected)) { workTargets.remove(id); target = null; }
-        // Busca a partir da posição do pet. Assim ele próprio sai para procurar o recurso.
+        if (target != null && (!isWorkTarget(target, selected) || !target.getChunk().isLoaded())) {
+            workTargets.remove(id);
+            target = null;
+        }
+
+        // Procura ao redor do próprio pet, sem carregar chunks novos nem obrigar o dono a guiá-lo.
         if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
-            workScanAt.put(id, now + 2000L);
+            workScanAt.put(id, now + 1400L);
             target = findWorkBlock(pet.getLocation(), selected, 12 + intelligence(owner) * 3);
             if (target != null) workTargets.put(id, target.getLocation());
         }
+
         if (target == null) {
+            // Sem recurso visível por perto: explora uma área curta e tenta novamente.
             Location roam = randomWalkable(pet.getLocation(), 5, 10);
-            if (roam != null) pet.getPathfinder().moveTo(roam, 0.95 + intelligence(owner) * 0.025);
-            playModel(pet, "walk", false); return;
+            if (roam != null) pet.getPathfinder().moveTo(roam, 1.0 + intelligence(owner) * 0.035);
+            playModel(pet, "walk", false);
+            return;
         }
-        if (pet.getLocation().distanceSquared(target.getLocation().add(0.5,0.5,0.5)) > 6.25) {
-            Location approach = workApproach(target, pet.getLocation());
-            if (approach == null) approach = target.getLocation().clone().add(0.5,0,0.5);
-            pet.getPathfinder().moveTo(approach, 1.05 + intelligence(owner) * 0.025);
+
+        Location approach = workApproach(target, pet.getLocation());
+        if (approach == null) {
+            // Não tenta quebrar através de paredes ou de posições inacessíveis.
+            workTargets.remove(id);
+            workScanAt.put(id, now + 1200L);
+            Location roam = randomWalkable(pet.getLocation(), 3, 7);
+            if (roam != null) pet.getPathfinder().moveTo(roam, 0.9 + intelligence(owner) * 0.025);
+            return;
+        }
+
+        double distance = pet.getLocation().distanceSquared(approach);
+        if (distance > 2.25) {
+            pet.getPathfinder().moveTo(approach, 1.10 + intelligence(owner) * 0.035);
             Vector travel = approach.toVector().subtract(pet.getLocation().toVector()).setY(0);
             if (travel.lengthSquared() > 0.01) {
-                travel.normalize().multiply(0.16 + intelligence(owner) * 0.009);
+                travel.normalize().multiply(0.17 + intelligence(owner) * 0.010);
                 Block ahead = pet.getLocation().clone().add(travel).getBlock();
-                travel.setY(pet.isOnGround() && !ahead.isPassable() ? 0.30 : Math.max(0, pet.getVelocity().getY()));
+                travel.setY(pet.isOnGround() && !ahead.isPassable() ? 0.32 : Math.max(0, pet.getVelocity().getY()));
                 pet.setVelocity(travel);
             }
-            playModel(pet, "walk", false); return;
+            playModel(pet, "walk", false);
+            return;
         }
+
+        // Confere novamente antes de quebrar: o bloco pode ter mudado durante o caminho.
+        if (!isWorkTarget(target, selected) || !target.getChunk().isLoaded()) {
+            workTargets.remove(id);
+            workScanAt.put(id, 0L);
+            return;
+        }
+
         pet.getPathfinder().stopPathfinding();
         BlockBreakEvent event = new BlockBreakEvent(target, owner);
         Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) { workTargets.remove(id); return; }
+        if (event.isCancelled()) {
+            // Proteções de terreno e outros plugins continuam valendo.
+            workTargets.remove(id);
+            workScanAt.put(id, now + 2500L);
+            return;
+        }
+
         List<ItemStack> drops = new ArrayList<>(target.getDrops(tool));
+        if (drops.isEmpty() && target.getType().getHardness() < 0) {
+            workTargets.remove(id);
+            return;
+        }
+
+        // Remove apenas o bloco autorizado e guarda todos os drops na mochila do companheiro.
         target.setType(Material.AIR, false);
         for (ItemStack drop : drops) storePetItem(owner, drop);
-        workTargets.remove(id); workScanAt.put(id, 0L);
-        cooldowns.put(id, now + Math.max(900L, 4500L - upgrade(owner, mining ? "mining" : "wood") * 120L - intelligence(owner) * 120L));
-        drainEnergy(owner, 4.0); addPetXp(owner, 8 + intelligence(owner)); emote(pet, "work");
+
+        workTargets.remove(id);
+        workScanAt.put(id, 0L);
+        cooldowns.put(id, now + Math.max(700L,
+            3600L - upgrade(owner, mining ? "mining" : "wood") * 125L - intelligence(owner) * 150L));
+        drainEnergy(owner, 3.5);
+        addPetXp(owner, 9 + intelligence(owner));
+        emote(pet, "work");
     }
 
     private boolean isWorkTarget(Block block, String selected) {
@@ -1889,36 +1937,58 @@ public final class PetManager implements Listener {
     }
 
     private Location workApproach(Block target, Location from) {
-        List<Block> around=List.of(target.getRelative(1,0,0),target.getRelative(-1,0,0),target.getRelative(0,0,1),target.getRelative(0,0,-1),target.getRelative(0,1,0));
-        Location best=null;double bestDistance=Double.MAX_VALUE;
-        for(Block block:around){
-            Block above=block.getRelative(0,1,0);
-            if(!block.isPassable()||!above.isPassable())continue;
-            double d=block.getLocation().distanceSquared(from);
-            if(d<bestDistance){bestDistance=d;best=block.getLocation().add(.5,0,.5);}
+        List<Block> around = List.of(
+            target.getRelative(1,0,0), target.getRelative(-1,0,0),
+            target.getRelative(0,0,1), target.getRelative(0,0,-1),
+            target.getRelative(0,1,0)
+        );
+        Location best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Block feet : around) {
+            Block head = feet.getRelative(0,1,0);
+            Block floor = feet.getRelative(0,-1,0);
+            if (!feet.isPassable() || !head.isPassable()) continue;
+            if (floor.isPassable() && !floor.isLiquid()) continue;
+            double distance = feet.getLocation().distanceSquared(from);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = feet.getLocation().add(0.5,0,0.5);
+            }
         }
         return best;
     }
 
     private Block findWorkBlock(Location center, String selected, int radius) {
         World world = center.getWorld();
-        Block best = null; double bestDistance = Double.MAX_VALUE;
+        Block best = null;
+        double bestDistance = Double.MAX_VALUE;
         int vertical = 6 + Math.min(8, Math.max(0, (radius - 12) / 3));
-        for (int x=-radius;x<=radius;x++) for(int z=-radius;z<=radius;z++) {
-            int bx=center.getBlockX()+x, bz=center.getBlockZ()+z;
-            // Nunca carrega chunks à força só para o pet procurar minério.
-            if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
-            for(int y=-vertical;y<=vertical;y++) {
-                int by=center.getBlockY()+y;
-                if(by<world.getMinHeight()||by>=world.getMaxHeight())continue;
-                Block block=world.getBlockAt(bx,by,bz);
-                if(!isWorkTarget(block,selected))continue;
-                boolean exposed=block.getRelative(1,0,0).isPassable()||block.getRelative(-1,0,0).isPassable()
-                    ||block.getRelative(0,1,0).isPassable()||block.getRelative(0,-1,0).isPassable()
-                    ||block.getRelative(0,0,1).isPassable()||block.getRelative(0,0,-1).isPassable();
-                if(!exposed)continue;
-                double dist=block.getLocation().distanceSquared(center);
-                if(dist<bestDistance){bestDistance=dist;best=block;}
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                int bx = center.getBlockX() + x;
+                int bz = center.getBlockZ() + z;
+                // Nunca carrega chunks à força só para procurar recursos.
+                if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                for (int y = -vertical; y <= vertical; y++) {
+                    int by = center.getBlockY() + y;
+                    if (by < world.getMinHeight() || by >= world.getMaxHeight()) continue;
+                    Block block = world.getBlockAt(bx, by, bz);
+                    if (!isWorkTarget(block, selected)) continue;
+
+                    boolean exposed = block.getRelative(1,0,0).isPassable()
+                        || block.getRelative(-1,0,0).isPassable()
+                        || block.getRelative(0,1,0).isPassable()
+                        || block.getRelative(0,-1,0).isPassable()
+                        || block.getRelative(0,0,1).isPassable()
+                        || block.getRelative(0,0,-1).isPassable();
+                    if (!exposed || workApproach(block, center) == null) continue;
+
+                    double distance = block.getLocation().distanceSquared(center);
+                    if (distance < bestDistance) {
+                        bestDistance = distance;
+                        best = block;
+                    }
+                }
             }
         }
         return best;
