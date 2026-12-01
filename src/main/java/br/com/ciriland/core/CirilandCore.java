@@ -26,6 +26,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private EconomyMarketKits economyMarketKits;
     private ClaimsManager claimsManager;
     private WorkOrderManager workOrderManager;
+    private RentalManager rentalManager;
     private LobbyWorldGenerator lobbyWorldGenerator;
     private ProgressionManager progressionManager;
     private PetManager petManager;
@@ -50,7 +51,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         claimsManager = new ClaimsManager(this);
         workOrderManager = new WorkOrderManager(this, claimsManager);
         claimsManager.setWorkOrderManager(workOrderManager);
+        rentalManager = new RentalManager(this, economyMarketKits, claimsManager);
         Bukkit.getPluginManager().registerEvents(workOrderManager, this);
+        Bukkit.getPluginManager().registerEvents(rentalManager, this);
         progressionManager = new ProgressionManager(this);
         petManager = new PetManager(this, claimsManager);
         Bukkit.getPluginManager().registerEvents(progressionManager, this);
@@ -89,6 +92,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         if (name.equals("obra")) {
             if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
             return workOrderManager.command(player, args);
+        }
+        if (name.equals("aluguel")) {
+            if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
+            return rentalManager.command(player, args);
         }
         if (economyMarketKits != null && economyMarketKits.command(sender, command, label, args)) return true;
 
@@ -390,6 +397,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     public WorkOrderManager getWorkOrderManager() {
         return workOrderManager;
+    }
+
+    public RentalManager getRentalManager() {
+        return rentalManager;
     }
 
     public double getBalance(Player player) {
