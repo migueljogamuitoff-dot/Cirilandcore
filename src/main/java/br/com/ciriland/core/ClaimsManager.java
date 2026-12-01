@@ -24,6 +24,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
@@ -609,15 +610,33 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void explosion(EntityExplodeEvent e) {
-        if (isSurvival(e.getLocation().getWorld())) e.blockList().removeIf(b -> {
+        if (!isSurvival(e.getLocation().getWorld())) return;
+        String sourceClaim = findClaim(e.getLocation());
+        if (sourceClaim != null && data.getBoolean("claims." + sourceClaim + ".disable-explosions", false)) {
+            e.setCancelled(true);
+            return;
+        }
+        e.blockList().removeIf(b -> {
             String id = findClaim(b.getLocation());
             return id != null && data.getBoolean("claims." + id + ".disable-explosions", false);
         });
     }
 
     @EventHandler(ignoreCancelled=true)
+    public void explosionPrime(ExplosionPrimeEvent e) {
+        if (!isSurvival(e.getEntity().getWorld())) return;
+        String id = findClaim(e.getEntity().getLocation());
+        if (id != null && data.getBoolean("claims." + id + ".disable-explosions", false)) e.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled=true)
     public void blockExplosion(BlockExplodeEvent e) {
         if (!isSurvival(e.getBlock().getWorld())) return;
+        String sourceClaim = findClaim(e.getBlock().getLocation());
+        if (sourceClaim != null && data.getBoolean("claims." + sourceClaim + ".disable-explosions", false)) {
+            e.setCancelled(true);
+            return;
+        }
         e.blockList().removeIf(b -> {
             String id = findClaim(b.getLocation());
             return id != null && data.getBoolean("claims." + id + ".disable-explosions", false);
