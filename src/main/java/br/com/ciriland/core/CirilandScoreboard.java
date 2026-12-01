@@ -41,7 +41,7 @@ public final class CirilandScoreboard implements Listener {
         String rank = rankOf(player);
         String[] lines = {
             "&8&m--------------------",
-            "&d&l✦ CIRILAND SMP ✦",
+            "&d&l✦ THE WORLD SMP ✦",
             "&7Jogador: &f" + player.getName(),
             "&7Rank: " + rank,
             "&7Saldo: &a$" + money.format(plugin.getBalance(player)),
@@ -71,7 +71,7 @@ public final class CirilandScoreboard implements Listener {
 
     private Scoreboard createBoard() {
         Scoreboard board = Bukkit.getScoreboardManager().getNewScoreboard();
-        Objective objective = board.registerNewObjective("ciriland", "dummy", color("&d&l✦ CIRILAND ✦"));
+        Objective objective = board.registerNewObjective("theworld", "dummy", color("&d&l✦ THE WORLD ✦"));
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
         for (int i = 0; i < entries.length; i++) objective.getScore(entries[i]).setScore(entries.length - i);
         return board;
