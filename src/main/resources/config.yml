@@ -160,3 +160,16 @@ pets:
   angry-time-seconds: 60
   owner-hits-window-seconds: 10
   owner-hits-before-anger: 5
+  # Valores em moedas do servidor para desbloquear cada espécie básica.
+  # Os pets especiais mini Wither e mini Warden vêm dos ranks VIP e SuperVIP.
+  prices:
+    ZOMBIE: 150000
+    SKELETON: 220000
+    SPIDER: 200000
+    WOLF: 275000
+    FOX: 350000
+    BEE: 400000
+    CREEPER: 500000
+    BLAZE: 650000
+    IRON_GOLEM: 900000
+    ENDERMAN: 1200000
