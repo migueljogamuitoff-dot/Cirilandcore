@@ -1274,7 +1274,8 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary && pet.getType() != EntityType.CAT;
             pet.setAI(activeAi); pet.setAware(activeAi);
-            if (pet.getType() == EntityType.WARDEN) owner.removePotionEffect(PotionEffectType.DARKNESS);
+            owner.removePotionEffect(PotionEffectType.DARKNESS);
+            owner.removePotionEffect(PotionEffectType.BLINDNESS);
             double energy = energy(owner);
             if (energy <= 8 && !currentMode.equals("SLEEP") && !currentMode.equals("SIT")) {
                 data.set(path(owner, "mode-before-rest"), currentMode);
