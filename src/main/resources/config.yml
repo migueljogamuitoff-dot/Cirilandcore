@@ -142,7 +142,13 @@ security:
   speed-alert-threshold: 6
 
 kits:
+  # Tempos individuais para resgatar novamente cada kit.
   cooldown-seconds: 86400
+  cooldowns-seconds:
+    comida: 7200
+    protecao: 1800
+    vip: 604800
+    supervip: 1209600
 
 # Companheiros inteligentes
 # O modelo 3D é opcional; instale BetterModel e coloque o arquivo indicado na pasta models.
