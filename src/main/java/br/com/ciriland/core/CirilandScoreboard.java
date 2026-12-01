@@ -67,24 +67,16 @@ public final class CirilandScoreboard implements Listener {
             String teamName = "tw" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
             Team team = board.getTeam(teamName);
             if (team == null) team = board.registerNewTeam(teamName);
-            team.setPrefix(rankTag(target));
+            String prefix = plugin.getProgressionManager() == null
+                ? color("&7[Membro] ") : plugin.getProgressionManager().getNameplatePrefix(target);
+            String suffix = plugin.getProgressionManager() == null
+                ? color(" &8| &e" + target.getPing() + "ms")
+                : plugin.getProgressionManager().getNameplateSuffix(target);
+            team.setPrefix(prefix);
+            team.setSuffix(suffix);
             team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
             if (!team.hasEntry(target.getName())) team.addEntry(target.getName());
         }
-    }
-
-    private String rankTag(Player player) {
-        String rank = plugin.getEconomyMarketKits() == null ? "" : plugin.getEconomyMarketKits().storedRank(player);
-        if (player.getName().equalsIgnoreCase("Cirilo01") || player.hasPermission("ciriland.rank.dono")
-            || player.hasPermission("ciriland.kit.dono")) return color("&d&l[DONO] &r");
-        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
-            return color("&c&l[ADMIN] &r");
-        if (rank.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
-            return color("&6&l[SUPERVIP] &r");
-        if (rank.equals("vip") || player.hasPermission("ciriland.rank.vip"))
-            return color("&e&l[VIP] &r");
-        if (player.hasPermission("ciriland.rank.mvp")) return color("&b&l[MVP] &r");
-        return color("&7[Membro] &r");
     }
 
     private String rankOf(Player player) {
@@ -103,6 +95,8 @@ public final class CirilandScoreboard implements Listener {
         Objective objective = board.registerNewObjective("theworld", "dummy", color("&d&l✦ THE WORLD ✦"));
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
         objective.numberFormat(NumberFormat.blank());
+        Objective health = board.registerNewObjective("twhealth", "health", color("&c❤"));
+        health.setDisplaySlot(DisplaySlot.BELOW_NAME);
         for (int i = 0; i < entries.length; i++) objective.getScore(entries[i]).setScore(entries.length - i);
         return board;
     }
