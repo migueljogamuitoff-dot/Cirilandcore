@@ -118,7 +118,15 @@ public final class PetManager implements Listener {
 
     public boolean command(Player player, String[] args) {
         if (isAngry(player)) {
-            player.sendMessage(prefix() + color("&cSeu companheiro está irritado e não vai obedecer agora."));
+            if (args.length == 0) { openMain(player); return true; }
+            String requested = args[0].toLowerCase(java.util.Locale.ROOT);
+            if (requested.equals("skin") || requested.equals("skins") || requested.equals("visual")
+                || requested.equals("loja") || requested.equals("comprar")) {
+                if (requested.equals("loja") || requested.equals("comprar") || args.length < 2) openPetSkins(player);
+                else setPetSkin(player, args[1]);
+                return true;
+            }
+            player.sendMessage(prefix() + color("&cSeu companheiro está irritado: o menu de skins continua disponível, mas ele não aceita ordens."));
             return true;
         }
         if (args.length == 0) {
@@ -278,7 +286,7 @@ public final class PetManager implements Listener {
         String type = data.getString(path(owner, "pet-type"), "");
         if (type.equals("WARDEN")) return 0.42;
         if (type.equals("WITHER")) return 0.36;
-        return 0.55;
+        return 0.35;
     }
 
     private void applyScale(Player owner, Mob pet) {
@@ -845,9 +853,16 @@ public final class PetManager implements Listener {
             && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE)) return;
         event.setCancelled(true);
         if (isAngry(player)) {
-            player.closeInventory();
-            player.sendMessage(prefix() + color("&cSeu companheiro está irritado e não vai obedecer agora."));
-            return;
+            boolean skinMenu = title.equals(PET_SKINS) || title.equals(PET_STORE);
+            ItemStack angryClick = event.getCurrentItem();
+            String angryAction = angryClick != null && angryClick.hasItemMeta() && angryClick.getItemMeta().getLore() != null
+                ? angryClick.getItemMeta().getLore().stream().filter(line -> line.startsWith(HIDDEN))
+                    .map(line -> line.substring(HIDDEN.length())).findFirst().orElse("") : "";
+            if (!skinMenu || !(angryAction.startsWith("USE:") || angryAction.startsWith("BUY:")
+                || angryAction.startsWith("RANK:") || angryAction.equals("BACK"))) {
+                player.sendMessage(prefix() + color("&cEle está bravo: pode trocar a skin, mas não aceita ordens até se acalmar."));
+                return;
+            }
         }
         int raw = event.getRawSlot();
         if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
@@ -1118,7 +1133,10 @@ public final class PetManager implements Listener {
             Player owner = Bukkit.getPlayer(entry.getKey());
             Mob pet = entry.getValue();
             if (owner == null || !owner.isOnline() || pet == null || !pet.isValid() || pet.isDead()) continue;
-            if (isAngry(owner)) continue;
+            if (isAngry(owner)) {
+                follow(owner, pet);
+                continue;
+            }
             String currentMode = mode(owner);
             if (currentMode.equals("FOLLOW") || currentMode.equals("GUARD") || currentMode.equals("EXPLORE")) {
                 follow(owner, pet);
@@ -1205,7 +1223,7 @@ public final class PetManager implements Listener {
     private void follow(Player owner, Mob pet) {
         if (owner.getWorld() != pet.getWorld()) return;
         double distance = pet.getLocation().distance(owner.getLocation());
-        if (distance > 18) {
+        if (distance > 8) {
             pet.teleport(owner.getLocation().clone().add(-owner.getLocation().getDirection().getX() * 1.5, 0,
                 -owner.getLocation().getDirection().getZ() * 1.5));
             return;
@@ -1217,7 +1235,7 @@ public final class PetManager implements Listener {
         }
         Vector direction = owner.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
         if (direction.lengthSquared() > 0.01) {
-            direction.normalize().multiply(0.22 + Math.min(0.16, upgrade(owner, "explore") * 0.006));
+            direction.normalize().multiply(0.30 + Math.min(0.18, upgrade(owner, "explore") * 0.006));
             if (pet.isOnGround()) direction.setY(0.18);
             if (!dangerAt(pet.getLocation().clone().add(direction))) {
                 pet.setVelocity(direction);
@@ -1641,6 +1659,7 @@ public final class PetManager implements Listener {
             long angerDuration = Math.min(6L * 60L * 60L * 1000L, (30L * 60L * 1000L) + angerScore * 60_000L);
             long angerEnd = now + angerDuration;
             angryUntil.put(owner.getUniqueId(), angerEnd);
+            data.set(path(owner, "anger-hit-done"), false);
             data.set(path(owner, "anger-until"), angerEnd);
             data.set(path(owner, "mode"), "WANDER");
             data.set(path(owner, "anger"), angerScore);
@@ -1670,6 +1689,7 @@ public final class PetManager implements Listener {
         if (now >= angerEnd) {
             angryUntil.remove(owner.getUniqueId());
             data.set(path(owner, "anger-until"), 0L);
+            data.set(path(owner, "anger-hit-done"), false);
             owner.sendMessage(prefix() + color("&aSeu companheiro se acalmou e voltou a confiar em você."));
             data.set(path(owner, "anger"), Math.max(0, data.getInt(path(owner, "anger"), 0) - 20));
             data.set(path(owner, "mode"), "FOLLOW");
@@ -1677,17 +1697,41 @@ public final class PetManager implements Listener {
             save();
             return;
         }
-        if (now >= cooldowns.getOrDefault(owner.getUniqueId(), 0L)) {
-            cooldowns.put(owner.getUniqueId(), now + 1200L);
-            if (owner.getHealth() > 6.0) {
-                // Dano base de 4 corações; a armadura e os encantamentos do jogador reduzem o dano final.
-                owner.damage(Math.min(4.0, owner.getHealth() - 6.0), pet);
-                owner.sendMessage(prefix() + color("&cSeu companheiro está se defendendo!"));
+        // Um único golpe-surpresa por episódio de raiva. O cálculo considera
+        // o material de cada peça e os níveis de Proteção; nunca mata o dono.
+        if (!data.getBoolean(path(owner, "anger-hit-done"), false)) {
+            data.set(path(owner, "anger-hit-done"), true);
+            double armorPoints = 0.0;
+            int protectionLevels = 0;
+            for (ItemStack armor : owner.getInventory().getArmorContents()) {
+                if (armor == null || armor.getType().isAir()) continue;
+                String tier = armor.getType().name();
+                if (tier.contains("NETHERITE")) armorPoints += armorPiecePoints(tier, 3, 3, 3, 3);
+                else if (tier.contains("DIAMOND")) armorPoints += armorPiecePoints(tier, 3, 8, 6, 3);
+                else if (tier.contains("IRON")) armorPoints += armorPiecePoints(tier, 2, 6, 5, 2);
+                else if (tier.contains("GOLD")) armorPoints += armorPiecePoints(tier, 2, 5, 3, 1);
+                else if (tier.contains("CHAINMAIL")) armorPoints += armorPiecePoints(tier, 2, 5, 4, 1);
+                else if (tier.contains("LEATHER")) armorPoints += armorPiecePoints(tier, 1, 3, 2, 1);
+                if (armor.containsEnchantment(Enchantment.PROTECTION))
+                    protectionLevels += armor.getEnchantmentLevel(Enchantment.PROTECTION);
             }
-            Vector away = pet.getLocation().toVector().subtract(owner.getLocation().toVector()).setY(0);
-            if (away.lengthSquared() > 0.01) pet.setVelocity(away.normalize().multiply(0.35));
+            double damage = Math.min(owner.getMaxHealth() * 0.75, 10.0 + armorPoints * 1.8 + protectionLevels * 1.5);
+            owner.setHealth(Math.max(1.0, owner.getHealth() - damage));
+            owner.setNoDamageTicks(20);
+            owner.sendMessage(prefix() + color("&c&lATAQUE DE SUSTO! &7Seu pet só vai te atingir uma vez nesta irritação."));
+            owner.getWorld().spawnParticle(Particle.CRIT, owner.getLocation().add(0, 1, 0), 24, 0.5, 0.7, 0.5, 0.15);
+            owner.getWorld().playSound(owner.getLocation(), Sound.ENTITY_PLAYER_HURT, 1.0f, 0.65f);
+            save();
         }
         updateName(owner, pet);
+    }
+
+    private double armorPiecePoints(String material, double helmet, double chest, double legs, double boots) {
+        if (material.endsWith("_HELMET")) return helmet;
+        if (material.endsWith("_CHESTPLATE")) return chest;
+        if (material.endsWith("_LEGGINGS")) return legs;
+        if (material.endsWith("_BOOTS")) return boots;
+        return 0.0;
     }
 
     private void updateName(Player owner, Mob pet) {
