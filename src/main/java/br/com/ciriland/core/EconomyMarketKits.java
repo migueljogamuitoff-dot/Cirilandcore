@@ -759,7 +759,7 @@ public final class EconomyMarketKits implements Listener {
             case "dono" -> "ciriland.kit.dono";
             default -> null;
         };
-        boolean ownerIdentity = p.getName().equalsIgnoreCase("Cirilo01");
+        boolean ownerIdentity = p.getName().equalsIgnoreCase("Cirilo01") || p.getName().equalsIgnoreCase("Maedocirilo01");
         boolean ownerAccess = ownerIdentity || (kit.equals("dono")
             && (p.hasPermission("ciriland.kit.dono")
             || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin")
@@ -874,7 +874,7 @@ public final class EconomyMarketKits implements Listener {
 
     private void giveRank(CommandSender sender, String[] args) {
         boolean authorized = sender instanceof Player player
-            ? player.getName().equalsIgnoreCase("Cirilo01") || player.hasPermission("ciriland.admin") || player.isOp()
+            ? (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")) || player.hasPermission("ciriland.admin") || player.isOp()
             : sender.hasPermission("ciriland.admin");
         if (!authorized) {
             sender.sendMessage(prefix() + color("&cSomente o dono ou um administrador pode doar ranks."));
@@ -969,7 +969,7 @@ public final class EconomyMarketKits implements Listener {
         inv.setItem(10, kitIcon(Material.IRON_CHESTPLATE, "inicial", "&a&lKIT INICIANTE", "&7Armadura de ferro e ferramentas encantadas"));
         inv.setItem(12, kitIcon(Material.DIAMOND_CHESTPLATE, "vip", "&e&lKIT VIP", "&7Armadura e ferramentas de diamante"));
         inv.setItem(14, kitIcon(Material.NETHERITE_CHESTPLATE, "supervip", "&6&lKIT SUPERVIP", "&7Netherita, maça, tridente e totem"));
-        if (p.getName().equalsIgnoreCase("Cirilo01")) {
+        if (p.getName().equalsIgnoreCase("Cirilo01") || p.getName().equalsIgnoreCase("Maedocirilo01")) {
             inv.setItem(16, kitIcon(Material.BEACON, "dono", "&d&lKIT DO DONO", "&7Equipamento máximo e itens exclusivos"));
         }
         inv.setItem(21, kitIcon(Material.COOKED_BEEF, "comida", "&6Kit Comida", "&7Alimentos para sua jornada"));
