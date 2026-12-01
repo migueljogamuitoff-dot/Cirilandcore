@@ -91,6 +91,7 @@ public final class PetManager implements Listener {
     private static final String PET_SKINS = color("&8✦ &5THE WORLD SMP &8- &dSkins e Habilidades");
     private static final String PET_FORMS = color("&8✦ &5THE WORLD SMP &8- &dFormas do Dono");
     private static final String PET_SIZE = color("&8✦ &5THE WORLD SMP &8- &bTamanho do Pet");
+    private static final String PET_ENCHANT = color("&8✦ &5THE WORLD SMP &8- &dEncantar com o Pet");
     private static final String HIDDEN = color("&0TWSMP_PET:");
     private static final int[] SLOTS = {10, 12, 13, 14, 15};
     private static final String[] GEAR = {"weapon", "helmet", "chest", "legs", "boots"};
@@ -680,6 +681,7 @@ public final class PetManager implements Listener {
             List.of("&7Combate, mineração, madeira e exploração"), "UPGRADES"));
         inv.setItem(16, icon(Material.FIREWORK_STAR, "&dPersonalização",
             List.of("&7Auras, nome, efeitos e expressões"), "COSMETICS"));
+        inv.setItem(26, icon(Material.ENCHANTED_BOOK, "&dEncantar com livro", List.of("&7Entregue um item e um livro encantado", "&7O pet aplica os encantamentos sem bigorna"), "PET_ENCHANT"));
         inv.setItem(20, icon(Material.CHEST, "&dSkins e habilidades",
             List.of("&7Compre skins permanentes", "&7Cada skin libera uma habilidade especial"), "SKINS_MENU"));
         if (isOwner(player)) {
@@ -854,7 +856,7 @@ public final class PetManager implements Listener {
         String title = event.getView().getTitle();
         if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)
-            && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE)) return;
+            && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE) && !title.equals(PET_ENCHANT)) return;
         event.setCancelled(true);
         if (isAngry(player)) {
             boolean skinMenu = title.equals(PET_SKINS) || title.equals(PET_STORE);
@@ -909,6 +911,7 @@ public final class PetManager implements Listener {
             return;
         }
         if (title.equals(EQUIP)) { equipmentClick(player, event, raw, action); return; }
+        if (title.equals(PET_ENCHANT)) { petEnchantClick(player, event, raw); return; }
         if (action.equals("CLOSE")) { player.closeInventory(); return; }
         if (action.equals("BACK")) { openMain(player); return; }
         if (action.equals("ACTIONS")) { openActions(player); return; }
@@ -936,11 +939,60 @@ public final class PetManager implements Listener {
             return;
         }
         if (action.equals("ENCHANT")) { enchantGear(player); openEquipment(player); }
+        if (action.equals("PET_ENCHANT")) { openPetEnchant(player); }
+    }
+
+    private void openPetEnchant(Player player) {
+        Inventory inv=Bukkit.createInventory(null,27,PET_ENCHANT);
+        inv.setItem(11,new ItemStack(Material.AIR));
+        inv.setItem(15,new ItemStack(Material.AIR));
+        inv.setItem(13,icon(Material.ANVIL,"&aResultado","&7Coloque o item e o livro encantado","OUTPUT"));
+        inv.setItem(22,icon(Material.ENCHANTED_BOOK,"&dAplicar encantamentos",List.of("&7Consome um livro encantado","&7O item recebe os encantamentos compatíveis"),"APPLY_PET_ENCHANT"));
+        inv.setItem(26,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
+        inv.setItem(4,icon(Material.BOOK,"&d&lENCANTAMENTO DO COMPANHEIRO",List.of("&7Slot esquerdo: item","&7Slot direito: livro encantado"),"HEADER"));
+        player.openInventory(inv);
+    }
+
+    private void petEnchantClick(Player player, InventoryClickEvent event, int raw) {
+        Inventory inv=event.getView().getTopInventory();
+        if(raw==26){openMain(player);return;}
+        if(raw==11||raw==15){
+            ItemStack cursor=event.getCursor(),current=inv.getItem(raw);
+            if(cursor!=null&&!cursor.getType().isAir()){
+                if(raw==15&&cursor.getType()!=Material.ENCHANTED_BOOK){player.sendMessage(prefix()+color("&cAqui só entra um livro encantado."));return;}
+                if(raw==11&&cursor.getType()==Material.ENCHANTED_BOOK){player.sendMessage(prefix()+color("&cColoque o item no primeiro espaço."));return;}
+            }
+            inv.setItem(raw,cursor==null||cursor.getType().isAir()?new ItemStack(Material.AIR):cursor.clone());
+            player.setItemOnCursor(current==null?new ItemStack(Material.AIR):current.clone());
+            updatePetEnchantOutput(inv);
+            return;
+        }
+        if(raw==22){
+            ItemStack target=inv.getItem(11),book=inv.getItem(15);
+            if(target==null||target.getType().isAir()||book==null||book.getType()!=Material.ENCHANTED_BOOK||!(book.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta meta)||meta.getStoredEnchants().isEmpty()){
+                player.sendMessage(prefix()+color("&cColoque um item e um livro encantado válido."));return;
+            }
+            ItemStack result=target.clone();int applied=0;
+            for(Map.Entry<Enchantment,Integer> entry:meta.getStoredEnchants().entrySet()){
+                if(entry.getKey().canEnchantItem(result)){result.addUnsafeEnchantment(entry.getKey(),entry.getValue());applied++;}
+            }
+            if(applied==0){player.sendMessage(prefix()+color("&cNenhum encantamento desse livro combina com o item."));return;}
+            give(player,result);inv.setItem(11,new ItemStack(Material.AIR));
+            if(book.getAmount()>1){book.setAmount(book.getAmount()-1);inv.setItem(15,book);}else inv.setItem(15,new ItemStack(Material.AIR));
+            updatePetEnchantOutput(inv);player.sendMessage(prefix()+color("&aSeu pet encantou o item sem precisar de bigorna."));
+        }
+    }
+
+    private void updatePetEnchantOutput(Inventory inv) {
+        ItemStack target=inv.getItem(11),book=inv.getItem(15);
+        if(target!=null&&!target.getType().isAir()&&book!=null&&book.getType()==Material.ENCHANTED_BOOK&&book.getItemMeta() instanceof org.bukkit.inventory.meta.EnchantmentStorageMeta meta&&!meta.getStoredEnchants().isEmpty()){
+            inv.setItem(13,icon(Material.ENCHANTED_BOOK,"&aPronto para encantar",List.of("&7Clique em Aplicar encantamentos"),"OUTPUT"));
+        } else inv.setItem(13,icon(Material.ANVIL,"&7Aguardando itens",List.of("&7Coloque um item e um livro encantado"),"OUTPUT"));
     }
 
     private void equipmentClick(Player player, InventoryClickEvent event, int raw, String action) {
         Inventory top = event.getView().getTopInventory();
-        if (raw == 26 || action.equals("CLOSE")) { saveGear(player, top); player.closeInventory(); return; }
+        if (raw == 26 || action.equals("CLOSE")) { saveGear(player, top); player.closeInventory(); return; }\n        if (raw < top.getSize() && indexOf(SLOTS, raw) >= 0) {\n            ItemStack cursor=event.getCursor(); ItemStack old=top.getItem(raw); int idx=indexOf(SLOTS,raw);\n            if(cursor!=null&&!cursor.getType().isAir()) {\n                int target=gearSlot(cursor.getType());\n                if(idx==0 || target==idx) { top.setItem(raw,cursor.clone()); event.setCursor(old==null?new ItemStack(Material.AIR):old.clone()); saveGear(player,top); }\n                else player.sendMessage(prefix()+color("&cEsse item não combina com este espaço."));\n            } else if(old!=null&&!old.getType().isAir()) { give(player,old); top.setItem(raw,new ItemStack(Material.AIR)); saveGear(player,top); }\n            return;\n        }
         if (raw == 22 || action.equals("ENCHANT")) { saveGear(player, top); enchantGear(player); refreshGear(player, top); return; }
 
         if (raw >= top.getSize()) {
@@ -1710,56 +1762,7 @@ public final class PetManager implements Listener {
         owner.getWorld().spawnParticle(Particle.PORTAL,center.clone().add(0,1,0),heavy?24:14,1.0,0.6,1.0,0.08);
     }
 
-    private void registerOwnerWarning(Player owner, Mob pet, boolean directHit) {
-        if (isOwner(owner)) {
-            ownerHits.remove(owner.getUniqueId());
-            angryUntil.remove(owner.getUniqueId());
-            data.set(path(owner, "anger-until"), 0L);
-            data.set(path(owner, "anger"), 0);
-            data.set(path(owner, "mode"), "FOLLOW");
-            return;
-        }
-        long now = System.currentTimeMillis();
-        List<Long> hits = ownerHits.computeIfAbsent(owner.getUniqueId(), key -> new ArrayList<>());
-        hits.removeIf(time -> now - time > 10000L);
-        hits.add(now);
-        if (hits.size() >= 5) {
-            int angerScore = Math.min(100, data.getInt(path(owner, "anger"), 0) + hits.size() * 10);
-            long angerDuration = Math.min(6L * 60L * 60L * 1000L, (30L * 60L * 1000L) + angerScore * 60_000L);
-            long angerEnd = now + angerDuration;
-            angryUntil.put(owner.getUniqueId(), angerEnd);
-            data.set(path(owner, "anger-hit-done"), false);
-            data.set(path(owner, "anger-until"), angerEnd);
-            data.set(path(owner, "mode"), "WANDER");
-            data.set(path(owner, "anger"), angerScore);
-            owner.sendMessage(prefix() + color("&c&lSEU PET FICOU IRRITADO! &7Ele vai se defender por aproximadamente ")
-                + (angerDuration / 60000L) + color("&7 minutos. O tempo aumenta se você continuar batendo nele."));
-            emote(pet, "angry");
-            hits.clear();
-            save();
-        } else if (directHit) {
-            owner.sendMessage(prefix() + color("&eEi! Seu companheiro sentiu esse golpe. Cuidado com ele."));
-            emote(pet, "sad");
-        } else {
-            owner.sendMessage(prefix() + color("&eSeu golpe passou muito perto do companheiro. Ele percebeu."));
-            emote(pet, "sad");
-        }
-    }
-
-    private boolean isAngry(Player owner) {
-        if (isOwner(owner)) {
-            angryUntil.remove(owner.getUniqueId());
-            data.set(path(owner, "anger-until"), 0L);
-            data.set(path(owner, "anger"), 0);
-            data.set(path(owner, "mode"), "FOLLOW");
-            return false;
-        }
-        long until = Math.max(angryUntil.getOrDefault(owner.getUniqueId(), 0L),
-            data.getLong(path(owner, "anger-until"), 0L));
-        return until > System.currentTimeMillis();
-    }
-
-    private void angryBehavior(Player owner, Mob pet, long now) {
+    private void registerOwnerWarning(Player owner, Mob pet, boolean directHit) {\n        // Não pune cliques acidentais: o companheiro nunca fica agressivo contra o dono.\n    }\n\n    private boolean isAngry(Player owner) { return false; }\n\n    private void angryBehavior(Player owner, Mob pet, long now) {
         long angerEnd = Math.max(angryUntil.getOrDefault(owner.getUniqueId(), 0L),
             data.getLong(path(owner, "anger-until"), 0L));
         if (now >= angerEnd) {
