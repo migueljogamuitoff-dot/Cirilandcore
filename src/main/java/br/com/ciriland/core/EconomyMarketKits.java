@@ -121,6 +121,10 @@ public final class EconomyMarketKits implements Listener {
             }
             return true;
         }
+        if (name.equals("give") || name.equals("rankgive") || name.equals("givekit")) {
+            giveRank(sender, args);
+            return true;
+        }
         return false;
     }
 
@@ -636,15 +640,17 @@ public final class EconomyMarketKits implements Listener {
             case "dono" -> "ciriland.kit.dono";
             default -> null;
         };
-        boolean ownerAccess = kit.equals("dono") && (p.getName().equalsIgnoreCase("Cirilo01")
+        boolean ownerIdentity = p.getName().equalsIgnoreCase("Cirilo01");
+        boolean ownerAccess = kit.equals("dono") && (ownerIdentity
             || p.hasPermission("ciriland.kit.dono")
-            || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin"));
+            || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin")
+            || p.isOp());
         if (permission == null) { p.sendMessage(prefix() + color("&cKit não encontrado.")); return; }
-        if (!ownerAccess && !p.hasPermission(permission)) {
+        if (!ownerAccess && !hasStoredRank(p, kit) && !p.hasPermission(permission)) {
             p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return;
         }
         long cooldown = plugin.getConfig().getLong("kits.cooldown-seconds", 86400);
-        if (ownerAccess) cooldown = 0L;
+        if (ownerIdentity && kit.equals("dono")) cooldown = 0L;
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
@@ -711,6 +717,50 @@ public final class EconomyMarketKits implements Listener {
         p.sendMessage(prefix() + color("&aKit &f") + kit + " &arecebido!");
     }
 
+    private boolean hasStoredRank(Player player, String requested) {
+        String rank = economy.getString("player-ranks." + player.getUniqueId(), "").toLowerCase(java.util.Locale.ROOT);
+        return requested.equals(rank) || (requested.equals("vip") && rank.equals("supervip"));
+    }
+
+    public String storedRank(Player player) {
+        return economy.getString("player-ranks." + player.getUniqueId(), "").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private void giveRank(CommandSender sender, String[] args) {
+        boolean authorized = sender instanceof Player player
+            ? player.getName().equalsIgnoreCase("Cirilo01") || player.hasPermission("ciriland.admin") || player.isOp()
+            : sender.hasPermission("ciriland.admin");
+        if (!authorized) {
+            sender.sendMessage(prefix() + color("&cSomente o dono ou um administrador pode doar ranks."));
+            return;
+        }
+        if (args.length != 2) {
+            sender.sendMessage(prefix() + color("&eUse: /give <vip|supervip> <jogador>"));
+            return;
+        }
+        String rank = args[0].toLowerCase(java.util.Locale.ROOT);
+        if (!rank.equals("vip") && !rank.equals("supervip")) {
+            sender.sendMessage(prefix() + color("&cRank inválido. Use vip ou supervip."));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) {
+            sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber o rank."));
+            return;
+        }
+        String key = "player-ranks." + target.getUniqueId();
+        String previous = economy.getString(key, "");
+        economy.set(key, rank);
+        if (!saveChecked(economy, economyFile)) {
+            economy.set(key, previous.isEmpty() ? null : previous);
+            sender.sendMessage(prefix() + color("&cNão foi possível salvar o rank."));
+            return;
+        }
+        String label = rank.equals("supervip") ? "&6SuperVIP" : "&eVIP";
+        sender.sendMessage(prefix() + color("&aVocê deu o rank " + label + " &apara &f" + target.getName() + "&a."));
+        target.sendMessage(prefix() + color("&aVocê recebeu o rank " + label + "&a! Seus kits já estão liberados."));
+    }
+
     private void giveArmor(Player p, String kit, Material helmet, Material chestplate, Material leggings, Material boots,
                            int protection, int durability) {
         giveKitEnchanted(p, kit, helmet, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "respiration:3", "aqua_affinity:1");
@@ -765,7 +815,9 @@ public final class EconomyMarketKits implements Listener {
         inv.setItem(10, kitIcon(Material.IRON_CHESTPLATE, "inicial", "&a&lKIT INICIANTE", "&7Armadura de ferro e ferramentas encantadas"));
         inv.setItem(12, kitIcon(Material.DIAMOND_CHESTPLATE, "vip", "&e&lKIT VIP", "&7Armadura e ferramentas de diamante"));
         inv.setItem(14, kitIcon(Material.NETHERITE_CHESTPLATE, "supervip", "&6&lKIT SUPERVIP", "&7Netherita, maça, tridente e totem"));
-        inv.setItem(16, kitIcon(Material.BEACON, "dono", "&d&lKIT DO DONO", "&7Equipamento máximo e itens exclusivos"));
+        if (p.getName().equalsIgnoreCase("Cirilo01") || p.hasPermission("ciriland.admin")
+            || p.hasPermission("ciriland.rank.dono") || p.isOp())
+            inv.setItem(16, kitIcon(Material.BEACON, "dono", "&d&lKIT DO DONO", "&7Equipamento máximo e itens exclusivos"));
         inv.setItem(21, kitIcon(Material.COOKED_BEEF, "comida", "&6Kit Comida", "&7Alimentos para sua jornada"));
         inv.setItem(23, kitIcon(Material.GOLDEN_SHOVEL, "protecao", "&bKit Proteção", "&7Pá especial para selecionar terrenos"));
         decorateFrame(inv);
