@@ -431,8 +431,8 @@ public final class SpawnerManager implements Listener {
             }
             LivingEntity representative=null;int stackedTotal=0;
             for(LivingEntity candidate:representatives){
-                stackedTotal+=Math.max(1,candidate.getPersistentDataContainer()
-                    .getOrDefault(stackKey,PersistentDataType.INTEGER,1));
+                stackedTotal=Math.max(stackedTotal,Math.max(1,candidate.getPersistentDataContainer()
+                    .getOrDefault(stackKey,PersistentDataType.INTEGER,1)));
                 if(representative==null)representative=candidate;
                 else candidate.remove();
             }
