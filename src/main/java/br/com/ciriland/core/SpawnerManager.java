@@ -23,7 +23,7 @@ public final class SpawnerManager implements Listener {
     private final EconomyMarketKits economy;
     private final File file;
     private final YamlConfiguration data;
-    private final NamespacedKey itemKey, blockKey, mobKey, stackKey;
+    private final NamespacedKey itemKey, blockKey, mobKey, stackKey, dropKey;
     private final Map<UUID,String> opened = new HashMap<>();
     private final Map<UUID,String> pendingClose = new HashMap<>();
     private static final String SHOP = color("&8Loja de Spawners");
@@ -36,7 +36,7 @@ public final class SpawnerManager implements Listener {
         EntityType.MAGMA_CUBE, EntityType.BLAZE, EntityType.GHAST, EntityType.PIGLIN,
         EntityType.HOGLIN, EntityType.ZOGLIN, EntityType.PIGLIN_BRUTE, EntityType.VINDICATOR,
         EntityType.PILLAGER, EntityType.EVOKER, EntityType.RAVAGER, EntityType.VEX,
-        EntityType.CREEPER, EntityType.ENDERMAN, EntityType.GUARDIAN, EntityType.ELDER_GUARDIAN,
+        EntityType.CREEPER, EntityType.ENDERMAN, EntityType.GUARDIAN, /* boss-like Elder Guardian excluded */
         EntityType.SHULKER, EntityType.BOGGED, EntityType.BREEZE,
         EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN,
         EntityType.RABBIT, EntityType.WOLF, EntityType.FOX, EntityType.BEE,
@@ -53,6 +53,7 @@ public final class SpawnerManager implements Listener {
         blockKey=new NamespacedKey(plugin,"twsmp_spawner_id");
         mobKey=new NamespacedKey(plugin,"twsmp_spawner_mob");
         stackKey=new NamespacedKey(plugin,"twsmp_mob_stack");
+        dropKey=new NamespacedKey(plugin,"twsmp_spawner_drop");
         Bukkit.getScheduler().runTaskTimer(plugin,this::spawnTick,100L,200L);
     }
     private static String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
@@ -116,7 +117,7 @@ public final class SpawnerManager implements Listener {
         if(!valid(entity)){e.setCancelled(true);return;}
         Block b=e.getBlockPlaced();if(!(b.getState() instanceof CreatureSpawner sp)){e.setCancelled(true);return;}
         String id=key(b.getLocation());sp.setSpawnedType(entity);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
-        data.set("spawners."+id+".type",type);data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();
+        data.set("spawners."+id+".type",type);data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();
         e.getPlayer().sendMessage(color("&aSpawner de "+label(entity)+" colocado! Clique com o direito para configurar."));
     }
     @EventHandler(ignoreCancelled=true)
@@ -201,8 +202,29 @@ public final class SpawnerManager implements Listener {
             for(Object value:data.getList("spawners."+id+".items",List.of())) if(value instanceof ItemStack item) stored.add(item.clone());
             for(ItemStack drop:e.getDrops())stored.add(drop.clone());
             data.set("spawners."+id+".items",stored);e.getDrops().clear();
+        } else {
+            Location deathAt=e.getEntity().getLocation().clone();
+            Bukkit.getScheduler().runTask(plugin,()->{
+                String owner=data.getString("spawners."+id+".owner","");
+                boolean isPublic=data.getBoolean("spawners."+id+".public-drops",false);
+                for(Entity entity:deathAt.getWorld().getNearbyEntities(deathAt,2,2,2)){
+                    if(entity instanceof Item item && item.getPickupDelay()<=10){
+                        item.getPersistentDataContainer().set(dropKey,PersistentDataType.STRING,id);
+                        if(!isPublic&&!owner.isBlank()){
+                            try{item.setOwner(UUID.fromString(owner));}catch(Exception ignored){}
+                        }
+                    }
+                }
+            });
         }
         save();
+    }
+    @EventHandler(ignoreCancelled=true)
+    public void protectSpawnerDrops(EntityPickupItemEvent e){
+        String id=e.getItem().getPersistentDataContainer().get(dropKey,PersistentDataType.STRING);
+        if(id==null||!data.contains("spawners."+id)||data.getBoolean("spawners."+id+".public-drops",false))return;
+        String owner=data.getString("spawners."+id+".owner","");
+        if(!owner.equals(e.getEntity().getUniqueId().toString()))e.setCancelled(true);
     }
     private void tagMob(LivingEntity mob,String id,int count){
         mob.getPersistentDataContainer().set(mobKey,PersistentDataType.STRING,id);
