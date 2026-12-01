@@ -572,6 +572,16 @@ public final class ClaimsManager implements Listener {
         return data.getBoolean("claims."+id+".public", false) || uuid.equals(data.getString("claims."+id+".owner")) || data.getStringList("claims."+id+".members").contains(uuid);
     }
 
+    /** Bloqueia farm de XP/tags em terrenos alheios, mesmo se o terreno for público ou o jogador tiver bypass. */
+    public boolean canEarnProgressAt(Player p, Location l) {
+        if (l == null || l.getWorld() == null || !isSurvival(l.getWorld())) return true;
+        String id = findClaim(l);
+        if (id == null) return true;
+        String uuid = p.getUniqueId().toString();
+        return uuid.equals(data.getString("claims." + id + ".owner"))
+            || data.getStringList("claims." + id + ".members").contains(uuid);
+    }
+
     public boolean isAreaInsideClaim(Player owner, String claimId, Location a, Location b) {
         if (claimId == null || a == null || b == null || a.getWorld() == null || b.getWorld() == null
             || !a.getWorld().equals(b.getWorld()) || !isClaimOwner(owner, claimId)) return false;
