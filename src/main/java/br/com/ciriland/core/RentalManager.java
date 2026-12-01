@@ -93,8 +93,9 @@ public final class RentalManager implements Listener {
     private void listHeldItem(Player player, String[] args) {
         if (args.length < 2) { player.sendMessage(msg("&cUse /aluguel item <preçoPorHora>.")); return; }
         ItemStack hand = player.getInventory().getItemInMainHand();
-        if (hand == null || hand.getType().isAir() || isRentalItem(hand)) {
-            player.sendMessage(msg("&cSegure um item comum que ainda não esteja alugado."));
+        if (hand == null || hand.getType().isAir() || isRentalItem(hand)
+            || (hand.hasItemMeta() && !hand.getItemMeta().getPersistentDataContainer().getKeys().isEmpty())) {
+            player.sendMessage(msg("&cSegure um item comum, sem marcas especiais ou aluguel ativo."));
             return;
         }
         double rate = parseRate(player, args[1]);
@@ -110,7 +111,8 @@ public final class RentalManager implements Listener {
         data.set(path + ".item", escrow);
         data.set(path + ".createdAt", System.currentTimeMillis());
         if (!save()) {
-            player.getInventory().addItem(escrow);
+            Map<Integer, ItemStack> overflow = player.getInventory().addItem(escrow);
+            for (ItemStack extra : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), extra);
             data.set(path, null);
             player.sendMessage(msg("&cNão foi possível salvar o anúncio; seu item foi devolvido."));
             return;
@@ -738,13 +740,6 @@ public final class RentalManager implements Listener {
         data.set(path+".owner",owner.toString());
         data.set(path+".owner-name",ownerName);
         data.set(path+".rate",rate);
-        data.set(path+".item",item);
-    }
-
-    private void restoreItemListing(String id, ItemStack item, UUID owner) {
-        String path="item-listings."+id;
-        data.set(path+".active",true);
-        data.set(path+".owner",owner.toString());
         data.set(path+".item",item);
     }
 
