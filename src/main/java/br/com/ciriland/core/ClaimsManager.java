@@ -294,7 +294,9 @@ public final class ClaimsManager implements Listener {
     }
 
     private void particle(Player p, World w, double x, double y, double z) {
-        p.spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, new Location(w, x, y, z), 1, 0, 0, 0, 0);
+        Location point = new Location(w, x, y, z);
+        p.spawnParticle(org.bukkit.Particle.END_ROD, point, 2, 0.015, 0.015, 0.015, 0.005);
+        p.spawnParticle(org.bukkit.Particle.ELECTRIC_SPARK, point, 1, 0.02, 0.02, 0.02, 0.01);
     }
 
     @EventHandler
