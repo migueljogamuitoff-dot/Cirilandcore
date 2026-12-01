@@ -1,57 +1,87 @@
 # The World SMP — Core
 
-Plugin principal do servidor **The World SMP** para Paper 26.3 / Java 25. O nome técnico do plugin e a pasta de dados continuam `CirilandCore` para preservar a compatibilidade dos arquivos já instalados.
+Plugin principal do servidor **The World SMP**, compilado para Paper 26.3 e Java 25. O nome técnico do plugin e a pasta plugins/CirilandCore/ permanecem iguais para preservar os dados das instalações anteriores.
 
-## Compilação
-O GitHub Actions compila o projeto e publica o artefato **CirilandCore** (JAR dentro do ZIP do artefato).
+## Compilação e instalação
 
-## Instalação
-1. Faça backup completo do servidor e principalmente do mundo Survival.
-2. Baixe o artefato CirilandCore na aba Actions do GitHub.
-3. Extraia o ZIP do artefato e coloque o JAR em `plugins/`.
-4. Inicie o servidor uma vez para gerar `plugins/CirilandCore/config.yml`.
-5. Ajuste os nomes em `worlds:` para os nomes reais dos mundos.
-6. Reinicie o servidor.
-7. No lobby principal, fique no ponto elevado voltado para a praça e execute `/ciriland setspawn principal`. Para os outros lobbies use `/ciriland setspawn nether` e `/ciriland setspawn end`.
+1. Faça backup de plugins/CirilandCore/, dos mundos e do servidor.
+2. Baixe o artefato **CirilandCore** na aba Actions deste repositório.
+3. Extraia o ZIP e envie o JAR para plugins/.
+4. Reinicie o servidor. Não apague economy.yml, market.yml, claims.yml, pets.yml ou a pasta enderchests/.
+5. Confirme os nomes dos mundos em config.yml.
 
-## Comandos
-- `/spawn`, `/netherlobby`, `/endlobby`
-- `/rtp` — menu de teleporte para Survival, Nether e End.
-- `/loja`, `/sell` ou `/vender`
-- `/money`, `/pay <jogador> <valor>`, `/baltop`
-- `/mercado`, `/mercado vender <preço>`, `/mercado meus`
-- `/kit` — abre o painel visual de kits; também aceita `/kit <nome>`.
-- `/pet` — companheiro com comandos, equipamento, mineração, madeira, combate controlado, casa, fadiga e upgrades.
-- `/jobs` ou `/trabalho` — níveis de mineração, combate, lenhador, pesca e agricultura.
-- `/tags` — tags desbloqueadas pela progressão, exibidas acima do nome.
-- `/terreno criar|deletar|info|convidar <jogador>|aceitar|sair`
-- `/ciriland setspawn <principal|nether|end>`, `/ciriland reload`, `/ciriland gerarlobbies`, `/ciriland regenerarlobbies`, `/ciriland exportlobbies`
+## Comandos principais
 
-## Regras de mundos
-Os valores iniciais em `config.yml` configuram:
-- Lobby principal, lobby Nether e lobby End: PvP desligado, mobs desligados e construção bloqueada.
-- Survival: PvP desligado, mobs ligados e construção liberada (proteções por terreno).
-- Nether e End: PvP ligado, mobs ligados e construção liberada.
+- /spawn, /netherlobby, /endlobby e /rtp.
+- /loja para a loja do servidor.
+- /sell ou /vender para abrir a central de vendas de itens.
+- /money, /pay <jogador> <valor> e /baltop.
+- /mercado ou /ah para abrir o The World Market.
+- /ah sell <preço> para anunciar o item da mão. Também aceita /mercado vender <preço>. Exemplo: /ah sell 2.5k.
+- /ah meus para gerenciar anúncios próprios. Clique em um anúncio seu para cancelar e recuperar o item.
+- /kit para abrir o painel de kits.
+- /enderchest ou /ec para abrir o armazenamento virtual conforme o rank.
+- /pet para chamar e configurar o companheiro.
+- /jobs ou /trabalho para trabalhos e progressão.
+- /tags para escolher tags desbloqueadas.
+- /terreno criar|deletar|info|convidar <jogador>|aceitar|sair.
+- /theworld setspawn <principal|nether|end>, /theworld reload, /theworld gerarlobbies, /theworld regenerarlobbies e /theworld exportlobbies.
 
-Os nomes de mundos são exemplos. Confirme os nomes reais no painel/servidor antes de usar.
+## The World Market (Auction House)
 
-## Terrenos e kits\n- O kit Proteção entrega uma pá dourada marcada internamente. Ela tem nome azul-claro **PÁ DE PROTEÇÃO**; renomeá-la na bigorna não remove a identificação especial.\n- Clique esquerdo em um bloco para marcar o primeiro canto e clique direito para marcar o segundo. Depois use `/terreno criar`.\n- `/kit` abre o painel visual. O cooldown é configurável em `kits.cooldown-seconds`.\n- `/ciriland regenerarlobbies` cria novos mundos de lobby com sufixo de versão e preserva os mundos antigos; os comandos passam a apontar para os novos. Faça backup antes de executar.\n\n## Permissões (LuckPerms)\nLuckPerms é opcional, mas recomendado para gerenciar VIP e permissões. O The World SMP usa os nós Bukkit padrão, que LuckPerms controla sem precisar de integração adicional. Repositório oficial: https://github.com/LuckPerms/LuckPerms\nExemplos: `/lp group vip permission set ciriland.rank.vip true` e `/lp group supervip permission set ciriland.rank.supervip true`.\n\n## Companheiros e modelo 3D
-O pet usa regras de comportamento locais: seguir, ficar, sentar, dormir, perambular, proteger o dono ou a casa, minerar, coletar troncos e construir um abrigo simples com materiais do dono. O sistema de confiança reage a golpes repetidos do proprietário; o pet não pode matar o dono. O dano causado pelo pet a qualquer jogador é bloqueado, exceto essa defesa não letal contra o próprio dono quando irritado. O pet não morre: dano recebido fica limitado a 1 ponto de vida e ele se recupera com o tempo. Ele não escolhe jogadores nem chefes como alvos.
-A IA é baseada em regras e checagens de perigo, não é uma inteligência geral que conhece automaticamente todos os blocos e mecânicas do Minecraft. O ataque de clava usa um salto/mergulho simulado pelo plugin; não reproduz integralmente o controle manual de elytra e cargas de vento do jogador.
+O /ah e o /mercado abrem o mesmo sistema e compartilham a mesma economia. O menu inicial separa **Comprar itens** de **Seus anúncios**. A compra é organizada em Armaduras, Utensílios, Itens de PvP, Blocos, Miscelânea, Comida, Recursos e Decoração, com paginação.
+
+Para anunciar, segure o item e use /ah sell <preço>. O anúncio é persistido em market.yml, mostra o vendedor e o preço, e aparece na área de anúncios próprios do vendedor. O vendedor pode cancelar o anúncio e recuperar o item. Compras transferem saldo entre comprador e vendedor; não dependem de o vendedor estar online. O sistema mantém anúncios antigos que já estavam salvos em market.yml.
+
+Limites iniciais de anúncios ativos: 5 para jogadores, 20 para VIP, 30 para SuperVIP e 100 para Admin/Dono. Itens de ferramenta de proteção do terreno não podem ser anunciados.
+
+## Ender Chest virtual por rank
+
+O armazenamento usa páginas de 27 espaços, com navegação dentro do menu e salvamento automático. Os dados ficam separados em plugins/CirilandCore/enderchests/<UUID>/<página>.yml.
+
+| Rank | Páginas | Espaços de armazenamento |
+|---|---:|---:|
+| VIP | 10 | 270 |
+| SuperVIP | 50 | 1.350 |
+| Admin | 100.000 | 2.700.000 |
+| Dono | 100.000 | 2.700.000 |
+
+O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinito literal. As permissões de rank existentes (ciriland.rank.vip, ciriland.rank.supervip, ciriland.rank.dono e ciriland.admin) liberam automaticamente a capacidade correspondente. Também existem os nós opcionais theworld.enderchest.vip, theworld.enderchest.supervip e theworld.enderchest.infinite.
+
+## Terrenos e lobbies
+
+- Kit Proteção entrega uma pá dourada marcada por identificador interno; renomear na bigorna não remove sua função.
+- Clique esquerdo no bloco para o primeiro canto e direito para o segundo. A prévia da área é atualizada por partículas enquanto a seleção está ativa. Depois use /terreno criar.
+- /kit abre o painel visual. O cooldown é configurável em kits.cooldown-seconds.
+- Os lobbies principal, Nether e End são mundos distintos. /theworld regenerarlobbies cria novas versões e preserva os mundos antigos. Faça backup antes de regenerar.
+
+## Pets e progressão
+
+O sistema de pets oferece comandos de comportamento, equipamento, upgrades, combate controlado, mineração, madeira, construção simples, energia/fadiga e reação à agressão repetida do próprio dono. Os pets não selecionam jogadores ou chefes como alvos; o sistema limita o dano recebido e bloqueia dano de pet contra jogadores, com exceção da defesa não letal contra o próprio dono quando o pet está irritado.
+
+A IA é baseada em regras e verificações do mundo, não uma inteligência geral que conhece automaticamente todas as mecânicas. O ataque aéreo de clava é uma simulação de salto e mergulho; não reproduz perfeitamente a pilotagem de elytra de um jogador.
+
+O painel /jobs evolui Mineração, Combate, Lenhador, Pesca e Agricultura. O nível geral desbloqueia tags. As tags usam equipes de scoreboard para aparecer sobre o nome.
 
 ### Visual 3D opcional (BetterModel)
-Para modelos humanoides e animações de rosto/corpo, instale BetterModel 3.8.0 para Paper 26.3: https://hangar.papermc.io/toxicity188/BetterModel/versions/3.8.0
-A integração espera um arquivo `theworld_companion.bbmodel` na pasta `plugins/BetterModel/models/`. O arquivo deve ter animações com nomes como `idle`, `walk`, `happy`, `angry`, `sleep`, `attack`, `slam`, `jump` e `work`. O pacote de recursos gerado pelo BetterModel precisa ser aceito pelos clientes. Sem o plugin/modelo, o pet continua funcionando com o modelo vanilla.
-Repositório: https://github.com/toxicity188/BetterModel
 
-## Segurança
-O plugin inclui verificações básicas contra velocidade anormal, alcance de ataque e stacks inválidos, além de alertas para operadores. Também reforça operações da loja/mercado. Isso é uma camada complementar: mantenha Paper e plugins atualizados, faça backups e use um anti-cheat dedicado e atualizado para proteção mais abrangente. Nenhum anti-cheat ou anti-dupe pode garantir bloqueio de todo exploit.
+Para modelos humanoides e animações, instale BetterModel 3.8.0 compatível com Paper 26.3:
+https://hangar.papermc.io/toxicity188/BetterModel/versions/3.8.0
 
-## Dados
-Saldos, anúncios, terrenos e cooldowns são salvos em arquivos YAML dentro de `plugins/CirilandCore/`. Faça backup desses arquivos antes de atualizar.
+A integração procura o modelo theworld_companion em plugins/BetterModel/models/ e aceita skins de contas Minecraft. Um modelo personalizado precisa ser criado/importado e ter animações com nomes como idle, walk, happy, angry, sleep, attack, slam, jump e work. Os clientes também precisam aceitar o pacote de recursos do BetterModel. Sem BetterModel e um modelo preparado, o pet continua com aparência vanilla.
 
-## Observações importantes
-- Os mapas dos três lobbies são mundos separados e não são incluídos neste JAR.
-- Kits VIP/SuperVIP ainda dependem de atribuição de permissões por um administrador; não existe confirmação automática de pagamento por webhook neste plugin.
-- Recursos avançados como evento automático do Dragão, NPCs/caixas e GUI completa de permissões de terrenos ainda precisam de implementação e testes próprios.
-- Teste primeiro em cópia/servidor de homologação. O build bem-sucedido comprova compilação, não valida todos os comportamentos dentro de um servidor ativo.
+## LuckPerms
+
+LuckPerms é recomendado para atribuir ranks e permissões:
+https://github.com/LuckPerms/LuckPerms
+
+Exemplos:
+- /lp group vip permission set ciriland.rank.vip true
+- /lp group supervip permission set ciriland.rank.supervip true
+- /lp group dono permission set ciriland.rank.dono true
+
+## Dados e segurança
+
+Saldos ficam em economy.yml; anúncios em market.yml; terrenos em claims.yml; pets em pets.yml; progressão em progression.yml; e os baús virtuais na pasta enderchests/. Faça backup de todos esses dados antes de atualizar.
+
+O anti-cheat incluído é básico e complementar. Recursos como eventos automáticos de Dragão, NPCs/caixas, pagamentos externos por webhook e uma GUI administrativa completa de terrenos não fazem parte desta compilação. A compilação bem-sucedida confirma que o código compila; testes dentro do servidor real ainda são necessários para validar comportamento, desempenho e compatibilidade com os plugins instalados.
