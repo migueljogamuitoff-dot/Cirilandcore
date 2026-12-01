@@ -253,7 +253,7 @@ public final class ClaimsManager implements Listener {
                 }
                 showSelection(player);
             }
-        }, 0L, 10L);
+        }, 0L, 4L);
         previewTasks.put(id, task);
     }
 
@@ -1090,6 +1090,11 @@ public final class ClaimsManager implements Listener {
             if (id == null || !data.contains("claims." + id) || !isClaimOwner(player, id)) return;
             if (e.isRightClick()) openSettings(player, id);
             else if (e.isLeftClick()) {
+                CombatManager combat = plugin.getCombatManager();
+                if (combat != null && combat.isInCombat(player)) {
+                    player.sendMessage(msg("&cVocê não pode teleportar para seu terreno durante o combate."));
+                    return;
+                }
                 World world = Bukkit.getWorld(data.getString("claims." + id + ".world", ""));
                 if (world == null) return;
                 int x = (data.getInt("claims." + id + ".minX") + data.getInt("claims." + id + ".maxX")) / 2;
