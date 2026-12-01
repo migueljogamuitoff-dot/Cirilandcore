@@ -23,7 +23,7 @@ public final class SpawnerManager implements Listener {
     private final EconomyMarketKits economy;
     private final File file;
     private final YamlConfiguration data;
-    private final NamespacedKey itemKey, blockKey, mobKey, stackKey, dropKey;
+    private final NamespacedKey itemKey, blockKey, mobKey, stackKey, dropKey, holoKey;
     private final Map<UUID,String> opened = new HashMap<>();
     private final Map<UUID,List<ItemStack>> overflow = new HashMap<>();
     private final Map<UUID,String> pendingClose = new HashMap<>();
@@ -54,7 +54,7 @@ public final class SpawnerManager implements Listener {
         blockKey=new NamespacedKey(plugin,"twsmp_spawner_id");
         mobKey=new NamespacedKey(plugin,"twsmp_spawner_mob");
         stackKey=new NamespacedKey(plugin,"twsmp_mob_stack");
-        dropKey=new NamespacedKey(plugin,"twsmp_spawner_drop");
+        dropKey=new NamespacedKey(plugin,"twsmp_spawner_drop");\n        holoKey=new NamespacedKey(plugin,"twsmp_spawner_hologram");
         Bukkit.getScheduler().runTaskTimer(plugin,this::spawnTick,100L,200L);
     }
     private static String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
@@ -131,7 +131,7 @@ public final class SpawnerManager implements Listener {
             e.getPlayer().sendMessage(color("&aSpawner combinado! Agora há &fX"+Math.min(64,amount+1)+" &ano bloco existente."));
             return;
         }
-        data.set("spawners."+id+".type",type);data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());data.set("spawners."+id+".spawner-count",1);data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();
+        data.set("spawners."+id+".type",type);data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());data.set("spawners."+id+".spawner-count",1);data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();updateHologram(id);
         e.getPlayer().sendMessage(color("&aSpawner de "+label(entity)+" colocado! Clique com o direito para configurar."));
     }
     @EventHandler(ignoreCancelled=true)
@@ -140,7 +140,7 @@ public final class SpawnerManager implements Listener {
         String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
         if(id==null||!data.contains("spawners."+id))return;
         e.setDropItems(false);b.getWorld().dropItemNaturally(b.getLocation(),spawnerItem(EntityType.valueOf(data.getString("spawners."+id+".type","ZOMBIE"))));
-        data.set("spawners."+id,null);save();
+        removeHologram(id);data.set("spawners."+id,null);save();
     }
     @EventHandler(ignoreCancelled=true)
     public void interact(PlayerInteractEvent e){
@@ -249,10 +249,34 @@ public final class SpawnerManager implements Listener {
         mob.getPersistentDataContainer().set(stackKey,PersistentDataType.INTEGER,count);
         mob.setCustomNameVisible(true);mob.setCustomName(color("&e"+label(mob.getType())+" &fX"+count));
     }
+
+    private void updateHologram(String id){
+        Location block=location(id);if(block==null)return;
+        String typeName=data.getString("spawners."+id+".type","ZOMBIE");
+        int count=Math.max(1,data.getInt("spawners."+id+".spawner-count",1));
+        ArmorStand stand=null;
+        for(Entity entity:block.getWorld().getNearbyEntities(block.clone().add(.5,1.4,.5),1.2,1.5,1.2)){
+            if(entity instanceof ArmorStand a&&id.equals(a.getPersistentDataContainer().get(holoKey,PersistentDataType.STRING))){stand=a;break;}
+        }
+        if(stand==null){
+            stand=block.getWorld().spawn(block.clone().add(.5,1.35,.5),ArmorStand.class);
+            stand.setInvisible(true);stand.setMarker(true);stand.setGravity(false);stand.setPersistent(true);
+            stand.getPersistentDataContainer().set(holoKey,PersistentDataType.STRING,id);
+        }
+        stand.setCustomNameVisible(true);
+        EntityType type;try{type=EntityType.valueOf(typeName);}catch(Exception ex){type=EntityType.ZOMBIE;}
+        stand.setCustomName(color("&e"+label(type)+" &fX"+count));
+    }
+    private void removeHologram(String id){
+        Location block=location(id);if(block==null)return;
+        for(Entity entity:block.getWorld().getNearbyEntities(block.clone().add(.5,1.4,.5),1.5,2,1.5))
+            if(entity instanceof ArmorStand a&&id.equals(a.getPersistentDataContainer().get(holoKey,PersistentDataType.STRING)))a.remove();
+    }
+
     private void spawnTick(){
         var section=data.getConfigurationSection("spawners");if(section==null)return;
         for(String id:section.getKeys(false)){
-            Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;
+            Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;\n            updateHologram(id);
             String typeName=data.getString("spawners."+id+".type","ZOMBIE");EntityType type;
             try{type=EntityType.valueOf(typeName);}catch(Exception ex){continue;}
             if(!valid(type))continue;
@@ -263,7 +287,7 @@ public final class SpawnerManager implements Listener {
                 if(count<64)tagMob(living,id,count+1);
             }else{
                 Location spawn=at.clone().add(.5,1,.5);Entity entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);
-                if(entity instanceof LivingEntity living)tagMob(living,id,1);else entity.remove();
+                if(entity instanceof LivingEntity living)tagMob(living,id,Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));else entity.remove();
             }
         }
     }
