@@ -80,8 +80,8 @@ public final class SpawnerManager implements Listener {
     private boolean valid(EntityType t){return t!=null&&!isBoss(t)&&t.isAlive()&&t.isSpawnable()&&t.getEntityClass()!=null&&LivingEntity.class.isAssignableFrom(t.getEntityClass());}
     private String label(EntityType t){String[] words=t.name().toLowerCase(Locale.ROOT).split("_");StringBuilder b=new StringBuilder();for(String w:words){if(b.length()>0)b.append(' ');b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}return b.toString();}
     private double price(EntityType t){
-        int i=0;for(EntityType type:TYPES){if(type==t)return 25000.0*Math.pow(1.16,i++);}
-        return t==EntityType.IRON_GOLEM?12000000.0:500000.0;
+        int i=0;for(EntityType type:TYPES){if(type==t)return 1800.0*Math.pow(1.12,i++);}
+        return t==EntityType.IRON_GOLEM?200000.0:25000.0;
     }
     public void openShop(Player p){
         Inventory inv=Bukkit.createInventory(null,54,SHOP);
