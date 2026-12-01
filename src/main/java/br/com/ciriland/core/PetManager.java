@@ -1483,7 +1483,7 @@ public final class PetManager implements Listener {
             || (!mining && !tool.getType().name().endsWith("_AXE"))) {
             return;
         }
-        Block target = findWorkBlock(pet.getLocation(), mining);
+        Block target = findWorkBlock(owner.getLocation(), mining);
         if (target == null) {
             pet.getPathfinder().stopPathfinding();
             return;
@@ -1519,6 +1519,10 @@ public final class PetManager implements Listener {
                 ? n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS")
                 : n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE");
             if (!match || !block.getType().isBlock()) continue;
+            boolean exposed = block.getRelative(1,0,0).isPassable() || block.getRelative(-1,0,0).isPassable()
+                || block.getRelative(0,1,0).isPassable() || block.getRelative(0,-1,0).isPassable()
+                || block.getRelative(0,0,1).isPassable() || block.getRelative(0,0,-1).isPassable();
+            if (!exposed) continue;
             double dist = block.getLocation().distanceSquared(center);
             if (dist < bestDistance) { bestDistance = dist; best = block; }
         }
@@ -1888,8 +1892,15 @@ public final class PetManager implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void noPetTargets(EntityTargetEvent event) {
         if (!isPet(event.getEntity())) return;
-        if (event.getTarget() instanceof Player || event.getTarget() != null && isForbidden(event.getTarget()))
+        Entity target = event.getTarget();
+        // O companheiro só pode escolher monstros hostis comuns como alvo.
+        if (target != null && (!(target instanceof Monster) || isForbidden(target)))
             event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void preventPetExplosion(ExplosionPrimeEvent event) {
+        if (isPet(event.getEntity())) event.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
