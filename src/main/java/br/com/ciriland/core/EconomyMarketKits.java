@@ -45,18 +45,18 @@ public final class EconomyMarketKits implements Listener {
         String name = command.getName().toLowerCase();
         if (name.equals("money") || name.equals("saldo")) {
             if (!(sender instanceof Player p)) return true;
-            p.sendMessage(prefix() + "&aSeu saldo: &e" + balance(p.getUniqueId()) + " moedas.");
+            p.sendMessage(prefix() + color("&aSeu saldo: &e") + balance(p.getUniqueId()) + " moedas.");
             return true;
         }
         if (name.equals("pay")) {
             if (!(sender instanceof Player p)) return true;
-            if (args.length != 2) { p.sendMessage(prefix() + "&cUse /pay <jogador> <valor>."); return true; }
+            if (args.length != 2) { p.sendMessage(prefix() + color("&cUse /pay <jogador> <valor>.")); return true; }
             Player target = Bukkit.getPlayerExact(args[0]);
             double amount;
             try { amount = Double.parseDouble(args[1]); } catch (NumberFormatException ex) { amount = -1; }
             if (target == null || !Double.isFinite(amount) || amount <= 0 || amount > 100000000
                 || target.equals(p) || balance(p.getUniqueId()) < amount) {
-                p.sendMessage(prefix() + "&cTransferência inválida, jogador offline ou saldo insuficiente.");
+                p.sendMessage(prefix() + color("&cTransferência inválida, jogador offline ou saldo insuficiente."));
                 return true;
             }
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - amount);
@@ -64,11 +64,11 @@ public final class EconomyMarketKits implements Listener {
             if (!saveChecked(economy, economyFile)) {
                 setBalance(p.getUniqueId(), balance(p.getUniqueId()) + amount);
                 setBalance(target.getUniqueId(), balance(target.getUniqueId()) - amount);
-                p.sendMessage(prefix() + "&cNão foi possível salvar a transferência.");
+                p.sendMessage(prefix() + color("&cNão foi possível salvar a transferência."));
                 return true;
             }
-            p.sendMessage(prefix() + "&aVocê enviou &e" + amount + " moedas &apara &f" + target.getName() + ".");
-            target.sendMessage(prefix() + "&aVocê recebeu &e" + amount + " moedas &ade &f" + p.getName() + ".");
+            p.sendMessage(prefix() + color("&aVocê enviou &e") + amount + " moedas &apara &f" + target.getName() + ".");
+            target.sendMessage(prefix() + color("&aVocê recebeu &e") + amount + " moedas &ade &f" + p.getName() + ".");
             return true;
         }
         if (name.equals("baltop")) {
@@ -80,11 +80,11 @@ public final class EconomyMarketKits implements Listener {
                 }
             }
             lines.sort((a,b) -> Double.compare(Double.parseDouble(b.substring(b.indexOf('|')+1)), Double.parseDouble(a.substring(a.indexOf('|')+1))));
-            p.sendMessage(prefix() + "&6&lTOP ECONOMIA");
+            p.sendMessage(prefix() + color("&6&lTOP ECONOMIA"));
             for (int i=0; i<Math.min(10, lines.size()); i++) {
                 String[] parts=lines.get(i).split("\\|",2);
                 String nick=Bukkit.getOfflinePlayer(UUID.fromString(parts[0])).getName();
-                p.sendMessage(prefix() + "&e#" + (i+1) + " &f" + (nick==null?"Jogador":nick) + " &7- &a" + parts[1]);
+                p.sendMessage(prefix() + color("&e#") + (i+1) + " &f" + (nick==null?"Jogador":nick) + " &7- &a" + parts[1]);
             }
             return true;
         }
@@ -100,7 +100,7 @@ public final class EconomyMarketKits implements Listener {
             if (!(sender instanceof Player p)) return true;
             if (args.length >= 2 && args[0].equalsIgnoreCase("vender")) {
                 try { createListing(p, Double.parseDouble(args[1])); }
-                catch (NumberFormatException ex) { p.sendMessage(prefix() + "&cUse /mercado vender <preço>."); }
+                catch (NumberFormatException ex) { p.sendMessage(prefix() + color("&cUse /mercado vender <preço>.")); }
             } else if (args.length >= 1 && args[0].equalsIgnoreCase("meus")) {
                 openMarket(p, true);
             } else openMarket(p, false);
@@ -118,7 +118,7 @@ public final class EconomyMarketKits implements Listener {
         int slot = 10;
         org.bukkit.configuration.ConfigurationSection shopItems = plugin.getConfig().getConfigurationSection("shop.items");
         if (shopItems == null) {
-            p.sendMessage(prefix() + "&cA loja ainda não foi configurada.");
+            p.sendMessage(prefix() + color("&cA loja ainda não foi configurada."));
             return;
         }
         for (String key : shopItems.getKeys(false)) {
@@ -140,10 +140,10 @@ public final class EconomyMarketKits implements Listener {
 
     private void sellHand(Player p) {
         ItemStack hand = p.getInventory().getItemInMainHand();
-        if (hand.getType().isAir()) { p.sendMessage(prefix() + "&cSegure o item que deseja vender."); return; }
+        if (hand.getType().isAir()) { p.sendMessage(prefix() + color("&cSegure o item que deseja vender.")); return; }
         String key = hand.getType().name();
         double unit = plugin.getConfig().getDouble("sell-prices." + key, 0);
-        if (unit <= 0) { p.sendMessage(prefix() + "&cEsse item não pode ser vendido."); return; }
+        if (unit <= 0) { p.sendMessage(prefix() + color("&cEsse item não pode ser vendido.")); return; }
         int amount = hand.getAmount();
         double total = unit * amount;
         ItemStack sold = hand.clone();
@@ -152,10 +152,10 @@ public final class EconomyMarketKits implements Listener {
         if (!saveChecked(economy, economyFile)) {
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - total);
             p.getInventory().setItemInMainHand(sold);
-            p.sendMessage(prefix() + "&cFalha ao salvar a venda. Seus itens foram devolvidos.");
+            p.sendMessage(prefix() + color("&cFalha ao salvar a venda. Seus itens foram devolvidos."));
             return;
         }
-        p.sendMessage(prefix() + "&aVocê vendeu &f" + amount + "x " + key + " &apor &e" + total + " moedas.");
+        p.sendMessage(prefix() + color("&aVocê vendeu &f") + amount + "x " + key + " &apor &e" + total + " moedas.");
     }
 
     private void openMarket(Player p, boolean own) {
@@ -183,9 +183,9 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private void createListing(Player p, double price) {
-        if (price <= 0 || price > 100000000) { p.sendMessage(prefix() + "&cPreço inválido."); return; }
+        if (price <= 0 || price > 100000000) { p.sendMessage(prefix() + color("&cPreço inválido.")); return; }
         ItemStack hand = p.getInventory().getItemInMainHand();
-        if (hand.getType().isAir()) { p.sendMessage(prefix() + "&cSegure o item que deseja anunciar."); return; }
+        if (hand.getType().isAir()) { p.sendMessage(prefix() + color("&cSegure o item que deseja anunciar.")); return; }
         String id = UUID.randomUUID().toString();
         ItemStack offered = hand.clone();
         // Remove primeiro do inventário para evitar duplicação em queda durante a gravação.
@@ -196,10 +196,10 @@ public final class EconomyMarketKits implements Listener {
         if (!saveChecked(market, marketFile)) {
             market.set("listings." + id, null);
             p.getInventory().setItemInMainHand(offered);
-            p.sendMessage(prefix() + "&cNão foi possível salvar o anúncio. Seu item foi devolvido.");
+            p.sendMessage(prefix() + color("&cNão foi possível salvar o anúncio. Seu item foi devolvido."));
             return;
         }
-        p.sendMessage(prefix() + "&aAnúncio publicado no mercado por &e" + price + " moedas&a.");
+        p.sendMessage(prefix() + color("&aAnúncio publicado no mercado por &e") + price + " moedas&a.");
     }
 
     @EventHandler
@@ -222,17 +222,17 @@ public final class EconomyMarketKits implements Listener {
             Material mat = Material.matchMaterial(plugin.getConfig().getString(path + ".material", "STONE"));
             int amount = plugin.getConfig().getInt(path + ".amount", 1);
             double price = plugin.getConfig().getDouble(path + ".price", 10);
-            if (mat == null || balance(p.getUniqueId()) < price) { p.sendMessage(prefix() + "&cSaldo insuficiente."); return; }
+            if (mat == null || balance(p.getUniqueId()) < price) { p.sendMessage(prefix() + color("&cSaldo insuficiente.")); return; }
             ItemStack purchase = new ItemStack(mat, Math.max(1, Math.min(amount, mat.getMaxStackSize())));
-            if (!canFit(p, purchase)) { p.sendMessage(prefix() + "&cNão há espaço suficiente no inventário."); return; }
+            if (!canFit(p, purchase)) { p.sendMessage(prefix() + color("&cNão há espaço suficiente no inventário.")); return; }
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
             if (!saveChecked(economy, economyFile)) {
                 setBalance(p.getUniqueId(), balance(p.getUniqueId()) + price);
-                p.sendMessage(prefix() + "&cFalha ao salvar a compra.");
+                p.sendMessage(prefix() + color("&cFalha ao salvar a compra."));
                 return;
             }
             p.getInventory().addItem(purchase);
-            p.sendMessage(prefix() + "&aCompra realizada!");
+            p.sendMessage(prefix() + color("&aCompra realizada!"));
         } else if (title.equals(MARKET) && tag.startsWith(TAG + "MARKET:")) {
             String id = tag.substring((TAG + "MARKET:").length());
             String path = "listings." + id;
@@ -242,7 +242,7 @@ public final class EconomyMarketKits implements Listener {
             double price = market.getDouble(path + ".price");
             ItemStack item = market.getItemStack(path + ".item");
             if (seller.equals(p.getUniqueId()) || item == null || balance(p.getUniqueId()) < price || !canFit(p, item)) {
-                p.sendMessage(prefix() + "&cNão foi possível comprar este anúncio."); return;
+                p.sendMessage(prefix() + color("&cNão foi possível comprar este anúncio.")); return;
             }
             // Remove o anúncio e persiste antes de transferir saldo/item para impedir recompra após crash.
             market.set(path, null);
@@ -250,7 +250,7 @@ public final class EconomyMarketKits implements Listener {
                 market.set(path + ".seller", seller.toString());
                 market.set(path + ".price", price);
                 market.set(path + ".item", item);
-                p.sendMessage(prefix() + "&cFalha ao concluir a compra. Tente novamente.");
+                p.sendMessage(prefix() + color("&cFalha ao concluir a compra. Tente novamente."));
                 return;
             }
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
@@ -263,17 +263,17 @@ public final class EconomyMarketKits implements Listener {
                 market.set(path + ".price", price);
                 market.set(path + ".item", item);
                 saveChecked(market, marketFile);
-                p.sendMessage(prefix() + "&cFalha ao salvar a economia. A compra foi cancelada.");
+                p.sendMessage(prefix() + color("&cFalha ao salvar a economia. A compra foi cancelada."));
                 return;
             }
             p.getInventory().addItem(item);
-            p.sendMessage(prefix() + "&aItem comprado com sucesso!");
+            p.sendMessage(prefix() + color("&aItem comprado com sucesso!"));
             openMarket(p, false);
         }
     }
 
     private void giveKit(Player p, String[] args) {
-        if (args.length == 0) { p.sendMessage(prefix() + "&eKits: inicial, comida, protecao, vip, supervip, mvp, admin, dono"); return; }
+        if (args.length == 0) { p.sendMessage(prefix() + color("&eKits: inicial, comida, protecao, vip, supervip, mvp, admin, dono")); return; }
         String kit = args[0].toLowerCase();
         String permission = switch (kit) {
             case "inicial", "comida", "protecao" -> "ciriland.kit." + kit;
@@ -284,15 +284,15 @@ public final class EconomyMarketKits implements Listener {
             case "dono" -> "ciriland.kit.dono";
             default -> null;
         };
-        if (permission == null) { p.sendMessage(prefix() + "&cKit não encontrado."); return; }
-        if (!p.hasPermission(permission)) { p.sendMessage(prefix() + "&cVocê não tem acesso a esse kit."); return; }
+        if (permission == null) { p.sendMessage(prefix() + color("&cKit não encontrado.")); return; }
+        if (!p.hasPermission(permission)) { p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return; }
         long cooldown = plugin.getConfig().getLong("kits.cooldown-seconds", 86400);
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
         if (now < next) {
             long remaining = next - now;
-            p.sendMessage(prefix() + "&cAguarde " + (remaining / 3600) + "h " + ((remaining % 3600) / 60) + "m para pegar este kit novamente.");
+            p.sendMessage(prefix() + color("&cAguarde ") + (remaining / 3600) + "h " + ((remaining % 3600) / 60) + "m para pegar este kit novamente.");
             return;
         }
         switch (kit) {
@@ -307,7 +307,7 @@ public final class EconomyMarketKits implements Listener {
         }
         economy.set(cooldownPath, now + cooldown);
         save(economy, economyFile);
-        p.sendMessage(prefix() + "&aKit &f" + kit + " &arecebido!");
+        p.sendMessage(prefix() + color("&aKit &f") + kit + " &arecebido!");
     }
 
     private void openKitMenu(Player p) {
