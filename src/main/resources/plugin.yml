@@ -111,6 +111,9 @@ permissions:
   ciriland.security.bypass:
     description: Ignora as verificacoes do anti-cheat e anti-dupe.
     default: op
+  ciriland.combat.bypass:
+    description: Permite ignorar as restrições de teleporte e combate.
+    default: op
   ciriland.security.alerts:
     description: Recebe alertas de seguranca do servidor.
     default: op
