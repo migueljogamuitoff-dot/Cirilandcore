@@ -195,6 +195,7 @@ public final class PetManager implements Listener {
             case "minerar", "mine" -> setMode(player, "MINING");
             case "madeira", "coletar", "wood" -> setMode(player, "WOOD");
             case "proteger", "guard" -> setMode(player, "GUARD");
+            case "encantar", "enchant" -> openPetEnchant(player);
             default -> player.sendMessage(prefix() + color("&cUse /pet, /pet loja, /pet tipo, /pet tamanho ou /pet guardar."));
         }
         return true;
@@ -866,6 +867,31 @@ public final class PetManager implements Listener {
         if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)
             && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE) && !title.equals(PET_ENCHANT)) return;
+        int raw=event.getRawSlot();
+        if(title.equals(EQUIP)){
+            if(raw==22||raw==26){
+                event.setCancelled(true);
+                equipmentClick(player,event,raw,raw==22?"ENCHANT":"CLOSE");
+                return;
+            }
+            if(raw>=event.getView().getTopInventory().getSize()){
+                if(event.isShiftClick()){event.setCancelled(true);player.sendMessage(prefix()+color("&7Pegue o item com um clique e depois coloque no espaço do pet."));return;}
+                event.setCancelled(false);
+                Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,event.getView().getTopInventory());},1L);
+                return;
+            }
+            int gearIndex=indexOf(SLOTS,raw);
+            if(gearIndex>=0){
+                ItemStack cursor=event.getCursor();
+                if(cursor!=null&&!cursor.getType().isAir()&&gearIndex!=0&&gearSlot(cursor.getType())!=gearIndex){
+                    event.setCancelled(true);player.sendMessage(prefix()+color("&cEsse item não combina com este espaço."));return;
+                }
+                event.setCancelled(false);
+                Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,event.getView().getTopInventory());},1L);
+                return;
+            }
+            event.setCancelled(true);return;
+        }
         event.setCancelled(true);
         if (isAngry(player)) {
             boolean skinMenu = title.equals(PET_SKINS) || title.equals(PET_STORE);
@@ -883,7 +909,6 @@ public final class PetManager implements Listener {
                 return;
             }
         }
-        int raw = event.getRawSlot();
         if (title.equals(PET_ENCHANT)) { petEnchantClick(player, event, raw); return; }
         if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
         ItemStack clicked = event.getCurrentItem();
@@ -995,9 +1020,37 @@ public final class PetManager implements Listener {
                 if(entry.getKey().canEnchantItem(result)){result.addUnsafeEnchantment(entry.getKey(),entry.getValue());applied++;}
             }
             if(applied==0){player.sendMessage(prefix()+color("&cNenhum encantamento desse livro combina com o item."));return;}
-            give(player,result);inv.setItem(11,new ItemStack(Material.AIR));
+            int gearIndex=gearSlot(result.getType());
+            String gearName=GEAR[gearIndex];
+            ItemStack previous=data.getItemStack(path(player,"gear."+gearName));
+            if(previous!=null&&!previous.getType().isAir())give(player,previous);
+            data.set(path(player,"gear."+gearName),result);
+            save();
+            Mob pet=getPet(player);if(pet!=null)applyGear(player,pet);
+            inv.setItem(11,new ItemStack(Material.AIR));
             if(book.getAmount()>1){book.setAmount(book.getAmount()-1);inv.setItem(15,book);}else inv.setItem(15,new ItemStack(Material.AIR));
-            updatePetEnchantOutput(inv);player.sendMessage(prefix()+color("&aSeu pet encantou o item sem precisar de bigorna."));
+            updatePetEnchantOutput(inv);player.sendMessage(prefix()+color("&aSeu pet encantou e equipou o item sem precisar de bigorna."));
+        }
+    }
+
+    @EventHandler
+    public void savePetGuiOnClose(InventoryCloseEvent event){
+        if(!(event.getPlayer() instanceof Player player))return;
+        if(EQUIP.equals(event.getView().getTitle()))saveGear(player,event.getInventory());
+    }
+
+    @EventHandler
+    public void onPetGuiDrag(InventoryDragEvent event){
+        if(!(event.getWhoClicked() instanceof Player player))return;
+        String title=event.getView().getTitle();
+        if(EQUIP.equals(title)){
+            for(int raw:event.getRawSlots())if(raw<event.getView().getTopInventory().getSize()&&indexOf(SLOTS,raw)<0){event.setCancelled(true);return;}
+            Inventory top=event.getView().getTopInventory();
+            Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,top);},1L);
+        }else if(PET_ENCHANT.equals(title)){
+            for(int raw:event.getRawSlots())if(raw<event.getView().getTopInventory().getSize()&&raw!=11&&raw!=15){event.setCancelled(true);return;}
+            Inventory top=event.getView().getTopInventory();
+            Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())updatePetEnchantOutput(top);},1L);
         }
     }
 
