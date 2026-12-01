@@ -37,7 +37,7 @@ public final class SecurityListener implements Listener {
 
     private String prefix() {
         return ChatColor.translateAlternateColorCodes('&',
-            plugin.getConfig().getString("messages.prefix", "&8[&5Ciriland&8] &r"));
+            plugin.getConfig().getString("messages.prefix", "&8[&5The World SMP&8] &r"));
     }
 
     private void alert(Player player, String reason) {
