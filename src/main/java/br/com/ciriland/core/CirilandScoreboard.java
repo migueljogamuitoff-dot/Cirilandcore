@@ -21,7 +21,7 @@ public final class CirilandScoreboard implements Listener {
     private final CirilandCore plugin;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
     private final DecimalFormat money = new DecimalFormat("#,##0.##");
-    private final String[] entries = new String[15];
+    private final String[] entries = new String[11];
 
     public CirilandScoreboard(CirilandCore plugin) {
         this.plugin = plugin;
@@ -45,21 +45,17 @@ public final class CirilandScoreboard implements Listener {
         long xpNow = plugin.getProgressionManager() == null ? 0 : plugin.getProgressionManager().getOverallXpIntoLevel(player);
         long xpNext = plugin.getProgressionManager() == null ? 100 : plugin.getProgressionManager().getOverallXpForNextLevel(player);
         String[] lines = {
-            "&8&m--------------------",
             "&d&l✦ THE WORLD SMP ✦",
-            "&7Sobreviva &8• &eEvolua",
-            "&8",
-            "&b☻ &7Jogador: &f" + player.getName(),
+            "&b☻ &7" + player.getName(),
             "&6♛ &7Rank: " + rank,
             "&e✦ &7Nível: &a" + level + " &8| &f" + xpNow + "/" + xpNext + " XP",
             "&a$ &7Saldo: &f" + money.format(plugin.getBalance(player)),
-            "&8&m--------------------",
             "&b● &7Online: &f" + Bukkit.getOnlinePlayers().size(),
             "&d⌂ &7Mundo: &f" + world,
-            "&8",
+            "&8&m----------------",
             "&e⚒ &7/jobs &8• &d/pet",
-            "&7Sua aventura começa aqui",
-            "&8&m--------------------"
+            "&7Sobreviva &8• &eEvolua",
+            "&8&m----------------"
         };
 
         for (int i = 0; i < lines.length; i++) {
