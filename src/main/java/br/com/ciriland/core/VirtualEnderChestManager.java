@@ -70,7 +70,7 @@ public final class VirtualEnderChestManager implements Listener {
         Inventory inv = Bukkit.createInventory(holder, 36, TITLE);
         holder.setInventory(inv);
 
-        YamlConfiguration storage = load(player.getUniqueId());
+        YamlConfiguration storage = loadPage(player.getUniqueId(), page);
         String base = "pages." + page + ".slots.";
         for (int slot = 0; slot < 27; slot++) {
             ItemStack item = storage.getItemStack(base + slot);
@@ -160,14 +160,14 @@ public final class VirtualEnderChestManager implements Listener {
         opened.clear();
     }
 
-    private YamlConfiguration load(UUID owner) {
-        File file = fileFor(owner);
+    private YamlConfiguration loadPage(UUID owner, int page) {
+        File file = fileFor(owner, page);
         return YamlConfiguration.loadConfiguration(file);
     }
 
     private void savePage(EnderPageHolder holder) {
         if (holder.inventory == null) return;
-        File file = fileFor(holder.owner);
+        File file = fileFor(holder.owner, holder.page);
         YamlConfiguration data = YamlConfiguration.loadConfiguration(file);
         String base = "pages." + holder.page + ".slots.";
         for (int slot = 0; slot < 27; slot++) {
@@ -181,8 +181,10 @@ public final class VirtualEnderChestManager implements Listener {
         }
     }
 
-    private File fileFor(UUID owner) {
-        return new File(folder, owner.toString() + ".yml");
+    private File fileFor(UUID owner, int page) {
+        File playerFolder = new File(folder, owner.toString());
+        if (!playerFolder.exists()) playerFolder.mkdirs();
+        return new File(playerFolder, page + ".yml");
     }
 
     private ItemStack icon(Material material, String name, java.util.List<String> lore) {
