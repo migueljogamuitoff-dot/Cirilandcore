@@ -32,6 +32,8 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerToggleFlightEvent;
 
 public final class ClaimsManager implements Listener {
     private final CirilandCore plugin;
@@ -332,6 +334,88 @@ public final class ClaimsManager implements Listener {
         String uuid=p.getUniqueId().toString();
         return uuid.equals(data.getString("claims."+id+".owner")) || data.getStringList("claims."+id+".members").contains(uuid);
     }
+
+    public String claimIdAt(Location location) {
+        return findClaim(location);
+    }
+
+    public boolean isClaimOwner(Player player, String id) {
+        return id != null && player.getUniqueId().toString().equals(data.getString("claims." + id + ".owner"));
+    }
+
+    public boolean isClaimMember(UUID member, String id) {
+        return id != null && data.getStringList("claims." + id + ".members").contains(member.toString());
+    }
+
+    public boolean canFlyAt(Player player, Location location) {
+        if (location == null || location.getWorld() == null || !isSurvival(location.getWorld())) return false;
+        String id = findClaim(location);
+        if (id == null) return false;
+        return isClaimOwner(player, id) || isClaimMember(player.getUniqueId(), id);
+    }
+
+    public boolean addRentalMember(String id, UUID member) {
+        if (id == null || !data.contains("claims." + id)) return false;
+        List<String> members = data.getStringList("claims." + id + ".members");
+        if (!members.contains(member.toString())) {
+            members.add(member.toString());
+            data.set("claims." + id + ".members", members);
+            if (!save()) return false;
+        }
+        return true;
+    }
+
+    public void removeRentalMember(String id, UUID member, boolean wasAlreadyMember) {
+        if (wasAlreadyMember || id == null || !data.contains("claims." + id)) return;
+        List<String> members = data.getStringList("claims." + id + ".members");
+        if (members.remove(member.toString())) {
+            data.set("claims." + id + ".members", members);
+            save();
+        }
+    }
+
+    private boolean hasRentableFlightRank(Player player) {
+        if (player.getName().equalsIgnoreCase("Cirilo01") || player.hasPermission("ciriland.admin")
+            || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
+            || player.hasPermission("ciriland.rank.vip") || player.hasPermission("ciriland.rank.supervip"))
+            return true;
+        if (plugin.getEconomyMarketKits() == null) return false;
+        String rank = plugin.getEconomyMarketKits().storedRank(player);
+        return rank.equals("vip") || rank.equals("supervip");
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onFlightToggle(PlayerToggleFlightEvent event) {
+        if (!event.isFlying()) return;
+        Player player = event.getPlayer();
+        if (!hasRentableFlightRank(player) || !canFlyAt(player, player.getLocation())) {
+            event.setCancelled(true);
+            player.setFlying(false);
+            player.setAllowFlight(false);
+            player.sendMessage(msg("&cO voo VIP só funciona no seu terreno ou em um terreno que compartilhou com você, no Survival."));
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void updateFlightPermission(PlayerMoveEvent event) {
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (to == null || (from.getWorld().equals(to.getWorld())
+            && from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY()
+            && from.getBlockZ() == to.getBlockZ())) return;
+        Player player = event.getPlayer();
+        boolean allowed = hasRentableFlightRank(player) && canFlyAt(player, to);
+        if (allowed) {
+            if (!player.getAllowFlight()) {
+                player.setAllowFlight(true);
+                player.sendActionBar(color("&aVoo VIP liberado neste terreno"));
+            }
+        } else if (player.getAllowFlight()) {
+            if (player.isFlying()) player.setFlying(false);
+            player.setAllowFlight(false);
+        }
+    }
+
 
     @EventHandler(ignoreCancelled=true)
     public void breakBlock(BlockBreakEvent e) {
