@@ -107,7 +107,10 @@ public final class EconomyMarketKits implements Listener {
             return true;
         }
         if (name.equals("kit")) {
-            if (sender instanceof Player p) giveKit(p, args);
+            if (sender instanceof Player p) {
+                if (args.length == 0) openKitMenu(p);
+                else giveKit(p, args);
+            }
             return true;
         }
         return false;
@@ -273,7 +276,7 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private void giveKit(Player p, String[] args) {
-        if (args.length == 0) { p.sendMessage(prefix() + color("&eKits: inicial, comida, protecao, vip, supervip, mvp, admin, dono")); return; }
+        if (args.length == 0) { openKitMenu(p); return; }
         String kit = args[0].toLowerCase();
         String permission = switch (kit) {
             case "inicial", "comida", "protecao" -> "ciriland.kit." + kit;
