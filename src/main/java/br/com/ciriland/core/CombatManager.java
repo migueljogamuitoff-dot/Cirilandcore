@@ -125,16 +125,24 @@ public final class CombatManager implements Listener {
         combatLogout.add(id);
         // Solta primeiro todos os itens (incluindo armadura e mão secundária), mesmo
         // que o servidor use a regra keepInventory; depois aplica a morte por logout.
-        for (org.bukkit.inventory.ItemStack stack : player.getInventory().getContents()) {
-            if (stack != null && !stack.getType().isAir()) {
-                player.getWorld().dropItemNaturally(player.getLocation(), stack.clone());
-            }
+        for (org.bukkit.inventory.ItemStack stack : player.getInventory().getStorageContents()) {
+            dropLogoutStack(player, stack);
         }
+        for (org.bukkit.inventory.ItemStack stack : player.getInventory().getArmorContents()) {
+            dropLogoutStack(player, stack);
+        }
+        dropLogoutStack(player, player.getInventory().getItemInOffHand());
         player.getInventory().clear();
         player.getInventory().setArmorContents(new org.bukkit.inventory.ItemStack[4]);
         player.getInventory().setItemInOffHand(null);
         if (player.getHealth() > 0.0) player.setHealth(0.0);
         taggedUntil.remove(id);
+    }
+
+    private void dropLogoutStack(Player player, org.bukkit.inventory.ItemStack stack) {
+        if (stack != null && !stack.getType().isAir()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), stack.clone());
+        }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
