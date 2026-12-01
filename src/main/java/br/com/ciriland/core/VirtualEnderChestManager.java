@@ -82,9 +82,15 @@ public final class VirtualEnderChestManager implements Listener {
         for (int slot = 27; slot < 36; slot++) inv.setItem(slot, filler);
         if (page > 0) inv.setItem(27, icon(Material.ARROW, "&ePágina anterior",
             java.util.List.of("&7Voltar para a página " + page)));
+        int occupied = 0;
+        for (int slot = 0; slot < 27; slot++) {
+            ItemStack stored = inv.getItem(slot);
+            if (stored != null && !stored.getType().isAir()) occupied++;
+        }
         inv.setItem(31, icon(Material.BOOK, "&d&lARMAZENAMENTO",
             java.util.List.of("&7Página: &f" + (page + 1) + "&7/&f" + capacity,
-                "&7Capacidade por página: &f27 espaços",
+                "&7Espaços usados nesta página: &f" + occupied + "&7/27",
+                "&7" + progressBar(occupied, 27),
                 "&7Capacidade total: &f" + formatCapacity(capacity),
                 "&8Os itens são salvos automaticamente.")));
         inv.setItem(33, icon(Material.BARRIER, "&cFechar", java.util.List.of("&7Fechar o Ender Chest")));
@@ -99,6 +105,15 @@ public final class VirtualEnderChestManager implements Listener {
         long slots = (long) pages * 27L;
         if (pages >= 100000) return "2.700.000 espaços";
         return String.format(java.util.Locale.US, "%,d espaços", slots);
+    }
+
+    private String progressBar(int value, int max) {
+        int filled = Math.max(0, Math.min(10, (int)Math.round(value * 10.0 / Math.max(1, max))));
+        StringBuilder bar = new StringBuilder("&a");
+        for (int i = 0; i < filled; i++) bar.append("■");
+        bar.append("&7");
+        for (int i = filled; i < 10; i++) bar.append("□");
+        return bar.toString();
     }
 
     @EventHandler
