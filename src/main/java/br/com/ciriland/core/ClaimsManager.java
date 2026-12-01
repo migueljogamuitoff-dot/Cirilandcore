@@ -28,6 +28,11 @@ import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
 import org.bukkit.scheduler.BukkitTask;
@@ -44,6 +49,9 @@ public final class ClaimsManager implements Listener {
     private final Map<UUID, BukkitTask> previewTasks = new HashMap<>();
     private final NamespacedKey shovelKey;
     private WorkOrderManager workOrders;
+    private static final String TERRAIN_TITLE = color("&8Seus Terrenos");
+    private static final String SETTINGS_TITLE = color("&8Configurações do Terreno");
+    private final Map<UUID, String> settingsView = new HashMap<>();
 
     public void setWorkOrderManager(WorkOrderManager manager) {
         this.workOrders = manager;
@@ -73,6 +81,7 @@ public final class ClaimsManager implements Listener {
 
     public boolean command(Player p, String[] args) {
         if (args.length == 0) {
+            openTerrains(p);
             p.sendMessage(msg("&d&lTERRENOS"));
             p.sendMessage(msg("&e/terreno criar &7- cria a área selecionada"));
             p.sendMessage(msg("&e/terreno deletar &7- remove seu terreno"));
@@ -85,6 +94,7 @@ public final class ClaimsManager implements Listener {
         }
         switch (args[0].toLowerCase()) {
             case "criar" -> create(p);
+            case "terrenos" -> openTerrains(p);
             case "deletar", "apagar" -> delete(p);
             case "info" -> info(p);
             case "convidar" -> invite(p, args);
@@ -348,7 +358,7 @@ public final class ClaimsManager implements Listener {
         String id=findClaim(l);
         if (id==null) return true;
         String uuid=p.getUniqueId().toString();
-        return uuid.equals(data.getString("claims."+id+".owner")) || data.getStringList("claims."+id+".members").contains(uuid);
+        return data.getBoolean("claims."+id+".public", false) || uuid.equals(data.getString("claims."+id+".owner")) || data.getStringList("claims."+id+".members").contains(uuid);
     }
 
     public boolean isAreaInsideClaim(Player owner, String claimId, Location a, Location b) {
@@ -509,7 +519,83 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void explosion(EntityExplodeEvent e) {
-        if (isSurvival(e.getLocation().getWorld())) e.blockList().removeIf(b -> findClaim(b.getLocation())!=null);
+        if (isSurvival(e.getLocation().getWorld())) e.blockList().removeIf(b -> { String id=findClaim(b.getLocation()); return id!=null && data.getBoolean("claims."+id+".disable-explosions",false); });
+    }
+
+
+    private ItemStack menuItem(Material material, String name, String... lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(color(name));
+        List<String> lines = new ArrayList<>();
+        for (String line : lore) lines.add(color(line));
+        meta.setLore(lines); item.setItemMeta(meta); return item;
+    }
+    private List<String> ownedClaims(Player player) {
+        List<String> ids = new ArrayList<>();
+        var section=data.getConfigurationSection("claims");
+        if(section!=null) for(String id:section.getKeys(false))
+            if(player.getUniqueId().toString().equals(data.getString("claims."+id+".owner"))) ids.add(id);
+        return ids;
+    }
+    public void openTerrains(Player player) {
+        Inventory inv=Bukkit.createInventory(null,54,TERRAIN_TITLE);
+        List<String> ids=ownedClaims(player); int slot=10;
+        for(String id:ids) {
+            if(slot>43) break;
+            String path="claims."+id;
+            String name=data.getString(path+".name","Terreno "+(ids.indexOf(id)+1));
+            long area=(long)(data.getInt(path+".maxX")-data.getInt(path+".minX")+1)*(data.getInt(path+".maxZ")-data.getInt(path+".minZ")+1);
+            inv.setItem(slot++,menuItem(Material.GRASS_BLOCK,"&a"+name,"&7Área: &f"+area+" blocos","&eEsquerdo: teleportar","&eDireito: configurações","&0CLAIM:"+id));
+            if(slot%9==8) slot+=2;
+        }
+        player.openInventory(inv);
+    }
+    private String state(String path){return data.getBoolean(path,false)?"&aATIVADO":"&cDESATIVADO";}
+    private void openSettings(Player player,String id) {
+        if(!isClaimOwner(player,id)) return;
+        settingsView.put(player.getUniqueId(),id);
+        String p="claims."+id; Inventory inv=Bukkit.createInventory(null,27,SETTINGS_TITLE);
+        inv.setItem(10,menuItem(Material.TNT,"&cExplosões: "+state(p+".disable-explosions"),"&7Bloqueia dano de explosões","&0SETTING:explosions"));
+        inv.setItem(12,menuItem(Material.ZOMBIE_SPAWN_EGG,"&eMobs: "+state(p+".disable-mobs"),"&7Bloqueia surgimento de mobs","&0SETTING:mobs"));
+        inv.setItem(14,menuItem(Material.OAK_FENCE_GATE,"&aPúblico: "+state(p+".public"),"&7Todos podem construir e interagir","&0SETTING:public"));
+        inv.setItem(16,menuItem(Material.HOPPER,"&bColeta por visitantes: "+state(p+".allow-visitor-pickup"),"&7Desativado impede visitantes de pegar drops","&0SETTING:pickup"));
+        inv.setItem(22,menuItem(Material.ARROW,"&fVoltar","&0BACK")); player.openInventory(inv);
+    }
+    @EventHandler public void onTerrainMenuClick(InventoryClickEvent e) {
+        String title=e.getView().getTitle();
+        if(!TERRAIN_TITLE.equals(title)&&!SETTINGS_TITLE.equals(title)) return;
+        e.setCancelled(true); if(!(e.getWhoClicked() instanceof Player p)) return;
+        if(e.getRawSlot()<0||e.getRawSlot()>=e.getView().getTopInventory().getSize()) return;
+        ItemStack item=e.getCurrentItem(); if(item==null||!item.hasItemMeta()||item.getItemMeta().getLore()==null) return;
+        List<String> lore=item.getItemMeta().getLore();
+        if(TERRAIN_TITLE.equals(title)) {
+            String id=null; for(String line:lore) if(line.startsWith(color("&0CLAIM:"))) id=line.substring(color("&0CLAIM:").length());
+            if(id==null||!data.contains("claims."+id)||!isClaimOwner(p,id)) return;
+            if(e.isRightClick()) openSettings(p,id);
+            else if(e.isLeftClick()) {
+                World w=Bukkit.getWorld(data.getString("claims."+id+".world","")); if(w==null)return;
+                int x=(data.getInt("claims."+id+".minX")+data.getInt("claims."+id+".maxX"))/2;
+                int z=(data.getInt("claims."+id+".minZ")+data.getInt("claims."+id+".maxZ"))/2;
+                p.closeInventory(); p.teleportAsync(new Location(w,x+0.5,w.getHighestBlockYAt(x,z)+1,z+0.5));
+            }
+        } else {
+            String id=settingsView.get(p.getUniqueId()); if(id==null||!isClaimOwner(p,id))return;
+            if(e.getRawSlot()==22){openTerrains(p);return;}
+            String key=switch(e.getRawSlot()){case 10->"disable-explosions";case 12->"disable-mobs";case 14->"public";case 16->"allow-visitor-pickup";default->null;};
+            if(key==null)return; String path="claims."+id+"."+key;
+            data.set(path,!data.getBoolean(path,false)); save(); openSettings(p,id);
+        }
+    }
+    @EventHandler(ignoreCancelled=true) public void onClaimMobSpawn(CreatureSpawnEvent e) {
+        if(!isSurvival(e.getLocation().getWorld()))return; String id=findClaim(e.getLocation());
+        if(id!=null&&data.getBoolean("claims."+id+".disable-mobs",false))e.setCancelled(true);
+    }
+    @EventHandler(ignoreCancelled=true) public void onVisitorItemPickup(EntityPickupItemEvent e) {
+        if(!(e.getEntity() instanceof Player p)||!isSurvival(p.getWorld()))return;
+        String id=findClaim(e.getItem().getLocation()); if(id==null||isClaimOwner(p,id)||isClaimMember(p.getUniqueId(),id)
+            ||data.getBoolean("claims."+id+".allow-visitor-pickup",false))return;
+        e.setCancelled(true);
     }
 
     private void deny(Player p, BlockBreakEvent e) {
