@@ -49,7 +49,7 @@ public final class CirilandScoreboard implements Listener {
             "&7Online: &b" + Bukkit.getOnlinePlayers().size(),
             "&7Mundo: &f" + world,
             "&7Modo: &dSurvival",
-            "&5play.ciriland.com"
+            "&8• &7Sua aventura começa aqui"
         };
 
         for (int i = 0; i < lines.length; i++) {
@@ -62,7 +62,7 @@ public final class CirilandScoreboard implements Listener {
 
     private String rankOf(Player player) {
         if (player.hasPermission("ciriland.rank.dono")) return "&dDono";
-        if (player.hasPermission("ciriland.rank.admin")) return "&cAdmin";
+        if (player.hasPermission("ciriland.rank.admin") || player.hasPermission("ciriland.admin")) return "&cAdmin";
         if (player.hasPermission("ciriland.rank.mvp")) return "&bMVP";
         if (player.hasPermission("ciriland.rank.supervip")) return "&6SuperVIP";
         if (player.hasPermission("ciriland.rank.vip")) return "&eVIP";
