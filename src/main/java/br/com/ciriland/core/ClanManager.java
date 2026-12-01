@@ -16,6 +16,10 @@ import org.bukkit.Material;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.EventPriority;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Projectile;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -25,6 +29,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public final class ClanManager implements Listener {
     private static final String MENU_TITLE = ChatColor.DARK_PURPLE + "✦ The World SMP - Clãs";
     private static final String MENU_MARK = ChatColor.BLACK + "TWSMP_CLAN_MENU";
+    private static final String SETTINGS_TITLE = ChatColor.DARK_PURPLE + "✦ Configurações do Clã";
+    private static final String ROLE_TITLE = ChatColor.DARK_PURPLE + "✦ Permissões do Cargo";
     private record Invite(String clan, UUID inviter, long expires) { }
     private static final int MAX_MEMBERS = 20;
     private final File file;
@@ -51,6 +57,7 @@ public final class ClanManager implements Listener {
             case "promover" -> promote(p,args);
             case "lider" -> transfer(p,args);
             case "dissolver", "disband" -> disband(p);
+            case "config", "configuracoes" -> openSettings(p);
             default -> help(p);
         }
         return true;
@@ -214,6 +221,7 @@ public final class ClanManager implements Listener {
         inv.setItem(14,menuItem(Material.WRITABLE_BOOK,"&eConvites","&7Aceitar ou recusar convite pendente","invites"));
         inv.setItem(16,menuItem(Material.FEATHER,"&aConvidar jogador","&7Use /clan convidar <jogador>","invite"));
         inv.setItem(22,menuItem(Material.BARRIER,"&cSair do clã","&7O líder precisa transferir a liderança antes","leave"));
+        if(id!=null&&isLeader(id,p.getUniqueId())) inv.setItem(24,menuItem(Material.COMPARATOR,"&6Configurações","&7Regras e permissões do clã","config"));
         inv.setItem(26,menuItem(Material.BOOK,"&dAjuda","&7Ver comandos e administração","help"));
         p.openInventory(inv);
     }
@@ -230,7 +238,11 @@ public final class ClanManager implements Listener {
 
     @EventHandler
     public void onClanMenuClick(InventoryClickEvent event) {
-        if(!MENU_TITLE.equals(event.getView().getTitle())) return;
+        String viewTitle=event.getView().getTitle();
+        boolean mainMenu=MENU_TITLE.equals(viewTitle);
+        boolean settingsMenu=SETTINGS_TITLE.equals(viewTitle);
+        boolean roleMenu=viewTitle.startsWith(ROLE_TITLE+" - ");
+        if(!mainMenu&&!settingsMenu&&!roleMenu) return;
         event.setCancelled(true);
         if(!(event.getWhoClicked() instanceof Player p)) return;
         ItemStack item=event.getCurrentItem();
@@ -238,6 +250,29 @@ public final class ClanManager implements Listener {
         List<String> lore=item.getItemMeta().getLore();
         if(!lore.contains(MENU_MARK)) return;
         String action=ChatColor.stripColor(lore.get(lore.size()-1));
+        if(settingsMenu) {
+            String id=clan(p.getUniqueId());
+            if(id==null||!isLeader(id,p.getUniqueId())) { p.closeInventory(); msg(p,"&cSomente o dono do clã pode acessar as configurações."); return; }
+            if(action.equals("toggle_friendly")) {
+                boolean next=!data.getBoolean("clans."+id+".settings.fire-friendly",false);
+                data.set("clans."+id+".settings.fire-friendly",next); save(); openSettings(p);
+            } else if(action.equals("member")||action.equals("officer")) openRoleSettings(p,action);
+            else if(action.equals("back")) openMenu(p);
+            return;
+        }
+        if(roleMenu) {
+            String id=clan(p.getUniqueId());
+            if(id==null||!isLeader(id,p.getUniqueId())) { p.closeInventory(); msg(p,"&cSomente o dono do clã pode alterar permissões."); return; }
+            if(action.startsWith("perm:")) {
+                String[] parts=action.split(":");
+                if(parts.length==3) {
+                    String path="clans."+id+".permissions."+parts[1]+"."+parts[2];
+                    data.set(path,!data.getBoolean(path,!parts[2].equals("invite")));
+                    save(); openRoleSettings(p,parts[1]);
+                }
+            } else if(action.equals("back_settings")) openSettings(p);
+            return;
+        }
         switch(action) {
             case "info" -> {
                 String id=clan(p.getUniqueId());
@@ -253,9 +288,74 @@ public final class ClanManager implements Listener {
             case "invite" -> msg(p,"&eUse &f/clan convidar <jogador>&e para enviar um convite.");
             case "leave" -> leave(p);
             case "help" -> help(p);
+            case "config" -> openSettings(p);
         }
         if(p.getOpenInventory().getTopInventory().getHolder()==null) {
             // Mantém o menu aberto para facilitar a navegação.
+        }
+    }
+
+
+    public boolean isSameClan(UUID first, UUID second) {
+        String a=clan(first), b=clan(second);
+        return a!=null && a.equals(b);
+    }
+    public boolean canClanDamage(Player attacker, Player victim) {
+        if(attacker==null||victim==null||!isSameClan(attacker.getUniqueId(),victim.getUniqueId())) return true;
+        return data.getBoolean("clans."+clan(attacker.getUniqueId())+".settings.fire-friendly",false);
+    }
+    public boolean canBuildInClanClaim(Player player, UUID claimOwner) {
+        if(player==null||claimOwner==null||!isSameClan(player.getUniqueId(),claimOwner)) return true;
+        String id=clan(player.getUniqueId());
+        if(isLeader(id,player.getUniqueId())) return true;
+        String role=isOfficer(id,player.getUniqueId())?"officer":"member";
+        return data.getBoolean("clans."+id+".permissions."+role+".build",true);
+    }
+    public boolean canUseInClanClaim(Player player, UUID claimOwner, String permission) {
+        if(player==null||claimOwner==null||!isSameClan(player.getUniqueId(),claimOwner)) return true;
+        String id=clan(player.getUniqueId());
+        if(isLeader(id,player.getUniqueId())) return true;
+        String role=isOfficer(id,player.getUniqueId())?"officer":"member";
+        return data.getBoolean("clans."+id+".permissions."+role+"."+permission,true);
+    }
+    private boolean isOfficer(String id,UUID uuid) {
+        return data.getStringList("clans."+id+".officers").contains(uuid.toString());
+    }
+    private void openSettings(Player p) {
+        String id=clan(p.getUniqueId());
+        if(id==null||!isLeader(id,p.getUniqueId())) { msg(p,"&cSomente o dono do clã pode acessar as configurações."); return; }
+        Inventory inv=Bukkit.createInventory(null,27,SETTINGS_TITLE);
+        boolean friendly=data.getBoolean("clans."+id+".settings.fire-friendly",false);
+        inv.setItem(11,menuItem(Material.IRON_SWORD,"&cFogo amigo: "+(friendly?"&aATIVADO":"&cDESATIVADO"),"&7Permite dano entre membros do clã","toggle_friendly"));
+        inv.setItem(13,menuItem(Material.SHIELD,"&bPermissões dos membros","&7Configurar o cargo Membro","member"));
+        inv.setItem(15,menuItem(Material.DIAMOND_CHESTPLATE,"&dPermissões dos oficiais","&7Configurar o cargo Oficial","officer"));
+        inv.setItem(22,menuItem(Material.ARROW,"&eVoltar ao menu do clã","&7Retornar","back"));
+        p.openInventory(inv);
+    }
+    private void openRoleSettings(Player p,String role) {
+        String id=clan(p.getUniqueId());
+        if(id==null||!isLeader(id,p.getUniqueId())) { msg(p,"&cSomente o dono do clã pode alterar permissões."); return; }
+        String path="clans."+id+".permissions."+role;
+        Inventory inv=Bukkit.createInventory(null,27,ROLE_TITLE+" - "+role);
+        String[] keys={"build","containers","doors","interact","invite"};
+        Material[] icons={Material.IRON_PICKAXE,Material.CHEST,Material.OAK_DOOR,Material.LEVER,Material.NAME_TAG};
+        String[] labels={"Quebrar e colocar blocos","Usar baús e armazenamento","Usar portas e mecanismos","Interagir com objetos","Convidar jogadores"};
+        for(int i=0;i<keys.length;i++) {
+            boolean enabled=data.getBoolean(path+"."+keys[i],!keys[i].equals("invite"));
+            inv.setItem(10+i,menuItem(icons[i],(enabled?"&a✔ ":"&c✘ ")+labels[i],"&7Clique para alterar","perm:"+role+":"+keys[i]));
+        }
+        inv.setItem(22,menuItem(Material.ARROW,"&eVoltar","&7Configurações","back_settings"));
+        p.openInventory(inv);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void blockFriendlyFire(EntityDamageByEntityEvent event) {
+        if(!(event.getEntity() instanceof Player victim)) return;
+        Entity source=event.getDamager();
+        Player attacker=source instanceof Player pl?pl
+            :source instanceof Projectile projectile && projectile.getShooter() instanceof Player pl?pl:null;
+        if(attacker!=null&&!canClanDamage(attacker,victim)) {
+            event.setCancelled(true);
+            attacker.sendActionBar(color("&cFogo amigo do clã está desativado."));
         }
     }
 
