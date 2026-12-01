@@ -782,7 +782,7 @@ public final class PetManager implements Listener {
         for(int i=0;i<Math.min(45,bag.size());i++)inv.setItem(i,bag.get(i).clone());
         inv.setItem(49,icon(Material.BOOK,"&aInventário livre do pet",List.of("&7Vários itens ao mesmo tempo","&7Ferramentas escolhidas conforme a tarefa"),"INFO"));
         inv.setItem(53,icon(Material.BARRIER,"&cSalvar e fechar",List.of(),"CLOSE"));
-        frame(inv);player.openInventory(inv);
+        player.openInventory(inv);
     }
 
     private List<ItemStack> petBag(Player player) {
@@ -929,6 +929,13 @@ public final class PetManager implements Listener {
             }
         }
         if (title.equals(PET_ENCHANT)) { petEnchantClick(player, event, raw); return; }
+        if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
+        String action = clicked.getItemMeta().getLore().stream()
+            .filter(line -> line.startsWith(HIDDEN)).map(line -> line.substring(HIDDEN.length()))
+            .findFirst().orElse("");
+
         if (title.equals(PET_RESOURCES)) {
             if(action.equals("BACK_ACTIONS")){openActions(player);return;}
             if(action.startsWith("RESOURCE:")){
@@ -938,12 +945,6 @@ public final class PetManager implements Listener {
             if(action.equals("CLOSE"))player.closeInventory();
             return;
         }
-        if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
-        ItemStack clicked = event.getCurrentItem();
-        if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
-        String action = clicked.getItemMeta().getLore().stream()
-            .filter(line -> line.startsWith(HIDDEN)).map(line -> line.substring(HIDDEN.length()))
-            .findFirst().orElse("");
 
         if (title.equals(PET_STORE) || title.equals(PET_SKINS)) {
             if (action.equals("BACK")) { player.closeInventory(); return; }
@@ -1072,7 +1073,7 @@ public final class PetManager implements Listener {
         if(!(event.getWhoClicked() instanceof Player player))return;
         String title=event.getView().getTitle();
         if(EQUIP.equals(title)){
-            for(int raw:event.getRawSlots())if(raw<event.getView().getTopInventory().getSize()&&indexOf(SLOTS,raw)<0){event.setCancelled(true);return;}
+            for(int raw:event.getRawSlots())if(raw>=45&&raw<54){event.setCancelled(true);return;}
             Inventory top=event.getView().getTopInventory();
             Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,top);},1L);
         }else if(PET_ENCHANT.equals(title)){
@@ -1786,7 +1787,7 @@ public final class PetManager implements Listener {
             String n = block.getType().name();
             boolean match = n.equalsIgnoreCase(selected)
                 || (selected.equals("ORES") && (n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS")))
-                || (selected.equals("WOOD") && (n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE"));
+                || (selected.equals("WOOD") && (n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE")));
             if (!match || !block.getType().isBlock()) continue;
             boolean exposed = block.getRelative(1,0,0).isPassable() || block.getRelative(-1,0,0).isPassable()
                 || block.getRelative(0,1,0).isPassable() || block.getRelative(0,-1,0).isPassable()
