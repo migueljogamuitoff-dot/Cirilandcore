@@ -136,10 +136,10 @@ claims:
   max-claims-per-player: 2
   max-area-cap: 10000
   expansion-prices:
-    250: 500000
-    500: 1000000
-    750: 2000000
-    1000: 3500000
+    "250": 500000
+    "500": 1000000
+    "750": 2000000
+    "1000": 3500000
 
 # Protecao basica contra hacks e duplicacao.
 # Os limites sao conservadores para reduzir falsos positivos por lag.
