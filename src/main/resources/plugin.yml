@@ -2,8 +2,8 @@ name: CirilandCore
 version: '${version}'
 main: br.com.ciriland.core.CirilandCore
 api-version: '26.3'
-author: Ciriland
-description: Plugin principal do servidor Ciriland
+author: The World SMP
+description: Plugin principal do servidor The World SMP
 softdepend: [LuckPerms]
 
 commands:
@@ -22,6 +22,7 @@ commands:
   ciriland:
     description: Administracao do CirilandCore.
     usage: /ciriland <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
+    aliases: [theworld, twsmp]
 
   loja:
     description: Abre a loja do servidor.
