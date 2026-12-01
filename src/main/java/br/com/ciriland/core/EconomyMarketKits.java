@@ -138,6 +138,9 @@ public final class EconomyMarketKits implements Listener {
             if (slot == 17 || slot == 26 || slot == 35 || slot == 44) slot += 2;
             if (slot >= 53) break;
         }
+        decorateFrame(inv);
+        inv.setItem(4, named(Material.NETHER_STAR, "&d&lLOJA CIRILAND", List.of("&7Compre itens usando suas moedas")));
+        inv.setItem(49, named(Material.BARRIER, "&cFechar", List.of("&7Clique para fechar a loja")));
         p.openInventory(inv);
     }
 
@@ -211,6 +214,10 @@ public final class EconomyMarketKits implements Listener {
         String title = e.getView().getTitle();
         if (!title.equals(SHOP) && !title.equals(MARKET) && !title.equals(KIT_TITLE)) return;
         e.setCancelled(true);
+        if (title.equals(SHOP) && e.getRawSlot() == 49) {
+            p.closeInventory();
+            return;
+        }
         ItemStack clicked = e.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
         String tag = clicked.getItemMeta().getLore().stream().filter(s -> s.startsWith(TAG)).findFirst().orElse("");
@@ -323,7 +330,19 @@ public final class EconomyMarketKits implements Listener {
         inv.setItem(16, kitIcon(Material.DIAMOND, "mvp", "&bKit MVP", "&7Recompensas MVP"));
         inv.setItem(22, kitIcon(Material.NETHERITE_BLOCK, "admin", "&cKit Admin", "&7Acesso administrativo"));
         inv.setItem(26, kitIcon(Material.BEACON, "dono", "&dKit Dono", "&7Kit exclusivo do dono"));
+        decorateFrame(inv);
         p.openInventory(inv);
+    }
+
+    private void decorateFrame(Inventory inv) {
+        ItemStack pane = named(Material.PURPLE_STAINED_GLASS_PANE, " ", List.of());
+        int size = inv.getSize();
+        int columns = 9;
+        for (int slot = 0; slot < size; slot++) {
+            int row = slot / columns, col = slot % columns;
+            boolean edge = row == 0 || col == 0 || col == 8 || slot >= size - columns;
+            if (edge && inv.getItem(slot) == null) inv.setItem(slot, pane.clone());
+        }
     }
 
     private ItemStack kitIcon(Material material, String kit, String name, String description) {
