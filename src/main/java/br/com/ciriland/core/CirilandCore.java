@@ -372,6 +372,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         };
     }
 
+    public EconomyMarketKits getEconomyMarketKits() {
+        return economyMarketKits;
+    }
+
     public double getBalance(Player player) {
         return economyMarketKits == null ? 0.0 : economyMarketKits.balance(player.getUniqueId());
     }
