@@ -50,7 +50,8 @@ public final class VirtualEnderChestManager implements Listener {
     }
 
     private int pageCapacity(Player player) {
-        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.dono")
+        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin")
+            || player.hasPermission("ciriland.rank.dono")
             || player.hasPermission("theworld.enderchest.infinite")) return 100000;
         if (player.hasPermission("ciriland.rank.supervip")
             || player.hasPermission("theworld.enderchest.supervip")) return 50;
