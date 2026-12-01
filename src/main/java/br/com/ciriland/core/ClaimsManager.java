@@ -613,7 +613,7 @@ public final class ClaimsManager implements Listener {
     }
 
     public boolean canFlyAt(Player player, Location location) {
-        if (player != null && (player.getName().equalsIgnoreCase("Cirilo01")
+        if (player != null && ((player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01"))
             || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
             || player.hasPermission("ciriland.admin") || player.isOp())) return true;
         if (location == null || location.getWorld() == null || !isSurvival(location.getWorld())) return false;
@@ -643,7 +643,7 @@ public final class ClaimsManager implements Listener {
     }
 
     private boolean hasRentableFlightRank(Player player) {
-        if (player.getName().equalsIgnoreCase("Cirilo01") || player.hasPermission("ciriland.admin")
+        if ((player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")) || player.hasPermission("ciriland.admin")
             || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
             || player.hasPermission("ciriland.rank.vip") || player.hasPermission("ciriland.rank.supervip"))
             return true;
@@ -676,7 +676,7 @@ public final class ClaimsManager implements Listener {
         Player player = event.getPlayer();
         if (player.getGameMode() == org.bukkit.GameMode.CREATIVE
             || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
-        boolean owner = player.getName().equalsIgnoreCase("Cirilo01")
+        boolean owner = (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01"))
             || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
             || player.hasPermission("ciriland.admin") || player.isOp();
         if (owner) {
