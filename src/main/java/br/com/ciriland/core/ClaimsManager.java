@@ -620,68 +620,398 @@ public final class ClaimsManager implements Listener {
         }
     }
 
+
     private ItemStack menuItem(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(color(name));
         List<String> lines = new ArrayList<>();
         for (String line : lore) lines.add(color(line));
-        meta.setLore(lines); item.setItemMeta(meta); return item;
+        meta.setLore(lines);
+        item.setItemMeta(meta);
+        return item;
     }
+
+    private String itemTag(ItemStack item, String prefix) {
+        if (item == null || !item.hasItemMeta() || item.getItemMeta().getLore() == null) return null;
+        for (String line : item.getItemMeta().getLore()) {
+            String marker = color("&0" + prefix);
+            if (line.startsWith(marker)) return line.substring(marker.length());
+        }
+        return null;
+    }
+
+    private String formatMoney(double amount) {
+        return String.format(java.util.Locale.forLanguageTag("pt-BR"), "%,.0f", amount);
+    }
+
     private List<String> ownedClaims(Player player) {
         List<String> ids = new ArrayList<>();
-        var section=data.getConfigurationSection("claims");
-        if(section!=null) for(String id:section.getKeys(false))
-            if(player.getUniqueId().toString().equals(data.getString("claims."+id+".owner"))) ids.add(id);
+        var section = data.getConfigurationSection("claims");
+        if (section != null) for (String id : section.getKeys(false)) {
+            if (player.getUniqueId().toString().equals(data.getString("claims." + id + ".owner"))) ids.add(id);
+        }
         return ids;
     }
+
     public void openTerrains(Player player) {
-        Inventory inv=Bukkit.createInventory(null,54,TERRAIN_TITLE);
-        List<String> ids=ownedClaims(player); int slot=10;
-        for(String id:ids) {
-            if(slot>43) break;
-            String path="claims."+id;
-            String name=data.getString(path+".name","Terreno "+(ids.indexOf(id)+1));
-            long area=(long)(data.getInt(path+".maxX")-data.getInt(path+".minX")+1)*(data.getInt(path+".maxZ")-data.getInt(path+".minZ")+1);
-            inv.setItem(slot++,menuItem(Material.GRASS_BLOCK,"&a"+name,"&7Área: &f"+area+" blocos","&eEsquerdo: teleportar","&eDireito: configurações","&0CLAIM:"+id));
-            if(slot%9==8) slot+=2;
+        Inventory inv = Bukkit.createInventory(null, 54, TERRAIN_TITLE);
+        List<String> ids = ownedClaims(player);
+        int[] slots = {10, 12};
+        for (int i = 0; i < ids.size() && i < slots.length; i++) {
+            String id = ids.get(i);
+            String path = "claims." + id;
+            String name = data.getString(path + ".name", "Terreno " + (i + 1));
+            long area = (long)(data.getInt(path + ".maxX") - data.getInt(path + ".minX") + 1)
+                * (data.getInt(path + ".maxZ") - data.getInt(path + ".minZ") + 1);
+            int capacity = data.getInt(path + ".max-area", plugin.getConfig().getInt("claims.max-area", 1000));
+            inv.setItem(slots[i], menuItem(Material.GRASS_BLOCK, "&a" + name,
+                "&7Área ocupada: &f" + area + " blocos",
+                "&7Limite atual: &f" + capacity + " blocos",
+                "&eClique esquerdo: teleportar",
+                "&eClique direito: configurações",
+                "&0CLAIM:" + id));
         }
+        if (ids.isEmpty()) {
+            inv.setItem(22, menuItem(Material.BARRIER, "&cVocê ainda não possui terrenos",
+                "&7Marque os dois cantos com a pá de proteção",
+                "&7e depois clique em Criar terreno"));
+        }
+        inv.setItem(49, menuItem(Material.EMERALD_BLOCK, "&aCriar terreno",
+            "&7Crie uma área usando sua seleção atual",
+            "&7Limite inicial: &f" + plugin.getConfig().getInt("claims.max-area", 1000) + " blocos",
+            "&0ACTION:CREATE"));
+        inv.setItem(45, menuItem(Material.BARRIER, "&cFechar", "&0ACTION:CLOSE"));
         player.openInventory(inv);
     }
-    private String state(String path){return data.getBoolean(path,false)?"&aATIVADO":"&cDESATIVADO";}
-    private void openSettings(Player player,String id) {
-        if(!isClaimOwner(player,id)) return;
-        settingsView.put(player.getUniqueId(),id);
-        String p="claims."+id; Inventory inv=Bukkit.createInventory(null,27,SETTINGS_TITLE);
-        inv.setItem(10,menuItem(Material.TNT,"&cExplosões: "+state(p+".disable-explosions"),"&7Bloqueia dano de explosões","&0SETTING:explosions"));
-        inv.setItem(12,menuItem(Material.ZOMBIE_SPAWN_EGG,"&eMobs: "+state(p+".disable-mobs"),"&7Bloqueia surgimento de mobs","&0SETTING:mobs"));
-        inv.setItem(14,menuItem(Material.OAK_FENCE_GATE,"&aPúblico: "+state(p+".public"),"&7Todos podem construir e interagir","&0SETTING:public"));
-        inv.setItem(16,menuItem(Material.HOPPER,"&bColeta por visitantes: "+state(p+".allow-visitor-pickup"),"&7Desativado impede visitantes de pegar drops","&0SETTING:pickup"));
-        inv.setItem(22,menuItem(Material.ARROW,"&fVoltar","&0BACK")); player.openInventory(inv);
+
+    private String state(String path) {
+        return data.getBoolean(path, false) ? "&aATIVADO" : "&cDESATIVADO";
     }
-    @EventHandler public void onTerrainMenuClick(InventoryClickEvent e) {
-        String title=e.getView().getTitle();
-        if(!TERRAIN_TITLE.equals(title)&&!SETTINGS_TITLE.equals(title)) return;
-        e.setCancelled(true); if(!(e.getWhoClicked() instanceof Player p)) return;
-        if(e.getRawSlot()<0||e.getRawSlot()>=e.getView().getTopInventory().getSize()) return;
-        ItemStack item=e.getCurrentItem(); if(item==null||!item.hasItemMeta()||item.getItemMeta().getLore()==null) return;
-        List<String> lore=item.getItemMeta().getLore();
-        if(TERRAIN_TITLE.equals(title)) {
-            String id=null; for(String line:lore) if(line.startsWith(color("&0CLAIM:"))) id=line.substring(color("&0CLAIM:").length());
-            if(id==null||!data.contains("claims."+id)||!isClaimOwner(p,id)) return;
-            if(e.isRightClick()) openSettings(p,id);
-            else if(e.isLeftClick()) {
-                World w=Bukkit.getWorld(data.getString("claims."+id+".world","")); if(w==null)return;
-                int x=(data.getInt("claims."+id+".minX")+data.getInt("claims."+id+".maxX"))/2;
-                int z=(data.getInt("claims."+id+".minZ")+data.getInt("claims."+id+".maxZ"))/2;
-                p.closeInventory(); p.teleportAsync(new Location(w,x+0.5,w.getHighestBlockYAt(x,z)+1,z+0.5));
+
+    private void openSettings(Player player, String id) {
+        if (!isClaimOwner(player, id)) return;
+        settingsView.put(player.getUniqueId(), id);
+        String path = "claims." + id;
+        Inventory inv = Bukkit.createInventory(null, 54, SETTINGS_TITLE);
+        inv.setItem(10, menuItem(Material.TNT, "&cExplosões: " + state(path + ".disable-explosions"),
+            "&7Impede que explosões destruam blocos", "&0SETTING:disable-explosions"));
+        inv.setItem(12, menuItem(Material.ZOMBIE_SPAWN_EGG, "&eSurgimento de mobs: " + state(path + ".disable-mobs"),
+            "&7Impede o surgimento natural de mobs", "&0SETTING:disable-mobs"));
+        inv.setItem(14, menuItem(Material.OAK_FENCE_GATE, "&aTerreno público: " + state(path + ".public"),
+            "&7Todos podem construir e interagir", "&0SETTING:public"));
+        inv.setItem(16, menuItem(Material.HOPPER, "&bBloquear coleta de drops: " + state(path + ".disable-visitor-pickup"),
+            "&7Impede visitantes de pegar itens caídos", "&0SETTING:disable-visitor-pickup"));
+        inv.setItem(28, menuItem(Material.WRITABLE_BOOK, "&dPermissões e membros",
+            "&7Veja quem tem acesso e remova membros", "&0ACTION:MEMBERS"));
+        inv.setItem(30, menuItem(Material.PLAYER_HEAD, "&aConvidar amigo",
+            "&7Envie um convite para alguém online", "&0ACTION:INVITE"));
+        inv.setItem(32, menuItem(Material.GOLD_INGOT, "&6Expandir terreno",
+            "&7Compre mais capacidade para esta área", "&0ACTION:EXPANSION"));
+        inv.setItem(34, menuItem(Material.GOLDEN_SHOVEL, "&eRedimensionar terreno",
+            "&7Agache + clique direito para o novo canto 1", "&7Agache + clique esquerdo para o novo canto 2",
+            "&0ACTION:RESIZE"));
+        inv.setItem(38, menuItem(Material.NAME_TAG, "&fRenomear terreno",
+            "&7Você poderá digitar o nome no chat", "&0ACTION:RENAME"));
+        inv.setItem(42, menuItem(Material.BARRIER, "&cExcluir terreno",
+            "&7Remove permanentemente esta proteção", "&0ACTION:DELETE"));
+        inv.setItem(49, menuItem(Material.ARROW, "&fVoltar aos terrenos", "&0ACTION:BACK"));
+        player.openInventory(inv);
+    }
+
+    private void openExpansion(Player player, String id) {
+        if (!isClaimOwner(player, id)) return;
+        settingsView.put(player.getUniqueId(), id);
+        String path = "claims." + id;
+        int current = data.getInt(path + ".max-area", plugin.getConfig().getInt("claims.max-area", 1000));
+        Inventory inv = Bukkit.createInventory(null, 27, EXPANSION_TITLE);
+        int[] slots = {10, 12, 14, 16};
+        int[] amounts = {250, 500, 750, 1000};
+        Material[] icons = {Material.IRON_INGOT, Material.GOLD_INGOT, Material.DIAMOND, Material.NETHERITE_INGOT};
+        for (int i = 0; i < amounts.length; i++) {
+            int amount = amounts[i];
+            double price = plugin.getConfig().getDouble("claims.expansion-prices." + amount, defaultExpansionPrice(amount));
+            inv.setItem(slots[i], menuItem(icons[i], "&6+" + amount + " blocos",
+                "&7Limite atual: &f" + current,
+                "&7Novo limite: &f" + (current + amount),
+                "&7Preço: &e" + formatMoney(price) + " moedas",
+                "&aClique para comprar",
+                "&0EXPAND:" + amount));
+        }
+        inv.setItem(22, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        player.openInventory(inv);
+    }
+
+    private double defaultExpansionPrice(int amount) {
+        return switch (amount) {
+            case 250 -> 500000;
+            case 500 -> 1000000;
+            case 750 -> 2000000;
+            case 1000 -> 3500000;
+            default -> 0;
+        };
+    }
+
+    private void purchaseExpansion(Player player, String id, int amount) {
+        if (!isClaimOwner(player, id) || (amount != 250 && amount != 500 && amount != 750 && amount != 1000)) return;
+        EconomyMarketKits economy = plugin.getEconomyMarketKits();
+        if (economy == null) {
+            player.sendMessage(msg("&cA economia do servidor não está disponível."));
+            return;
+        }
+        String path = "claims." + id;
+        int oldLimit = data.getInt(path + ".max-area", plugin.getConfig().getInt("claims.max-area", 1000));
+        int cap = plugin.getConfig().getInt("claims.max-area-cap", 10000);
+        if (oldLimit + amount > cap) {
+            player.sendMessage(msg("&cEssa compra ultrapassaria o limite máximo de &f" + cap + " blocos."));
+            return;
+        }
+        double price = plugin.getConfig().getDouble("claims.expansion-prices." + amount, defaultExpansionPrice(amount));
+        if (!Double.isFinite(price) || price <= 0 || economy.balance(player.getUniqueId()) < price) {
+            player.sendMessage(msg("&cSaldo insuficiente. Preço: &e" + formatMoney(price) + " moedas."));
+            return;
+        }
+        data.set(path + ".max-area", oldLimit + amount);
+        if (!save()) {
+            data.set(path + ".max-area", oldLimit);
+            player.sendMessage(msg("&cNão foi possível salvar a expansão."));
+            return;
+        }
+        if (!economy.withdrawBalance(player.getUniqueId(), price)) {
+            data.set(path + ".max-area", oldLimit);
+            save();
+            player.sendMessage(msg("&cCompra cancelada: não foi possível debitar o saldo."));
+            return;
+        }
+        player.sendMessage(msg("&aExpansão comprada! Seu limite agora é &f" + (oldLimit + amount) + " blocos."));
+        openExpansion(player, id);
+    }
+
+    private void openInviteMenu(Player player, String id) {
+        if (!isClaimOwner(player, id)) return;
+        settingsView.put(player.getUniqueId(), id);
+        Inventory inv = Bukkit.createInventory(null, 54, INVITE_TITLE);
+        List<String> members = data.getStringList("claims." + id + ".members");
+        int slot = 10;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.equals(player) || members.contains(online.getUniqueId().toString())) continue;
+            if (slot > 43) break;
+            inv.setItem(slot, menuItem(Material.PLAYER_HEAD, "&a" + online.getName(),
+                "&7Clique para enviar um convite", "&0INVITE:" + online.getUniqueId()));
+            slot++;
+            if (slot % 9 == 8) slot += 2;
+        }
+        inv.setItem(49, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        player.openInventory(inv);
+        if (slot == 10) player.sendMessage(msg("&eNenhum jogador online disponível para convidar."));
+    }
+
+    private void openMembers(Player player, String id) {
+        if (!isClaimOwner(player, id)) return;
+        settingsView.put(player.getUniqueId(), id);
+        Inventory inv = Bukkit.createInventory(null, 54, MEMBERS_TITLE);
+        List<String> members = data.getStringList("claims." + id + ".members");
+        int slot = 10;
+        for (String member : members) {
+            if (slot > 43) break;
+            String name = "Jogador";
+            try {
+                String cached = Bukkit.getOfflinePlayer(UUID.fromString(member)).getName();
+                if (cached != null) name = cached;
+            } catch (Exception ignored) { }
+            inv.setItem(slot, menuItem(Material.NAME_TAG, "&e" + name,
+                "&7Acesso de membro: &aCONCEDIDO",
+                "&cClique para revogar o acesso",
+                "&0MEMBER:" + member));
+            slot++;
+            if (slot % 9 == 8) slot += 2;
+        }
+        if (members.isEmpty()) inv.setItem(22, menuItem(Material.BARRIER, "&7Nenhum membro adicionado"));
+        inv.setItem(49, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        player.openInventory(inv);
+    }
+
+    private void sendInvite(Player owner, Player target, String id) {
+        if (!isClaimOwner(owner, id) || target.equals(owner)) return;
+        if (data.getStringList("claims." + id + ".members").contains(target.getUniqueId().toString())) {
+            owner.sendMessage(msg("&eEsse jogador já é membro do terreno."));
+            return;
+        }
+        data.set("invites." + target.getUniqueId() + "." + id, true);
+        if (save()) {
+            target.sendMessage(msg("&aVocê recebeu um convite para o terreno &f"
+                + data.getString("claims." + id + ".name", "Terreno") + " &ade &f" + owner.getName()
+                + "&a. Use &f/terrenos aceitar&a para aceitar."));
+            owner.sendMessage(msg("&aConvite enviado para &f" + target.getName() + "."));
+        } else owner.sendMessage(msg("&cNão foi possível salvar o convite."));
+    }
+
+    private void removeMember(Player owner, String id, String member) {
+        if (!isClaimOwner(owner, id)) return;
+        List<String> members = data.getStringList("claims." + id + ".members");
+        if (!members.remove(member)) return;
+        data.set("claims." + id + ".members", members);
+        if (save()) owner.sendMessage(msg("&aAcesso do membro revogado."));
+        else owner.sendMessage(msg("&cNão foi possível salvar a alteração."));
+        openMembers(owner, id);
+    }
+
+    private void renameClaimTo(Player player, String id, String rawName) {
+        if (!isClaimOwner(player, id)) return;
+        String name = ChatColor.stripColor(rawName == null ? "" : rawName).trim();
+        name = name.replaceAll("[^\\p{L}\\p{N} _-]", "");
+        if (name.length() > 32) name = name.substring(0, 32);
+        if (name.isBlank()) {
+            player.sendMessage(msg("&cNome inválido. Use letras, números, espaços, _ ou -."));
+            return;
+        }
+        String old = data.getString("claims." + id + ".name", "Terreno");
+        data.set("claims." + id + ".name", name);
+        if (save()) player.sendMessage(msg("&aTerreno renomeado para &f" + name + "."));
+        else {
+            data.set("claims." + id + ".name", old);
+            player.sendMessage(msg("&cNão foi possível salvar o novo nome."));
+        }
+    }
+
+    @EventHandler
+    public void onRenameChat(AsyncPlayerChatEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        String claimId = renameClaims.remove(playerId);
+        if (claimId == null) return;
+        event.setCancelled(true);
+        String input = event.getMessage();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player player = Bukkit.getPlayer(playerId);
+            if (player == null || !player.isOnline() || !isClaimOwner(player, claimId)) return;
+            renameClaimTo(player, claimId, input);
+            openSettings(player, claimId);
+        });
+    }
+
+    private void confirmDelete(Player player, String id) {
+        if (!isClaimOwner(player, id)) return;
+        Inventory inv = Bukkit.createInventory(null, 27, DELETE_TITLE);
+        inv.setItem(11, menuItem(Material.RED_CONCRETE, "&cSim, excluir",
+            "&7Esta ação não pode ser desfeita", "&0DELETE:CONFIRM"));
+        inv.setItem(15, menuItem(Material.GREEN_CONCRETE, "&aCancelar", "&0DELETE:CANCEL"));
+        settingsView.put(player.getUniqueId(), id);
+        player.openInventory(inv);
+    }
+
+    private void deleteClaim(Player player, String id) {
+        if (!isClaimOwner(player, id)) return;
+        data.set("claims." + id, null);
+        if (save()) {
+            player.closeInventory();
+            settingsView.remove(player.getUniqueId());
+            player.sendMessage(msg("&aTerreno excluído com sucesso."));
+        } else player.sendMessage(msg("&cNão foi possível salvar a exclusão."));
+    }
+
+    @EventHandler
+    public void onTerrainMenuClick(InventoryClickEvent e) {
+        String title = e.getView().getTitle();
+        if (!TERRAIN_TITLE.equals(title) && !SETTINGS_TITLE.equals(title)
+            && !EXPANSION_TITLE.equals(title) && !INVITE_TITLE.equals(title)
+            && !MEMBERS_TITLE.equals(title) && !DELETE_TITLE.equals(title)) return;
+        e.setCancelled(true);
+        if (!(e.getWhoClicked() instanceof Player player)) return;
+        if (e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()) return;
+        ItemStack item = e.getCurrentItem();
+        if (item == null || !item.hasItemMeta()) return;
+
+        if (TERRAIN_TITLE.equals(title)) {
+            if ("CREATE".equals(itemTag(item, "ACTION:"))) {
+                player.closeInventory();
+                create(player);
+                return;
             }
-        } else {
-            String id=settingsView.get(p.getUniqueId()); if(id==null||!isClaimOwner(p,id))return;
-            if(e.getRawSlot()==22){openTerrains(p);return;}
-            String key=switch(e.getRawSlot()){case 10->"disable-explosions";case 12->"disable-mobs";case 14->"public";case 16->"allow-visitor-pickup";default->null;};
-            if(key==null)return; String path="claims."+id+"."+key;
-            data.set(path,!data.getBoolean(path,false)); save(); openSettings(p,id);
+            if ("CLOSE".equals(itemTag(item, "ACTION:"))) {
+                player.closeInventory();
+                return;
+            }
+            String id = itemTag(item, "CLAIM:");
+            if (id == null || !data.contains("claims." + id) || !isClaimOwner(player, id)) return;
+            if (e.isRightClick()) openSettings(player, id);
+            else if (e.isLeftClick()) {
+                World world = Bukkit.getWorld(data.getString("claims." + id + ".world", ""));
+                if (world == null) return;
+                int x = (data.getInt("claims." + id + ".minX") + data.getInt("claims." + id + ".maxX")) / 2;
+                int z = (data.getInt("claims." + id + ".minZ") + data.getInt("claims." + id + ".maxZ")) / 2;
+                player.closeInventory();
+                player.teleportAsync(new Location(world, x + 0.5, world.getHighestBlockYAt(x, z) + 1, z + 0.5));
+            }
+            return;
+        }
+
+        String id = settingsView.get(player.getUniqueId());
+        if (id == null || !data.contains("claims." + id) || !isClaimOwner(player, id)) return;
+
+        if (SETTINGS_TITLE.equals(title)) {
+            String setting = itemTag(item, "SETTING:");
+            if (setting != null) {
+                String path = "claims." + id + "." + setting;
+                boolean old = data.getBoolean(path, false);
+                data.set(path, !old);
+                if (!save()) data.set(path, old);
+                openSettings(player, id);
+                return;
+            }
+            String action = itemTag(item, "ACTION:");
+            if (action == null) return;
+            switch (action) {
+                case "BACK" -> openTerrains(player);
+                case "MEMBERS" -> openMembers(player, id);
+                case "INVITE" -> openInviteMenu(player, id);
+                case "EXPANSION" -> openExpansion(player, id);
+                case "RESIZE" -> beginResize(player, id);
+                case "RENAME" -> {
+                    renameClaims.put(player.getUniqueId(), id);
+                    player.closeInventory();
+                    player.sendMessage(msg("&eDigite no chat o novo nome do terreno."));
+                }
+                case "DELETE" -> confirmDelete(player, id);
+                default -> { }
+            }
+            return;
+        }
+
+        if (EXPANSION_TITLE.equals(title)) {
+            String value = itemTag(item, "EXPAND:");
+            if (value != null) {
+                try { purchaseExpansion(player, id, Integer.parseInt(value)); }
+                catch (NumberFormatException ignored) { }
+                return;
+            }
+            if ("BACK".equals(itemTag(item, "ACTION:"))) openSettings(player, id);
+            return;
+        }
+
+        if (INVITE_TITLE.equals(title)) {
+            String targetId = itemTag(item, "INVITE:");
+            if (targetId != null) {
+                try {
+                    Player target = Bukkit.getPlayer(UUID.fromString(targetId));
+                    if (target == null) player.sendMessage(msg("&cEsse jogador saiu do servidor."));
+                    else sendInvite(player, target, id);
+                } catch (IllegalArgumentException ignored) { }
+                openInviteMenu(player, id);
+            } else if ("BACK".equals(itemTag(item, "ACTION:"))) openSettings(player, id);
+            return;
+        }
+
+        if (MEMBERS_TITLE.equals(title)) {
+            String member = itemTag(item, "MEMBER:");
+            if (member != null) removeMember(player, id, member);
+            else if ("BACK".equals(itemTag(item, "ACTION:"))) openSettings(player, id);
+            return;
+        }
+
+        if (DELETE_TITLE.equals(title)) {
+            String action = itemTag(item, "DELETE:");
+            if ("CONFIRM".equals(action)) deleteClaim(player, id);
+            else if ("CANCEL".equals(action)) openSettings(player, id);
         }
     }
     @EventHandler(ignoreCancelled=true) public void onClaimMobSpawn(CreatureSpawnEvent e) {
