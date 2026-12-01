@@ -85,6 +85,7 @@ public final class CirilandScoreboard implements Listener {
 
     private String rankOf(Player player) {
         if (player.getName().equalsIgnoreCase("Maedocirilo01")) return "&dMãe do Cirilo01 &c/ Admin";
+        if (player.getName().equalsIgnoreCase("Maedocirilo01")) return "&dMãe do Cirilo01 &c/ Admin";
         if (player.getName().equalsIgnoreCase("Cirilo01")) return "&dDono &c/ Admin";
         if (player.hasPermission("ciriland.rank.dono")
             && (player.hasPermission("ciriland.rank.admin") || player.hasPermission("ciriland.admin")))
