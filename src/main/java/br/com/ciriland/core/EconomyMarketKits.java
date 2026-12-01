@@ -2,6 +2,7 @@ package br.com.ciriland.core;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,7 +27,14 @@ public final class EconomyMarketKits implements Listener {
     private final CirilandCore plugin;
     private final File economyFile, marketFile;
     private YamlConfiguration economy, market;
-    private static final String SHOP = color("&8✦ &5The World SMP &8- &dLoja");
+    private static final String SHOP = color("&8✦ &5THE WORLD SMP &8- &dCategorias da Loja");
+    private static final String SHOP_PAGE = color("&8✦ &5THE WORLD SMP &8- &dCatálogo");
+    private static final String SELL_TITLE = color("&8✦ &5THE WORLD SMP &8- &cCentral de Vendas");
+    private final Map<UUID, String> shopCategoryByPlayer = new HashMap<>();
+    private final Map<UUID, Integer> shopPageByPlayer = new HashMap<>();
+    private static final String[] SHOP_CATEGORIES = {
+        "BLOCKS","ORES","DECORATION","TOOLS","COMBAT","FOOD","FARMING","REDSTONE","MOB_DROPS","OTHER"
+    };
     private static final String MARKET = color("&8✦ &5The World SMP &8- &dMercado");
     private static final String KIT_TITLE = color("&8✦ &5The World SMP &8- &dCentral de Kits");
     private final NamespacedKey claimShovelKey;
@@ -118,50 +126,346 @@ public final class EconomyMarketKits implements Listener {
 
     private void openShop(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, SHOP);
-        int slot = 10;
-        org.bukkit.configuration.ConfigurationSection shopItems = plugin.getConfig().getConfigurationSection("shop.items");
-        if (shopItems == null) {
-            p.sendMessage(prefix() + color("&cA loja ainda não foi configurada."));
-            return;
+        inv.setItem(4, named(Material.NETHER_STAR, "&d&lTHE WORLD SMP", List.of(
+            "&7Mercado completo de sobrevivência",
+            "&7Escolha uma categoria para começar"
+        )));
+        Material[] icons = {
+            Material.BRICKS, Material.DIAMOND_ORE, Material.LANTERN, Material.DIAMOND_PICKAXE,
+            Material.NETHERITE_SWORD, Material.COOKED_BEEF, Material.WHEAT, Material.REDSTONE,
+            Material.BONE, Material.CHEST
+        };
+        String[] labels = {
+            "&aBlocos", "&bMinérios e recursos", "&dDecoração", "&eFerramentas",
+            "&cCombate e armaduras", "&6Comida", "&2Fazenda", "&cRedstone",
+            "&5Drops de monstros", "&fOutros itens"
+        };
+        int[] slots = {10,12,14,16,19,21,23,25,28,34};
+        for (int i = 0; i < SHOP_CATEGORIES.length; i++) {
+            String category = SHOP_CATEGORIES[i];
+            List<String> lore = List.of("&7Clique para explorar", "&8Todos os itens de sobrevivência", TAG + "CATEGORY:" + category);
+            inv.setItem(slots[i], named(icons[i], labels[i], lore));
         }
-        for (String key : shopItems.getKeys(false)) {
-            Material mat = Material.matchMaterial(plugin.getConfig().getString("shop.items." + key + ".material", "STONE"));
-            if (mat == null) continue;
-            int amount = plugin.getConfig().getInt("shop.items." + key + ".amount", 1);
-            double price = plugin.getConfig().getDouble("shop.items." + key + ".price", 10);
-            ItemStack item = new ItemStack(mat, Math.max(1, Math.min(amount, mat.getMaxStackSize())));
-            ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName(color("&f" + key.replace('_', ' ')));
-            meta.setLore(List.of(color("&7Preço: &e" + price + " moedas"), TAG + "SHOP:" + key));
-            item.setItemMeta(meta);
-            inv.setItem(slot++, item);
-            if (slot == 17 || slot == 26 || slot == 35 || slot == 44) slot += 2;
-            if (slot >= 53) break;
-        }
+        inv.setItem(49, named(Material.GOLD_INGOT, "&e&lSeu saldo", List.of(
+            "&7Saldo atual: &a" + balance(p.getUniqueId()) + " moedas",
+            "&7Os preços de compra e venda são diferentes"
+        )));
+        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a loja")));
         decorateFrame(inv);
-        inv.setItem(4, named(Material.NETHER_STAR, "&d&lTHE WORLD SMP", List.of("&7Compre itens usando suas moedas")));
-        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Clique para fechar a loja")));
+        // Recoloca controles depois da moldura.
+        inv.setItem(4, named(Material.NETHER_STAR, "&d&lTHE WORLD SMP", List.of(
+            "&7Mercado completo de sobrevivência",
+            "&7Escolha uma categoria para começar"
+        )));
+        inv.setItem(49, named(Material.GOLD_INGOT, "&e&lSeu saldo", List.of(
+            "&7Saldo atual: &a" + balance(p.getUniqueId()) + " moedas",
+            "&7Os preços de compra e venda são diferentes"
+        )));
+        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a loja")));
         p.openInventory(inv);
     }
 
-    private void sellHand(Player p) {
-        ItemStack hand = p.getInventory().getItemInMainHand();
-        if (hand.getType().isAir()) { p.sendMessage(prefix() + color("&cSegure o item que deseja vender.")); return; }
-        String key = hand.getType().name();
-        double unit = plugin.getConfig().getDouble("sell-prices." + key, 0);
-        if (unit <= 0) { p.sendMessage(prefix() + color("&cEsse item não pode ser vendido.")); return; }
-        int amount = hand.getAmount();
-        double total = unit * amount;
-        ItemStack sold = hand.clone();
-        p.getInventory().setItemInMainHand(null);
+    private void openShopCategory(Player p, String category, int page) {
+        List<Material> items = shopItems(category);
+        int maxPage = Math.max(0, (items.size() - 1) / 45);
+        int safePage = Math.max(0, Math.min(page, maxPage));
+        shopCategoryByPlayer.put(p.getUniqueId(), category);
+        shopPageByPlayer.put(p.getUniqueId(), safePage);
+
+        Inventory inv = Bukkit.createInventory(null, 54, SHOP_PAGE);
+        int from = safePage * 45;
+        int to = Math.min(items.size(), from + 45);
+        for (int index = from; index < to; index++) {
+            Material material = items.get(index);
+            ItemStack display = new ItemStack(material, 1);
+            ItemMeta meta = display.getItemMeta();
+            meta.setDisplayName(color("&f" + prettyMaterial(material)));
+            meta.setLore(List.of(
+                color("&7Comprar: &a" + money(buyPrice(material)) + " moedas/un."),
+                color("&7Vender: &e" + money(sellPrice(material)) + " moedas/un."),
+                color("&8Clique esquerdo: comprar 1"),
+                color("&8Shift + esquerdo: comprar uma pilha"),
+                color("&8Direito: vender 1 | Shift + direito: vender tudo"),
+                TAG + "SHOPITEM:" + material.name()
+            ));
+            display.setItemMeta(meta);
+            inv.setItem(index - from, display);
+        }
+
+        inv.setItem(45, named(Material.ARROW, "&ePágina anterior", List.of("&7Voltar uma página")));
+        inv.setItem(49, named(Material.BOOK, "&d&l" + categoryLabel(category), List.of(
+            "&7Página: &f" + (safePage + 1) + "&7/&f" + (maxPage + 1),
+            "&7Itens nesta categoria: &f" + items.size(),
+            "&7Saldo: &a" + money(balance(p.getUniqueId()))
+        )));
+        inv.setItem(53, named(Material.ARROW, "&ePróxima página", List.of("&7Avançar uma página")));
+        p.openInventory(inv);
+    }
+
+    private List<Material> shopItems(String category) {
+        List<Material> result = new ArrayList<>();
+        for (Material material : Material.values()) {
+            if (!isShopMaterial(material)) continue;
+            if (categoryFor(material).equals(category)) result.add(material);
+        }
+        result.sort(java.util.Comparator.comparing(Material::name));
+        return result;
+    }
+
+    private boolean isShopMaterial(Material material) {
+        if (material == null || material.isAir() || !material.isItem()) return false;
+        return switch (material) {
+            case BEDROCK, BARRIER, COMMAND_BLOCK, CHAIN_COMMAND_BLOCK, REPEATING_COMMAND_BLOCK,
+                 COMMAND_BLOCK_MINECART, STRUCTURE_BLOCK, STRUCTURE_VOID, JIGSAW, LIGHT,
+                 DEBUG_STICK, KNOWLEDGE_BOOK, END_PORTAL, END_GATEWAY, NETHER_PORTAL -> false;
+            default -> true;
+        };
+    }
+
+    private String categoryFor(Material material) {
+        String n = material.name();
+        if (n.contains("ORE") || n.startsWith("RAW_") || n.endsWith("_INGOT") || n.endsWith("_NUGGET")
+            || n.equals("DIAMOND") || n.equals("EMERALD") || n.equals("LAPIS_LAZULI")
+            || n.equals("REDSTONE") || n.equals("COAL") || n.equals("QUARTZ") || n.contains("AMETHYST")
+            || n.equals("ANCIENT_DEBRIS")) return "ORES";
+        if (n.endsWith("_PICKAXE") || n.endsWith("_AXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")
+            || n.equals("SHEARS") || n.equals("FISHING_ROD") || n.equals("FLINT_AND_STEEL")
+            || n.equals("COMPASS") || n.equals("CLOCK") || n.equals("SPYGLASS") || n.equals("LEAD")) return "TOOLS";
+        if (n.endsWith("_SWORD") || n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE")
+            || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS") || n.equals("BOW") || n.equals("CROSSBOW")
+            || n.equals("TRIDENT") || n.equals("SHIELD") || n.equals("MACE") || n.contains("ARROW")) return "COMBAT";
+        if (material.isEdible() || n.contains("POTION") || n.equals("MILK_BUCKET")) return "FOOD";
+        if (n.contains("SEEDS") || n.contains("SAPLING") || n.contains("CROP") || n.contains("WHEAT")
+            || n.contains("CARROT") || n.contains("POTATO") || n.contains("BEETROOT") || n.contains("FARMLAND")
+            || n.contains("COMPOSTER") || n.contains("SUGAR_CANE") || n.contains("BONE_MEAL")) return "FARMING";
+        if (n.contains("REDSTONE") || n.contains("REPEATER") || n.contains("COMPARATOR") || n.contains("PISTON")
+            || n.contains("HOPPER") || n.contains("OBSERVER") || n.contains("DISPENSER") || n.contains("DROPPER")
+            || n.contains("DAYLIGHT_DETECTOR") || n.contains("TARGET") || n.contains("LEVER") || n.contains("BUTTON")) return "REDSTONE";
+        if (n.contains("BONE") || n.contains("GUNPOWDER") || n.contains("STRING") || n.contains("ROTTEN_FLESH")
+            || n.contains("ENDER_PEARL") || n.contains("SLIME_BALL") || n.contains("SPIDER_EYE")
+            || n.contains("BLAZE_ROD") || n.contains("GHAST_TEAR") || n.contains("SHULKER_SHELL")
+            || n.contains("PHANTOM_MEMBRANE") || n.contains("PRISMARINE_SHARD") || n.contains("INK_SAC")) return "MOB_DROPS";
+        if (n.contains("WOOL") || n.contains("CARPET") || n.contains("GLASS") || n.contains("CANDLE")
+            || n.contains("FLOWER") || n.contains("TULIP") || n.contains("ORCHID") || n.contains("ROSE")
+            || n.contains("BANNER") || n.contains("POT") || n.contains("HEAD") || n.contains("SKULL")
+            || n.contains("PAINTING") || n.contains("FRAME") || n.contains("LANTERN") || n.contains("TORCH")
+            || n.contains("BED") || n.contains("HANGING_SIGN")) return "DECORATION";
+        if (material.isBlock()) return "BLOCKS";
+        return "OTHER";
+    }
+
+    private String categoryLabel(String category) {
+        return switch (category) {
+            case "BLOCKS" -> "Blocos";
+            case "ORES" -> "Minérios e recursos";
+            case "DECORATION" -> "Decoração";
+            case "TOOLS" -> "Ferramentas";
+            case "COMBAT" -> "Combate e armaduras";
+            case "FOOD" -> "Comida";
+            case "FARMING" -> "Fazenda";
+            case "REDSTONE" -> "Redstone";
+            case "MOB_DROPS" -> "Drops de monstros";
+            default -> "Outros itens";
+        };
+    }
+
+    private String prettyMaterial(Material material) {
+        String[] words = material.name().toLowerCase(java.util.Locale.ROOT).split("_");
+        StringBuilder result = new StringBuilder();
+        for (String word : words) {
+            if (result.length() > 0) result.append(' ');
+            result.append(word.substring(0, 1).toUpperCase(java.util.Locale.ROOT)).append(word.substring(1));
+        }
+        return result.toString();
+    }
+
+    private double buyPrice(Material material) {
+        String path = "shop-prices." + material.name() + ".buy";
+        if (plugin.getConfig().contains(path)) return Math.max(0.01, plugin.getConfig().getDouble(path));
+        String n = material.name();
+        if (n.contains("NETHERITE")) return n.equals("NETHERITE_BLOCK") ? 6400 : 800;
+        if (n.equals("ELYTRA")) return 5000;
+        if (n.equals("ENCHANTED_GOLDEN_APPLE")) return 1200;
+        if (n.equals("DIAMOND") || n.equals("DIAMOND_BLOCK")) return n.equals("DIAMOND") ? 120 : 1080;
+        if (n.equals("EMERALD") || n.equals("EMERALD_BLOCK")) return n.equals("EMERALD") ? 70 : 630;
+        if (n.contains("ANCIENT_DEBRIS")) return 450;
+        if (n.contains("DIAMOND_ORE") || n.contains("EMERALD_ORE")) return 180;
+        if (n.contains("GOLD_INGOT")) return 35;
+        if (n.contains("IRON_INGOT")) return 18;
+        if (n.contains("COPPER_INGOT")) return 9;
+        if (categoryFor(material).equals("ORES")) return 12;
+        if (material.isEdible()) return n.contains("GOLDEN") ? 28 : 4;
+        if (categoryFor(material).equals("COMBAT")) return 45;
+        if (categoryFor(material).equals("TOOLS")) return 30;
+        if (n.endsWith("_LOG") || n.endsWith("_WOOD")) return 8;
+        if (n.equals("DIRT") || n.equals("COBBLESTONE") || n.equals("GRAVEL") || n.equals("SAND")) return 1;
+        if (material.isBlock()) return 3;
+        return 6;
+    }
+
+    private double sellPrice(Material material) {
+        String path = "shop-prices." + material.name() + ".sell";
+        if (plugin.getConfig().contains(path)) return Math.max(0, plugin.getConfig().getDouble(path));
+        String legacyPath = "sell-prices." + material.name();
+        if (plugin.getConfig().contains(legacyPath)) return Math.max(0, plugin.getConfig().getDouble(legacyPath));
+        return Math.round(buyPrice(material) * 0.25 * 100.0) / 100.0;
+    }
+
+    private String money(double value) {
+        return String.format(java.util.Locale.US, "%.2f", value);
+    }
+
+    private boolean isPlainSellable(ItemStack stack) {
+        if (stack == null || stack.getType().isAir() || !isShopMaterial(stack.getType())) return false;
+        if (!stack.hasItemMeta()) return true;
+        ItemMeta meta = stack.getItemMeta();
+        return !meta.hasDisplayName() && !meta.hasLore() && meta.getEnchants().isEmpty()
+            && meta.getPersistentDataContainer().getKeys().isEmpty();
+    }
+
+    private void openSellMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, SELL_TITLE);
+        ItemStack[] contents = p.getInventory().getStorageContents();
+        int shown = 0;
+        for (int slot = 0; slot < contents.length && shown < 45; slot++) {
+            ItemStack stack = contents[slot];
+            if (!isPlainSellable(stack)) continue;
+            ItemStack display = stack.clone();
+            ItemMeta meta = display.getItemMeta();
+            meta.setLore(List.of(
+                color("&7Quantidade: &f" + stack.getAmount()),
+                color("&7Valor por unidade: &e" + money(sellPrice(stack.getType()))),
+                color("&aClique para vender esta pilha"),
+                TAG + "SELLSLOT:" + slot
+            ));
+            display.setItemMeta(meta);
+            inv.setItem(shown++, display);
+        }
+        if (shown == 0) inv.setItem(22, named(Material.BARRIER, "&cNenhum item vendável", List.of("&7Coloque itens comuns no inventário.")));
+        inv.setItem(49, named(Material.GOLD_INGOT, "&a&lVENDER TUDO", List.of(
+            "&7Vende todos os itens vanilla permitidos",
+            "&7no seu inventário.",
+            "&eClique para confirmar a venda"
+        )));
+        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a central de vendas")));
+        decorateFrame(inv);
+        inv.setItem(49, named(Material.GOLD_INGOT, "&a&lVENDER TUDO", List.of(
+            "&7Vende todos os itens vanilla permitidos",
+            "&7no seu inventário.",
+            "&eClique para confirmar a venda"
+        )));
+        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a central de vendas")));
+        p.openInventory(inv);
+    }
+
+    private void sellSlot(Player p, int slot) {
+        if (slot < 0 || slot >= 36) return;
+        ItemStack stack = p.getInventory().getItem(slot);
+        if (!isPlainSellable(stack)) return;
+        ItemStack original = stack.clone();
+        double total = sellPrice(stack.getType()) * stack.getAmount();
+        p.getInventory().setItem(slot, null);
         setBalance(p.getUniqueId(), balance(p.getUniqueId()) + total);
         if (!saveChecked(economy, economyFile)) {
             setBalance(p.getUniqueId(), balance(p.getUniqueId()) - total);
-            p.getInventory().setItemInMainHand(sold);
-            p.sendMessage(prefix() + color("&cFalha ao salvar a venda. Seus itens foram devolvidos."));
+            p.getInventory().setItem(slot, original);
+            p.sendMessage(prefix() + color("&cA venda falhou e os itens foram devolvidos."));
             return;
         }
-        p.sendMessage(prefix() + color("&aVocê vendeu &f") + amount + "x " + key + " &apor &e" + total + " moedas.");
+        p.sendMessage(prefix() + color("&aVenda concluída: &e" + money(total) + " moedas."));
+        openSellMenu(p);
+    }
+
+    private void sellAll(Player p) {
+        Map<Integer, ItemStack> backup = new HashMap<>();
+        double total = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = p.getInventory().getItem(slot);
+            if (!isPlainSellable(stack)) continue;
+            backup.put(slot, stack.clone());
+            total += sellPrice(stack.getType()) * stack.getAmount();
+            p.getInventory().setItem(slot, null);
+        }
+        if (backup.isEmpty()) {
+            p.sendMessage(prefix() + color("&cVocê não tem itens vendáveis."));
+            return;
+        }
+        setBalance(p.getUniqueId(), balance(p.getUniqueId()) + total);
+        if (!saveChecked(economy, economyFile)) {
+            setBalance(p.getUniqueId(), balance(p.getUniqueId()) - total);
+            for (Map.Entry<Integer, ItemStack> entry : backup.entrySet()) p.getInventory().setItem(entry.getKey(), entry.getValue());
+            p.sendMessage(prefix() + color("&cA venda falhou e todos os itens foram devolvidos."));
+            return;
+        }
+        p.sendMessage(prefix() + color("&aInventário vendido por &e" + money(total) + " moedas."));
+        openSellMenu(p);
+    }
+
+    private void buyMaterial(Player p, Material material, int amount) {
+        if (!isShopMaterial(material)) return;
+        int quantity = Math.max(1, Math.min(amount, material.getMaxStackSize()));
+        double total = buyPrice(material) * quantity;
+        if (balance(p.getUniqueId()) < total) {
+            p.sendMessage(prefix() + color("&cSaldo insuficiente. Você precisa de &e" + money(total) + " moedas."));
+            return;
+        }
+        ItemStack purchase = new ItemStack(material, quantity);
+        if (!canFit(p, purchase)) {
+            p.sendMessage(prefix() + color("&cNão há espaço suficiente no inventário."));
+            return;
+        }
+        setBalance(p.getUniqueId(), balance(p.getUniqueId()) - total);
+        if (!saveChecked(economy, economyFile)) {
+            setBalance(p.getUniqueId(), balance(p.getUniqueId()) + total);
+            p.sendMessage(prefix() + color("&cFalha ao salvar a compra."));
+            return;
+        }
+        p.getInventory().addItem(purchase);
+        p.sendMessage(prefix() + color("&aComprado: &f" + quantity + "x " + prettyMaterial(material)
+            + " &apor &e" + money(total) + " moedas."));
+    }
+
+    private void sellMaterial(Player p, Material material, int requested) {
+        double unit = sellPrice(material);
+        if (unit <= 0) {
+            p.sendMessage(prefix() + color("&cEste item não pode ser vendido."));
+            return;
+        }
+        int remaining = requested;
+        Map<Integer, ItemStack> backup = new HashMap<>();
+        int sold = 0;
+        for (int slot = 0; slot < 36 && remaining > 0; slot++) {
+            ItemStack stack = p.getInventory().getItem(slot);
+            if (stack == null || stack.getType() != material || !isPlainSellable(stack)) continue;
+            backup.put(slot, stack.clone());
+            int take = Math.min(remaining, stack.getAmount());
+            sold += take;
+            remaining -= take;
+            if (take == stack.getAmount()) p.getInventory().setItem(slot, null);
+            else {
+                ItemStack updated = stack.clone();
+                updated.setAmount(stack.getAmount() - take);
+                p.getInventory().setItem(slot, updated);
+            }
+        }
+        if (sold == 0) {
+            p.sendMessage(prefix() + color("&cVocê não tem esse item em formato vendável."));
+            return;
+        }
+        double total = unit * sold;
+        setBalance(p.getUniqueId(), balance(p.getUniqueId()) + total);
+        if (!saveChecked(economy, economyFile)) {
+            setBalance(p.getUniqueId(), balance(p.getUniqueId()) - total);
+            for (Map.Entry<Integer, ItemStack> entry : backup.entrySet()) p.getInventory().setItem(entry.getKey(), entry.getValue());
+            p.sendMessage(prefix() + color("&cFalha na venda. Seus itens foram devolvidos."));
+            return;
+        }
+        p.sendMessage(prefix() + color("&aVendidos &f" + sold + "x " + prettyMaterial(material)
+            + " &apor &e" + money(total) + " moedas."));
+    }
+
+    private void sellHand(Player p) {
+        openSellMenu(p);
     }
 
     private void openMarket(Player p, boolean own) {
@@ -212,38 +516,71 @@ public final class EconomyMarketKits implements Listener {
     public void click(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
         String title = e.getView().getTitle();
-        if (!title.equals(SHOP) && !title.equals(MARKET) && !title.equals(KIT_TITLE)) return;
+        if (!title.equals(SHOP) && !title.equals(SHOP_PAGE) && !title.equals(SELL_TITLE)
+            && !title.equals(MARKET) && !title.equals(KIT_TITLE)) return;
         e.setCancelled(true);
-        if (title.equals(SHOP) && e.getRawSlot() == 53) {
-            p.closeInventory();
+        int raw = e.getRawSlot();
+        if (raw < 0 || raw >= e.getView().getTopInventory().getSize()) return;
+
+        if (title.equals(SHOP)) {
+            if (raw == 53) { p.closeInventory(); return; }
+            ItemStack clicked = e.getCurrentItem();
+            if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
+            String tag = clicked.getItemMeta().getLore().stream().filter(line -> line.startsWith(TAG)).findFirst().orElse("");
+            if (tag.startsWith(TAG + "CATEGORY:")) {
+                String category = tag.substring((TAG + "CATEGORY:").length());
+                openShopCategory(p, category, 0);
+            }
             return;
         }
+
+        if (title.equals(SHOP_PAGE)) {
+            String category = shopCategoryByPlayer.getOrDefault(p.getUniqueId(), "BLOCKS");
+            int page = shopPageByPlayer.getOrDefault(p.getUniqueId(), 0);
+            if (raw == 45) { openShopCategory(p, category, page - 1); return; }
+            if (raw == 49) { openShop(p); return; }
+            if (raw == 53) { openShopCategory(p, category, page + 1); return; }
+
+            ItemStack clicked = e.getCurrentItem();
+            if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
+            String tag = clicked.getItemMeta().getLore().stream().filter(line -> line.startsWith(TAG)).findFirst().orElse("");
+            if (!tag.startsWith(TAG + "SHOPITEM:")) return;
+            Material material = Material.matchMaterial(tag.substring((TAG + "SHOPITEM:").length()));
+            if (material == null) return;
+            if (e.isLeftClick()) {
+                int amount = e.isShiftClick() ? material.getMaxStackSize() : 1;
+                buyMaterial(p, material, amount);
+            } else if (e.isRightClick()) {
+                int amount = e.isShiftClick() ? Integer.MAX_VALUE : 1;
+                sellMaterial(p, material, amount);
+            }
+            return;
+        }
+
+        if (title.equals(SELL_TITLE)) {
+            if (raw == 53) { p.closeInventory(); return; }
+            if (raw == 49) { sellAll(p); return; }
+            ItemStack clicked = e.getCurrentItem();
+            if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
+            for (String line : clicked.getItemMeta().getLore()) {
+                if (line.startsWith(TAG + "SELLSLOT:")) {
+                    try { sellSlot(p, Integer.parseInt(line.substring((TAG + "SELLSLOT:").length()))); }
+                    catch (NumberFormatException ignored) { }
+                    return;
+                }
+            }
+            return;
+        }
+
         ItemStack clicked = e.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
-        String tag = clicked.getItemMeta().getLore().stream().filter(s -> s.startsWith(TAG)).findFirst().orElse("");
+        String tag = clicked.getItemMeta().getLore().stream().filter(line -> line.startsWith(TAG)).findFirst().orElse("");
         if (title.equals(KIT_TITLE) && tag.startsWith(TAG + "KIT:")) {
             String kit = tag.substring((TAG + "KIT:").length());
             giveKit(p, new String[]{kit});
             return;
         }
-        if (title.equals(SHOP) && tag.startsWith(TAG + "SHOP:")) {
-            String key = tag.substring((TAG + "SHOP:").length());
-            String path = "shop.items." + key;
-            Material mat = Material.matchMaterial(plugin.getConfig().getString(path + ".material", "STONE"));
-            int amount = plugin.getConfig().getInt(path + ".amount", 1);
-            double price = plugin.getConfig().getDouble(path + ".price", 10);
-            if (mat == null || balance(p.getUniqueId()) < price) { p.sendMessage(prefix() + color("&cSaldo insuficiente.")); return; }
-            ItemStack purchase = new ItemStack(mat, Math.max(1, Math.min(amount, mat.getMaxStackSize())));
-            if (!canFit(p, purchase)) { p.sendMessage(prefix() + color("&cNão há espaço suficiente no inventário.")); return; }
-            setBalance(p.getUniqueId(), balance(p.getUniqueId()) - price);
-            if (!saveChecked(economy, economyFile)) {
-                setBalance(p.getUniqueId(), balance(p.getUniqueId()) + price);
-                p.sendMessage(prefix() + color("&cFalha ao salvar a compra."));
-                return;
-            }
-            p.getInventory().addItem(purchase);
-            p.sendMessage(prefix() + color("&aCompra realizada!"));
-        } else if (title.equals(MARKET) && tag.startsWith(TAG + "MARKET:")) {
+        if (title.equals(MARKET) && tag.startsWith(TAG + "MARKET:")) {
             String id = tag.substring((TAG + "MARKET:").length());
             String path = "listings." + id;
             if (!market.contains(path)) return;
@@ -254,7 +591,6 @@ public final class EconomyMarketKits implements Listener {
             if (seller.equals(p.getUniqueId()) || item == null || balance(p.getUniqueId()) < price || !canFit(p, item)) {
                 p.sendMessage(prefix() + color("&cNão foi possível comprar este anúncio.")); return;
             }
-            // Remove o anúncio e persiste antes de transferir saldo/item para impedir recompra após crash.
             market.set(path, null);
             if (!saveChecked(market, marketFile)) {
                 market.set(path + ".seller", seller.toString());
