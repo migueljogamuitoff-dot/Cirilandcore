@@ -1393,6 +1393,8 @@ public final class PetManager implements Listener {
                 try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { }
             }
             if (pet.isInvisible()) pet.setInvisible(false);
+            // Pets com aparência de zumbi/esqueleto não queimam sob luz solar.
+            if (sunSensitivePet(pet)) pet.setFireTicks(0);
             if (pet.hasPotionEffect(PotionEffectType.INVISIBILITY))
                 pet.removePotionEffect(PotionEffectType.INVISIBILITY);
             if (pet.getWorld() != owner.getWorld()) {
@@ -1763,20 +1765,31 @@ public final class PetManager implements Listener {
     }
 
     private void hunt(Player owner, Mob pet, long now) {
-        if (energy(owner) < 15) return;
         String selected=data.getString(path(owner,"work-target"),"COW");
         EntityType wanted;
         try { wanted=EntityType.valueOf(selected); } catch (IllegalArgumentException ex) { return; }
         LivingEntity target=null;double best=Double.MAX_VALUE;
-        for(Entity entity:owner.getWorld().getNearbyEntities(owner.getLocation(),24,10,24)){
+        for(Entity entity:owner.getWorld().getNearbyEntities(owner.getLocation(),48,16,48)){
             if(!(entity instanceof LivingEntity living)||entity.equals(owner)||isForbidden(entity)
                 ||entity.getType()!=wanted||entity.isDead())continue;
             double distance=entity.getLocation().distanceSquared(pet.getLocation());
             if(distance<best){best=distance;target=living;}
         }
-        if(target==null){pet.setTarget(null);pet.getPathfinder().moveTo(owner.getLocation(),1.0);playModel(pet,"walk",false);return;}
+        if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();pet.getPathfinder().moveTo(owner.getLocation(),1.0);playModel(pet,"walk",false);return;}
         pet.setAI(true);pet.setAware(true);pet.setTarget(target);
-        if(best>6.25){pet.getPathfinder().moveTo(target.getLocation(),1.0);playModel(pet,"walk",false);return;}
+        if(best>6.25){
+            pet.getPathfinder().moveTo(target.getLocation(),1.15);
+            Vector chase=target.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
+            if(chase.lengthSquared()>0.01){
+                chase.normalize().multiply(0.24);
+                Block ahead=pet.getLocation().clone().add(chase).getBlock();
+                if(pet.isOnGround()&&!ahead.isPassable())chase.setY(0.32);
+                else chase.setY(Math.max(0,pet.getVelocity().getY()));
+                pet.setVelocity(chase);
+            }
+            playModel(pet,"walk",false);return;
+        }
+        pet.getPathfinder().stopPathfinding();
         if(now>=cooldowns.getOrDefault(owner.getUniqueId(),0L)){
             attack(owner,pet,target,now);
             cooldowns.put(owner.getUniqueId(),now+Math.max(1000L,2600L-upgrade(owner,"combat")*70L));
@@ -1815,7 +1828,16 @@ public final class PetManager implements Listener {
         double distance = pet.getLocation().distanceSquared(target.getLocation().add(0.5, 0.5, 0.5));
         if (distance > 6.25) {
             Location approach = workApproach(target, pet.getLocation());
-            if (approach != null) pet.getPathfinder().moveTo(approach, 1.0);
+            if (approach == null) approach = target.getLocation().clone().add(0.5, 0, 0.5);
+            pet.getPathfinder().moveTo(approach, 1.12);
+            Vector travel = approach.toVector().subtract(pet.getLocation().toVector()).setY(0);
+            if (travel.lengthSquared() > 0.01) {
+                travel.normalize().multiply(0.20);
+                Block ahead = pet.getLocation().clone().add(travel).getBlock();
+                if (pet.isOnGround() && !ahead.isPassable()) travel.setY(0.30);
+                else travel.setY(Math.max(0, pet.getVelocity().getY()));
+                pet.setVelocity(travel);
+            }
             playModel(pet, "walk", false);
             return;
         }
@@ -2166,10 +2188,22 @@ public final class PetManager implements Listener {
         if (particle != null) pet.getWorld().spawnParticle(particle, pet.getLocation().add(0, 1, 0), 1, 0.25, 0.4, 0.25, 0.01);
     }
 
+    private boolean sunSensitivePet(Entity entity) {
+        if (entity == null) return false;
+        String type = entity.getType().name();
+        return type.contains("ZOMBIE") || type.contains("SKELETON") || type.equals("STRAY") || type.equals("BOGGED");
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void protectPetDamage(EntityDamageEvent event) {
         if (!isOwnedPet(event.getEntity())) return;
         if (!(event.getEntity() instanceof Mob pet)) return;
+        if (sunSensitivePet(pet) && (event.getCause() == EntityDamageEvent.DamageCause.FIRE_TICK
+            || event.getCause() == EntityDamageEvent.DamageCause.FIRE)) {
+            event.setCancelled(true);
+            pet.setFireTicks(0);
+            return;
+        }
         if (event.isCancelled()) return;
         Player owner = ownerOf(pet);
         if (event instanceof EntityDamageByEntityEvent byEntity) {
