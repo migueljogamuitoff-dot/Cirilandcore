@@ -40,6 +40,7 @@ import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -90,6 +91,8 @@ public final class PetManager implements Listener {
         this.ownerKey = new NamespacedKey(plugin, "theworld_pet_owner");
         initModelHook();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        // Atualiza o movimento de acompanhamento com frequência maior que a rotina de energia.
+        Bukkit.getScheduler().runTaskTimer(plugin, this::followMovementTick, 2L, 2L);
     }
 
     public boolean command(Player player, String[] args) {
@@ -703,6 +706,28 @@ public final class PetManager implements Listener {
             emote(pet, mode.equals("SLEEP") ? "sleep" : mode.equals("SIT") ? "sit" : mode.equals("WANDER") ? "curious" : "happy");
         }
         player.sendMessage(prefix() + color("&aModo do companheiro: &e" + mode));
+    }
+
+
+    @EventHandler
+    public void onPetOwnerJoin(PlayerJoinEvent event) {
+        Player owner = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (owner.isOnline()) getPet(owner);
+        }, 10L);
+    }
+
+    private void followMovementTick() {
+        for (Map.Entry<UUID, Vindicator> entry : active.entrySet()) {
+            Player owner = Bukkit.getPlayer(entry.getKey());
+            Vindicator pet = entry.getValue();
+            if (owner == null || !owner.isOnline() || pet == null || !pet.isValid() || pet.isDead()) continue;
+            if (isAngry(owner)) continue;
+            String currentMode = mode(owner);
+            if (currentMode.equals("FOLLOW") || currentMode.equals("GUARD") || currentMode.equals("EXPLORE")) {
+                follow(owner, pet);
+            }
+        }
     }
 
     private void tick() {
