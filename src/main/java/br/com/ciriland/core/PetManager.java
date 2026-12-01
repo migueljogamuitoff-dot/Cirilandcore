@@ -382,7 +382,7 @@ public final class PetManager implements Listener {
             case "CREEPER" -> "&aPulso Explosivo: dano e empurrão em monstros";
             case "BLAZE" -> "&6Chama Viva: resistência ao fogo";
             case "IRON_GOLEM" -> "&fGuardião: resistência a dano";
-            case "ENDERMAN" -> "&5Passo do Vazio: queda lenta";
+            case "ENDERMAN" -> "&5Passo do Vazio: velocidade temporária";
             case "WITHER" -> "&8Pulso da Decadência: enfraquece monstros";
             case "WARDEN" -> "&3Pulso Sônico: onda de impacto";
             default -> "&7Habilidade especial";
@@ -392,7 +392,7 @@ public final class PetManager implements Listener {
     private void buyPet(Player player, String type) {
         if (!List.of(SHOP_PETS).contains(type)) return;
         if (unlockedTypes(player).contains(type)) { setPetType(player, type); return; }
-        double price=plugin.getConfig().getDouble("pets.prices."+type, petPrice(type));
+        double price=petPrice(type);
         EconomyMarketKits economy=plugin.getEconomyMarketKits();
         if (economy==null || economy.balance(player.getUniqueId()) < price) {
             player.sendMessage(prefix()+color("&cSaldo insuficiente. Você precisa de &e"+String.format(java.util.Locale.US,"%,.0f",price)+" moedas&c."));
