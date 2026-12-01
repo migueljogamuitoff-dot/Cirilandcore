@@ -25,6 +25,8 @@ import org.bukkit.command.CommandSender;
 
 public final class EconomyMarketKits implements Listener {
     private final CirilandCore plugin;
+    private SpawnerManager spawnerManager;
+    public void setSpawnerManager(SpawnerManager manager) { this.spawnerManager = manager; }
     private final File economyFile, marketFile;
     private YamlConfiguration economy, market;
     private static final String SHOP = color("&8✦ &5THE WORLD SMP &8- &dCategorias da Loja");
@@ -152,6 +154,12 @@ public final class EconomyMarketKits implements Listener {
                 "&8Organizados por categoria", TAG + "CATEGORY:" + category);
             inv.setItem(slots[i], named(icons[i], labels[i], lore));
         }
+        inv.setItem(32, named(Material.SPAWNER, "&6Spawners de Mobs", List.of(
+            "&7Do Zombie ao Iron Golem",
+            "&7Todos os spawners sem bosses",
+            "&eClique para abrir a loja",
+            TAG + "CATEGORY:SPAWNERS"
+        )));
         inv.setItem(49, named(Material.GOLD_INGOT, "&e&lSeu saldo", List.of(
             "&7Saldo atual: &a" + balance(p.getUniqueId()) + " moedas",
             "&7Os preços de compra e venda são diferentes"
@@ -573,7 +581,8 @@ public final class EconomyMarketKits implements Listener {
             String tag = clicked.getItemMeta().getLore().stream().filter(line -> line.startsWith(TAG)).findFirst().orElse("");
             if (tag.startsWith(TAG + "CATEGORY:")) {
                 String category = tag.substring((TAG + "CATEGORY:").length());
-                openShopCategory(p, category, 0);
+                if (category.equals("SPAWNERS") && spawnerManager != null) spawnerManager.openShop(p);
+                else openShopCategory(p, category, 0);
             }
             return;
         }
