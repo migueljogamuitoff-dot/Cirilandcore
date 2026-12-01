@@ -414,13 +414,21 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private double sellPrice(ItemStack stack) {
-        if(stack==null||stack.getType().isAir())return 0.0;
-        double base=sellPrice(stack.getType());
-        if(stack.hasItemMeta()){
-            int levels=stack.getEnchantments().values().stream().mapToInt(Integer::intValue).sum();
-            base*=1.0+Math.min(0.75,levels*0.04);
+        if (stack == null || stack.getType().isAir()) return 0.0;
+        double base = sellPrice(stack.getType());
+        if (!stack.hasItemMeta() || stack.getEnchantments().isEmpty()) return base;
+
+        // Encantamentos fortes valorizam exponencialmente o item; níveis acima do vanilla
+        // também contam. O limite evita overflow e mantém preços calculáveis.
+        double power = 0.0;
+        for (Map.Entry<org.bukkit.enchantments.Enchantment, Integer> entry : stack.getEnchantments().entrySet()) {
+            int level = Math.max(0, Math.min(32767, entry.getValue()));
+            double rarity = entry.getKey().isTreasure() ? 1.35 : 1.0;
+            power += (double) level * level * rarity;
+            if (power >= 3000.0) { power = 3000.0; break; }
         }
-        return Math.round(base*100.0)/100.0;
+        double multiplier = 1.0 + (power * power * 0.5);
+        return Math.round(Math.min(1.0e12, base * multiplier) * 100.0) / 100.0;
     }
 
     private String money(double value) {
@@ -743,9 +751,14 @@ public final class EconomyMarketKits implements Listener {
             case "vip" -> "ciriland.rank.vip";
             case "supervip" -> "ciriland.rank.supervip";
             case "dono" -> "ciriland.kit.dono";
+            case "troll" -> "ciriland.kit.troll";
             default -> null;
         };
         boolean ownerIdentity = p.getName().equalsIgnoreCase("Cirilo01");
+        if (kit.equals("troll") && !ownerIdentity) {
+            p.sendMessage(prefix() + color("&cO Kit Troll é exclusivo da conta do proprietário."));
+            return;
+        }
         boolean ownerAccess = ownerIdentity || (kit.equals("dono")
             && (p.hasPermission("ciriland.kit.dono")
             || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin")
@@ -819,6 +832,17 @@ public final class EconomyMarketKits implements Listener {
                 giveKitByMaterialName(p, kit, "DIAMOND_SPEAR", 1, "sharpness:4", "unbreaking:3", "mending:1", "lunge:3");
                 giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);
                 giveKitItem(p, Material.WIND_CHARGE, 16, kit);
+            }
+            case "troll" -> {
+                giveKitAllEnchantments(p, Material.NETHERITE_HELMET);
+                giveKitAllEnchantments(p, Material.NETHERITE_CHESTPLATE);
+                giveKitAllEnchantments(p, Material.NETHERITE_LEGGINGS);
+                giveKitAllEnchantments(p, Material.NETHERITE_BOOTS);
+                giveKitAllEnchantments(p, Material.NETHERITE_SWORD);
+                giveKitAllEnchantments(p, Material.STICK);
+                giveKitAllEnchantments(p, Material.MACE);
+                giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 64, kit);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 64, kit);
             }
             case "dono" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
@@ -908,7 +932,7 @@ public final class EconomyMarketKits implements Listener {
             case "supervip" -> "&8[&6SUPERVIP&8] ";
             case "comida" -> "&8[&6COMIDA&8] ";
             case "protecao" -> "&8[&bPROTEÇÃO&8] ";
-            default -> "&8[&dDONO&8] ";
+            case "troll" -> "&8[&c&lTROLL&8] ";\n            default -> "&8[&dDONO&8] ";
         };
     }
 
@@ -929,6 +953,23 @@ public final class EconomyMarketKits implements Listener {
         } catch (IllegalArgumentException ex) {
             plugin.getLogger().warning("Material de lança não disponível nesta versão: " + materialName);
         }
+    }
+
+    private void giveKitAllEnchantments(Player player, Material material) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(color(kitPrefix("troll") + "&f" + prettyMaterial(material)));
+            for (org.bukkit.enchantments.Enchantment enchantment : org.bukkit.Registry.ENCHANTMENT) {
+                try {
+                    meta.addEnchant(enchantment, 32767, true);
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().fine("Encantamento não aplicado em " + material + ": " + enchantment.getKey());
+                }
+            }
+            item.setItemMeta(meta);
+        }
+        give(player, item);
     }
 
     private void giveKitEnchanted(Player p, String kit, Material material, int amount, String... enchantments) {
@@ -955,9 +996,10 @@ public final class EconomyMarketKits implements Listener {
         inv.setItem(10, kitIcon(Material.IRON_CHESTPLATE, "inicial", "&a&lKIT INICIANTE", "&7Armadura de ferro e ferramentas encantadas"));
         inv.setItem(12, kitIcon(Material.DIAMOND_CHESTPLATE, "vip", "&e&lKIT VIP", "&7Armadura e ferramentas de diamante"));
         inv.setItem(14, kitIcon(Material.NETHERITE_CHESTPLATE, "supervip", "&6&lKIT SUPERVIP", "&7Netherita, maça, tridente e totem"));
-        if (p.getName().equalsIgnoreCase("Cirilo01") || p.hasPermission("ciriland.admin")
-            || p.hasPermission("ciriland.rank.dono") || p.isOp())
+        if (p.getName().equalsIgnoreCase("Cirilo01")) {
             inv.setItem(16, kitIcon(Material.BEACON, "dono", "&d&lKIT DO DONO", "&7Equipamento máximo e itens exclusivos"));
+            inv.setItem(25, kitIcon(Material.NETHERITE_SWORD, "troll", "&c&lKIT TROLL", "&7Encantamentos absurdos em todos os equipamentos"));
+        }
         inv.setItem(21, kitIcon(Material.COOKED_BEEF, "comida", "&6Kit Comida", "&7Alimentos para sua jornada"));
         inv.setItem(23, kitIcon(Material.GOLDEN_SHOVEL, "protecao", "&bKit Proteção", "&7Pá especial para selecionar terrenos"));
         decorateFrame(inv);
