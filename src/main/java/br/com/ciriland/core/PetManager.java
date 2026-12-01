@@ -363,7 +363,7 @@ public final class PetManager implements Listener {
     private String abilityDescription(String type) {
         return switch (type) {
             case "ZOMBIE" -> "&aRegeneração: recupera vida aos poucos";
-            case "SKELETON" -> "&cMira de Osso: concede força em combate";
+            case "SKELETON" -> "&cVisão de Caçador: visão noturna e pressa";
             case "SPIDER" -> "&bAgilidade: velocidade e salto";
             case "WOLF" -> "&cInstinto de Caça: força temporária";
             case "FOX" -> "&eRapidez: velocidade II";
@@ -1560,8 +1560,9 @@ public final class PetManager implements Listener {
                     abilityCooldowns.put(key,now+10000L);
                 }
                 case "SKELETON" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 100, 0, true, false, true));
-                    abilityCooldowns.put(key,now+12000L);
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 220, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 140, 0, true, false, true));
+                    abilityCooldowns.put(key,now+16000L);
                 }
                 case "SPIDER" -> {
                     owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 120, 0, true, false, true));
