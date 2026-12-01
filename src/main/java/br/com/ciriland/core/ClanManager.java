@@ -12,10 +12,19 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.Material;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /** Clãs persistentes do The World SMP. */
-public final class ClanManager {
+public final class ClanManager implements Listener {
+    private static final String MENU_TITLE = ChatColor.DARK_PURPLE + "✦ The World SMP - Clãs";
+    private static final String MENU_MARK = ChatColor.BLACK + "TWSMP_CLAN_MENU";
     private record Invite(String clan, UUID inviter, long expires) { }
     private static final int MAX_MEMBERS = 20;
     private final File file;
@@ -28,7 +37,7 @@ public final class ClanManager {
     }
 
     public boolean command(Player p, String[] args) {
-        if (args.length == 0) { help(p); return true; }
+        if (args.length == 0 || args[0].equalsIgnoreCase("menu")) { openMenu(p); return true; }
         switch (args[0].toLowerCase(Locale.ROOT)) {
             case "criar" -> create(p,args);
             case "convidar", "invite" -> invite(p,args);
@@ -57,7 +66,7 @@ public final class ClanManager {
         data.set("clans."+id+".members",List.of(p.getUniqueId().toString()));
         data.set("clans."+id+".officers",new ArrayList<String>());
         data.set("players."+p.getUniqueId(),id); save();
-        msg(p,"&aClã &e"+a[1]+" &acriado! Você é o líder.");
+        msg(p,"&aClã &e"+a[1]+" &acriado! Sua TAG será &d["+abbreviation+"]&a. Você é o líder.");
     }
 
     private void invite(Player p,String[] a) {
@@ -138,7 +147,7 @@ public final class ClanManager {
         String id=requested==null?clan(p.getUniqueId()):requested.toLowerCase(Locale.ROOT);
         if(id==null||!data.contains("clans."+id)){msg(p,"&cClã não encontrado.");return;}
         OfflinePlayer leader=Bukkit.getOfflinePlayer(UUID.fromString(data.getString("clans."+id+".leader")));
-        msg(p,"&d&l"+name(id)+" &7- &f"+memberIds(id).size()+"/"+MAX_MEMBERS+" membros");
+        msg(p,"&d&l"+name(id)+" &8[&d"+abbreviation(id)+"&8] &7- &f"+memberIds(id).size()+"/"+MAX_MEMBERS+" membros");
         msg(p,"&7Líder: &e"+(leader.getName()==null?"desconhecido":leader.getName()));
         msg(p,"&7Membros: &f"+memberNames(id));
     }
@@ -167,5 +176,78 @@ public final class ClanManager {
     private void broadcast(String id,String message){for(String raw:memberIds(id))try{Player p=Bukkit.getPlayer(UUID.fromString(raw));if(p!=null)msg(p,message);}catch(IllegalArgumentException ignored){}}
     private void msg(Player p,String text){p.sendMessage(ChatColor.translateAlternateColorCodes('&',"&8[&5The World SMP&8] &r"+text));}
     private void help(Player p){msg(p,"&d/clan criar <nome> &7| &d/clan convidar <jogador> &7| &d/clan aceitar");msg(p,"&d/clan info [clã] &7| &d/clan lista &7| &d/clan chat <mensagem>");msg(p,"&d/clan promover <jogador> &7| &d/clan expulsar <jogador> &7| &d/clan sair &7| &d/clan lider <jogador> &7| &d/clan dissolver");}
+
+    /** Abreviação fixa de três caracteres para a TAG do clã. */
+    private String abbreviation(String name) {
+        String clean=name.replaceAll("[^A-Za-z0-9]","").toUpperCase(Locale.ROOT);
+        return clean.length()>=3?clean.substring(0,3):String.format("%-3s",clean).replace(' ','X');
+    }
+    private String abbreviation(String id, boolean ignored) {
+        return data.getString("clans."+id+".abbreviation",abbreviation(name(id)));
+    }
+    private String abbreviation(String id) { return abbreviation(id,true); }
+
+    /** Prefixo usado nas tags acima da cabeça e na lista de jogadores. */
+    public String getTagPrefix(Player player) {
+        String id=clan(player.getUniqueId());
+        return id==null?"":ChatColor.DARK_PURPLE+"["+ChatColor.LIGHT_PURPLE+abbreviation(id)+ChatColor.DARK_PURPLE+"] ";
+    }
+
+    public void openMenu(Player p) {
+        Inventory inv=Bukkit.createInventory(null,27,MENU_TITLE);
+        String id=clan(p.getUniqueId());
+        inv.setItem(10,menuItem(id==null?Material.NAME_TAG:Material.WRITABLE_BOOK,
+            id==null?"&aCriar um clã":"&dInformações do clã",
+            id==null?"&7Use /clan criar <nome>":"&7Nome: &f"+name(id)+"\n&7Sigla: &d"+abbreviation(id)+"\n&7Membros: &f"+memberIds(id).size()+"/"+MAX_MEMBERS,
+            "info"));
+        inv.setItem(12,menuItem(Material.PLAYER_HEAD,"&bMembros","&7Ver os integrantes do seu clã","members"));
+        inv.setItem(14,menuItem(Material.WRITABLE_BOOK,"&eConvites","&7Aceitar ou recusar convite pendente","invites"));
+        inv.setItem(16,menuItem(Material.FEATHER,"&aConvidar jogador","&7Use /clan convidar <jogador>","invite"));
+        inv.setItem(22,menuItem(Material.BARRIER,"&cSair do clã","&7O líder precisa transferir a liderança antes","leave"));
+        inv.setItem(26,menuItem(Material.BOOK,"&dAjuda","&7Ver comandos e administração","help"));
+        p.openInventory(inv);
+    }
+
+    private ItemStack menuItem(Material type,String title,String lore,String action) {
+        ItemStack item=new ItemStack(type);
+        ItemMeta meta=item.getItemMeta();
+        meta.setDisplayName(color(title));
+        List<String> lines=new ArrayList<>();
+        for(String line:lore.split("\\n")) lines.add(color(line));
+        lines.add(MENU_MARK); lines.add(ChatColor.BLACK+action);
+        meta.setLore(lines); item.setItemMeta(meta); return item;
+    }
+
+    @EventHandler
+    public void onClanMenuClick(InventoryClickEvent event) {
+        if(!MENU_TITLE.equals(event.getView().getTitle())) return;
+        event.setCancelled(true);
+        if(!(event.getWhoClicked() instanceof Player p)) return;
+        ItemStack item=event.getCurrentItem();
+        if(item==null||!item.hasItemMeta()||item.getItemMeta().getLore()==null) return;
+        List<String> lore=item.getItemMeta().getLore();
+        if(!lore.contains(MENU_MARK)) return;
+        String action=ChatColor.stripColor(lore.get(lore.size()-1));
+        switch(action) {
+            case "info" -> {
+                String id=clan(p.getUniqueId());
+                if(id==null) msg(p,"&ePara criar seu clã: &f/clan criar <nome>");
+                else info(p,id);
+            }
+            case "members" -> membersInfo(p);
+            case "invites" -> {
+                Invite in=invites.get(p.getUniqueId());
+                if(in==null||in.expires()<System.currentTimeMillis()) msg(p,"&cVocê não tem convite pendente.");
+                else msg(p,"&eConvite de &d"+name(in.clan())+"&e. Use &f/clan aceitar &eou &f/clan recusar&e.");
+            }
+            case "invite" -> msg(p,"&eUse &f/clan convidar <jogador>&e para enviar um convite.");
+            case "leave" -> leave(p);
+            case "help" -> help(p);
+        }
+        if(p.getOpenInventory().getTopInventory().getHolder()==null) {
+            // Mantém o menu aberto para facilitar a navegação.
+        }
+    }
+
     private void save(){try{data.save(file);}catch(java.io.IOException ex){Bukkit.getLogger().severe("Não foi possível salvar clans.yml: "+ex.getMessage());}}
 }
