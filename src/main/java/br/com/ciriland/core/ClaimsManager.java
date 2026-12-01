@@ -253,7 +253,7 @@ public final class ClaimsManager implements Listener {
                 }
                 showSelection(player);
             }
-        }, 0L, 4L);
+        }, 0L, 10L);
         previewTasks.put(id, task);
     }
 
