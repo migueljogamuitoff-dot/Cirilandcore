@@ -137,6 +137,8 @@ public final class PetManager implements Listener {
         this.ownerKey = new NamespacedKey(plugin, "theworld_pet_owner");
         initModelHook();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
+        // Neutraliza a raiva do Warden a cada tick para impedir que vibrações virem ataques.
+        Bukkit.getScheduler().runTaskTimer(plugin, this::wardenSilenceTick, 1L, 1L);
         // Atualiza o movimento de acompanhamento com frequência maior que a rotina de energia.
         Bukkit.getScheduler().runTaskTimer(plugin, this::followMovementTick, 10L, 10L);
     }
@@ -2653,10 +2655,22 @@ public final class PetManager implements Listener {
         if(pet!=null)applyPetAbilities(owner,pet,System.currentTimeMillis());
     }
 
+    private void wardenSilenceTick() {
+        for (Mob pet : active.values()) {
+            if (!(pet instanceof Warden warden) || !pet.isValid() || pet.isDead()) continue;
+            Player owner = ownerOf(pet);
+            warden.setAware(true);
+            for (Player nearby : warden.getWorld().getPlayers()) {
+                try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
+            }
+            LivingEntity allowed = owner == null ? null : retaliationTarget(owner, warden);
+            if (allowed == null && warden.getTarget() != null) warden.setTarget(null);
+            else if (allowed != null && warden.getTarget() != allowed) warden.setTarget(allowed);
+        }
+    }
+
     private void calmWarden(Warden warden, Player owner) {
-        // Mantém a IA ativa para caminhar, mas zera continuamente a agressividade
-        // acumulada por vibrações/sons de qualquer jogador.
-        warden.setAI(true);
+        // Mantém a percepção/IA disponível para caminhar; a raiva é neutralizada separadamente.
         warden.setAware(true);
         for (Player nearby : warden.getWorld().getPlayers()) {
             try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
@@ -2677,7 +2691,7 @@ public final class PetManager implements Listener {
                 && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
             if ((retaliation && target instanceof LivingEntity) || selectedHuntTarget) return;
             event.setCancelled(true);
-            if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAI(true); wardenPet.setAware(true); wardenPet.setTarget(null); }
+            if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAware(true); wardenPet.setTarget(null); }
             if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
             return;
         }
