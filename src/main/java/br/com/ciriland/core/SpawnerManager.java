@@ -460,6 +460,21 @@ public final class SpawnerManager implements Listener {
         sp.setDelay(Short.MAX_VALUE);
     }
 
+    private Location findSpawnLocation(Location spawner,EntityType type){
+        World world=spawner.getWorld();
+        int[][] offsets={{0,0},{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+        int height=type==EntityType.IRON_GOLEM?3:2;
+        for(int[] offset:offsets){
+            int x=spawner.getBlockX()+offset[0],z=spawner.getBlockZ()+offset[1],y=spawner.getBlockY()+1;
+            Block floor=world.getBlockAt(x,y-1,z);
+            if(!floor.getType().isSolid()&&floor.getType()!=Material.SPAWNER)continue;
+            boolean clear=true;
+            for(int dy=0;dy<height;dy++)if(!world.getBlockAt(x,y+dy,z).isPassable()){clear=false;break;}
+            if(clear)return new Location(world,x+.5,y,z+.5);
+        }
+        return null;
+    }
+
     private void spawnTick(){
         var section=data.getConfigurationSection("spawners");if(section==null)return;
         for(String id:section.getKeys(false)){
@@ -490,8 +505,11 @@ public final class SpawnerManager implements Listener {
                 tagMob(representative,id,next);
             }else{
                 int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
-                Location spawn=at.clone().add(.5,1,.5);
-                Entity entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);
+                Location spawn=findSpawnLocation(at,type);
+                if(spawn==null)continue;
+                Entity entity;
+                try { entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER); }
+                catch(RuntimeException ex){plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());continue;}
                 if(entity instanceof LivingEntity living)
                     tagMob(living,id,Math.max(1,pending>0?pending:data.getInt("spawners."+id+".spawner-count",1)));
                 else entity.remove();
