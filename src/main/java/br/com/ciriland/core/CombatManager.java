@@ -123,7 +123,16 @@ public final class CombatManager implements Listener {
             return;
         }
         combatLogout.add(id);
-        // Matar durante o evento de saída aciona o fluxo normal de morte e dropa o inventário.
+        // Solta primeiro todos os itens (incluindo armadura e mão secundária), mesmo
+        // que o servidor use a regra keepInventory; depois aplica a morte por logout.
+        for (org.bukkit.inventory.ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && !stack.getType().isAir()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), stack.clone());
+            }
+        }
+        player.getInventory().clear();
+        player.getInventory().setArmorContents(new org.bukkit.inventory.ItemStack[4]);
+        player.getInventory().setItemInOffHand(null);
         if (player.getHealth() > 0.0) player.setHealth(0.0);
         taggedUntil.remove(id);
     }
