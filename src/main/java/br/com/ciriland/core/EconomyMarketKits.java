@@ -654,7 +654,7 @@ public final class EconomyMarketKits implements Listener {
                 give(p, Material.COOKED_BEEF, 16);
             }
             case "comida" -> { give(p, Material.COOKED_BEEF, 32); give(p, Material.GOLDEN_CARROT, 16); }
-            case "protecao" -> { give(p, Material.GOLDEN_SHOVEL, 0); p.getInventory().addItem(createProtectionShovel()); }
+            case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
             case "vip" -> {
                 giveArmor(p, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
                 giveEnchanted(p, Material.DIAMOND_SWORD, 1, "sharpness:3", "unbreaking:2", "fire_aspect:1", "looting:2");
