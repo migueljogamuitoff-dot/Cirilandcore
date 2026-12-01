@@ -336,7 +336,7 @@ public final class PetManager implements Listener {
         int[] slots = {10,11,12,13,14,15,16,19,20,21};
         for (int i=0;i<SHOP_PETS.length;i++) {
             String type=SHOP_PETS[i];
-            double price=plugin.getConfig().getDouble("pets.prices."+type, petPrice(type));
+            double price=petPrice(type);
             boolean unlocked=unlockedTypes(player).contains(type);
             inv.setItem(slots[i], icon(icons[i], "&d&lSkin "+type.replace('_',' '),
                 List.of("&7Aparência + habilidade: "+abilityDescription(type),
@@ -357,24 +357,24 @@ public final class PetManager implements Listener {
 
     private double petPrice(String type) {
         return switch (type) {
-            case "ZOMBIE" -> 1500000;
-            case "SKELETON" -> 2000000;
-            case "SPIDER" -> 2500000;
-            case "WOLF" -> 3000000;
-            case "FOX" -> 4000000;
-            case "BEE" -> 5000000;
-            case "CREEPER" -> 7000000;
-            case "BLAZE" -> 9000000;
-            case "IRON_GOLEM" -> 12000000;
-            case "ENDERMAN" -> 15000000;
-            default -> 99999999;
+            case "ZOMBIE" -> 2500;
+            case "SKELETON" -> 3500;
+            case "SPIDER" -> 4200;
+            case "WOLF" -> 5000;
+            case "FOX" -> 6500;
+            case "BEE" -> 8000;
+            case "CREEPER" -> 10000;
+            case "BLAZE" -> 12500;
+            case "IRON_GOLEM" -> 18000;
+            case "ENDERMAN" -> 22000;
+            default -> 3000;
         };
     }
 
     private String abilityDescription(String type) {
         return switch (type) {
             case "ZOMBIE" -> "&aRegeneração: recupera vida aos poucos";
-            case "SKELETON" -> "&cVisão de Caçador: visão noturna e pressa";
+            case "SKELETON" -> "&cVisão de Caçador: pressa temporária";
             case "SPIDER" -> "&bAgilidade: velocidade e salto";
             case "WOLF" -> "&cInstinto de Caça: força temporária";
             case "FOX" -> "&eRapidez: velocidade II";
@@ -482,8 +482,9 @@ public final class PetManager implements Listener {
     }
 
     private void registerPet(Player owner, Mob pet) {
-        pet.setAI(false);
-        pet.setAware(false);
+        // A IA nativa precisa ficar ativa: ela permite pathfinding, seguir e atacar monstros.
+        pet.setAI(true);
+        pet.setAware(true);
         pet.setInvulnerable(false);
         pet.setPersistent(true);
         pet.setInvisible(false);
@@ -1189,6 +1190,7 @@ public final class PetManager implements Listener {
 
             if (currentMode.equals("FOLLOW")) {
                 follow(owner, pet);
+                protectOwner(owner, pet, now);
                 drainEnergy(owner, 0.18);
             } else if (currentMode.equals("GUARD")) {
                 follow(owner, pet);
@@ -1225,26 +1227,49 @@ public final class PetManager implements Listener {
 
     private void follow(Player owner, Mob pet) {
         if (owner.getWorld() != pet.getWorld()) return;
-        double distance = pet.getLocation().distance(owner.getLocation());
-        if (distance > 24) {
-            Location safe = owner.getLocation().clone().add(-owner.getLocation().getDirection().getX() * 1.5, 0,
-                -owner.getLocation().getDirection().getZ() * 1.5);
+        Location ownerLoc = owner.getLocation();
+        Vector behind = ownerLoc.getDirection().setY(0);
+        if (behind.lengthSquared() < 0.01) behind = new Vector(0, 0, 1);
+        behind.normalize().multiply(-1.8);
+        Location target = ownerLoc.clone().add(behind).add(0, 0.15, 0);
+        double distance = pet.getLocation().distance(ownerLoc);
+
+        // Só recupera o pet por teleporte quando realmente ficou muito para trás.
+        if (distance > 36) {
+            Location safe = target.clone();
+            safe.setY(ownerLoc.getY());
             if (!dangerAt(safe)) pet.teleport(safe);
             return;
         }
-        if (distance < 2.2) {
+
+        boolean ownerFlying = owner.isFlying() || owner.isGliding();
+        if (ownerFlying) {
+            pet.setGravity(false);
+            Vector flight = target.toVector().subtract(pet.getLocation().toVector());
+            if (flight.lengthSquared() > 0.01) {
+                double speed = Math.min(0.62, 0.18 + flight.length() * 0.045);
+                pet.setVelocity(flight.normalize().multiply(speed));
+                playModel(pet, "airborne", false);
+            } else {
+                pet.setVelocity(pet.getVelocity().multiply(0.45));
+                playModel(pet, "idle", false);
+            }
+            pet.setFallDistance(0);
+            return;
+        }
+
+        pet.setGravity(true);
+        if (distance < 2.6) {
+            pet.getPathfinder().stopPathfinding();
             pet.setVelocity(new Vector(0, Math.max(0, pet.getVelocity().getY()), 0));
             playModel(pet, "idle", false);
             return;
         }
-        Vector direction = owner.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
-        if (direction.lengthSquared() > 0.01) {
-            direction.normalize().multiply(0.30 + Math.min(0.18, upgrade(owner, "explore") * 0.006));
-            if (pet.isOnGround()) direction.setY(0.18);
-            if (!dangerAt(pet.getLocation().clone().add(direction))) {
-                pet.setVelocity(direction);
-                playModel(pet, "walk", false);
-            }
+
+        // O pathfinder desvia de paredes, escadas e obstáculos sem teletransportes constantes.
+        if (!dangerAt(target)) {
+            pet.getPathfinder().moveTo(target, 1.15 + Math.min(0.25, upgrade(owner, "explore") * 0.01));
+            playModel(pet, "walk", false);
         }
     }
 
@@ -1454,7 +1479,17 @@ public final class PetManager implements Listener {
             return;
         }
         Block target = findWorkBlock(pet.getLocation(), mining);
-        if (target == null) return;
+        if (target == null) {
+            pet.getPathfinder().stopPathfinding();
+            return;
+        }
+        double distance = pet.getLocation().distanceSquared(target.getLocation().add(0.5, 0.5, 0.5));
+        if (distance > 6.25) {
+            pet.getPathfinder().moveTo(target.getLocation().add(0.5, 0.5, 0.5), 1.0);
+            playModel(pet, "walk", false);
+            return;
+        }
+        pet.getPathfinder().stopPathfinding();
         BlockBreakEvent event = new BlockBreakEvent(target, owner);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) return;
@@ -1469,10 +1504,10 @@ public final class PetManager implements Listener {
 
     private Block findWorkBlock(Location center, boolean mining) {
         World world = center.getWorld();
-        int radius = 4;
+        int radius = 12;
         Block best = null;
         double bestDistance = Double.MAX_VALUE;
-        for (int x = -radius; x <= radius; x++) for (int y = -2; y <= 2; y++) for (int z = -radius; z <= radius; z++) {
+        for (int x = -radius; x <= radius; x++) for (int y = -4; y <= 4; y++) for (int z = -radius; z <= radius; z++) {
             Block block = world.getBlockAt(center.getBlockX()+x, center.getBlockY()+y, center.getBlockZ()+z);
             String n = block.getType().name();
             boolean match = mining
@@ -1496,19 +1531,27 @@ public final class PetManager implements Listener {
             owner.sendMessage(prefix() + color("&cO companheiro precisa descansar antes de construir."));
             return;
         }
+        // Abrigo 5x5, com piso, paredes de 4 blocos, teto e entrada 2 blocos alta.
+        int required = 96;
         int available = countMaterial(owner, Material.OAK_PLANKS);
-        if (available < 24) {
-            owner.sendMessage(prefix() + color("&cO pet precisa de pelo menos 24 tábuas de carvalho."));
+        if (available < required) {
+            owner.sendMessage(prefix() + color("&cO pet precisa de &f" + required + " &ctábuas de carvalho para construir um abrigo completo."));
             return;
         }
-        Location base = owner.getLocation().getBlock().getLocation().add(2, 0, 2);
+        Vector forward = owner.getLocation().getDirection().setY(0);
+        if (forward.lengthSquared() < 0.01) forward = new Vector(0, 0, 1);
+        forward.normalize();
+        Vector right = new Vector(-forward.getZ(), 0, forward.getX());
+        Location base = owner.getLocation().getBlock().getLocation()
+            .add(right.multiply(3)).add(forward.multiply(3));
         int built = 0;
-        for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) {
-            for (int y = 0; y < 3; y++) {
-                boolean wall = x == 0 || x == 2 || z == 0 || z == 2;
-                boolean roof = y == 2;
-                boolean doorway = x == 1 && z == 0 && y < 2;
-                if (!wall && !roof || doorway) continue;
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
+            for (int y = 0; y <= 4; y++) {
+                boolean floor = y == 0;
+                boolean roof = y == 4;
+                boolean wall = y >= 1 && y <= 3 && (x == 0 || x == 4 || z == 0 || z == 4);
+                boolean doorway = z == 0 && x == 2 && y <= 2;
+                if ((!floor && !roof && !wall) || doorway) continue;
                 Block block = base.getWorld().getBlockAt(base.getBlockX()+x, base.getBlockY()+y, base.getBlockZ()+z);
                 if (!block.getType().isAir() || !claims.canBuildAt(owner, block.getLocation())) continue;
                 block.setType(Material.OAK_PLANKS, false);
@@ -1518,8 +1561,8 @@ public final class PetManager implements Listener {
         }
         if (built > 0) {
             addPetXp(owner, built * 2L);
-            drainEnergy(owner, 20);
-            owner.sendMessage(prefix() + color("&aSeu companheiro construiu parte de um abrigo com &f" + built + " blocos&a."));
+            drainEnergy(owner, 25);
+            owner.sendMessage(prefix() + color("&aSeu companheiro construiu um abrigo ampliado com &f" + built + " blocos&a."));
             emote(getPet(owner), "happy");
         } else owner.sendMessage(prefix() + color("&cNão há espaço livre ou permissão para construir aqui."));
     }
@@ -1575,6 +1618,8 @@ public final class PetManager implements Listener {
 
     private void applyPetAbilities(Player owner, Mob pet, long now) {
         if (owner.getWorld() != pet.getWorld() || owner.getLocation().distanceSquared(pet.getLocation()) > 256) return;
+        CombatManager combat = plugin.getCombatManager();
+        if (combat != null && combat.isInCombat(owner)) return;
         List<String> abilities = isOwner(owner)
             ? List.of("ZOMBIE","SKELETON","SPIDER","WOLF","FOX","BEE","CREEPER","BLAZE","IRON_GOLEM","ENDERMAN","WITHER","WARDEN")
             : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()));
@@ -1588,7 +1633,6 @@ public final class PetManager implements Listener {
                     abilityCooldowns.put(key,now+10000L);
                 }
                 case "SKELETON" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, 220, 0, true, false, true));
                     owner.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 140, 0, true, false, true));
                     abilityCooldowns.put(key,now+16000L);
                 }
@@ -1623,7 +1667,7 @@ public final class PetManager implements Listener {
                     abilityCooldowns.put(key,now+16000L);
                 }
                 case "ENDERMAN" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SLOW_FALLING, 140, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 0, true, false, true));
                     abilityCooldowns.put(key,now+15000L);
                 }
                 case "WITHER" -> {
