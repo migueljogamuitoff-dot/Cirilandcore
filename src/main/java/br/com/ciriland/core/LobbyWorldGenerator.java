@@ -41,6 +41,15 @@ public final class LobbyWorldGenerator implements Listener {
         this.plugin = plugin;
         this.rtpNpcKey = new NamespacedKey(plugin, "lobby_rtp_npc");
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        // Também instala o NPC em lobbies que já existiam antes desta atualização.
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            String[] keys = {"main-lobby", "nether-lobby", "end-lobby"};
+            for (int i = 0; i < keys.length; i++) {
+                String name = plugin.getConfig().getString("worlds." + keys[i], "");
+                World world = Bukkit.getWorld(name);
+                if (world != null) spawnRtpNpc(world, i + 1);
+            }
+        });
     }
 
     public int generateMissing() {
@@ -195,6 +204,9 @@ public final class LobbyWorldGenerator implements Listener {
 
 
     private void spawnRtpNpc(World world, int style) {
+        for (Entity existing : world.getEntities()) {
+            if (existing.getPersistentDataContainer().has(rtpNpcKey, PersistentDataType.BYTE)) return;
+        }
         double y = style == 1 ? 67.0 : (style == 2 ? 65.0 : 66.0);
         Location location = new Location(world, 0.5, y, 0.5, 0f, 0f);
         Villager npc = world.spawn(location, Villager.class);
