@@ -622,6 +622,13 @@ public final class PetManager implements Listener {
         return entity.getPersistentDataContainer().has(petKey, PersistentDataType.STRING);
     }
 
+    // Usa também a chave do dono: skins/modelos que trocam a entidade visual
+    // continuam protegidos mesmo se algum plugin alterar a marca visual do pet.
+    private boolean isOwnedPet(Entity entity) {
+        return entity != null && (isPet(entity)
+            || entity.getPersistentDataContainer().has(ownerKey, PersistentDataType.STRING));
+    }
+
     private String ownerId(Entity entity) {
         return entity.getPersistentDataContainer().get(ownerKey, PersistentDataType.STRING);
     }
@@ -2027,7 +2034,7 @@ public final class PetManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void protectPetDamage(EntityDamageEvent event) {
-        if (!isPet(event.getEntity())) return;
+        if (!isOwnedPet(event.getEntity())) return;
         if (!(event.getEntity() instanceof Mob pet)) return;
         if (event.isCancelled()) return;
         Player owner = ownerOf(pet);
@@ -2064,9 +2071,9 @@ public final class PetManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void preventPetPlayerDamage(EntityDamageByEntityEvent event) {
         Entity damager = event.getDamager();
-        Entity petSource = isPet(damager) ? damager : null;
+        Entity petSource = isOwnedPet(damager) ? damager : null;
         if (petSource == null && damager instanceof Projectile projectile
-            && projectile.getShooter() instanceof Entity shooter && isPet(shooter)) {
+            && projectile.getShooter() instanceof Entity shooter && isOwnedPet(shooter)) {
             petSource = shooter;
         }
         if (petSource != null && event.getEntity() instanceof Player) {
@@ -2076,17 +2083,26 @@ public final class PetManager implements Listener {
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void noPetTargets(EntityTargetEvent event) {
-        if (!isPet(event.getEntity())) return;
+        if (!isOwnedPet(event.getEntity())) return;
         Entity target=event.getTarget();
         Player owner=ownerOf(event.getEntity());
-        if(target!=null&&(!(target instanceof Monster)||isForbidden(target)||target.equals(owner))){
+        if(target instanceof Player || (target!=null&&(!(target instanceof Monster)||isForbidden(target)||target.equals(owner))){
             event.setCancelled(true);
             if(event.getEntity() instanceof Mob mob && mob.getTarget()==target)mob.setTarget(null);
         }
     }
 
     private boolean petProjectile(Entity entity){
-        return entity instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter && isPet(shooter);
+        return entity instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter && isOwnedPet(shooter);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
+    public void absoluteOwnerProtection(EntityDamageByEntityEvent event) {
+        Entity source=event.getDamager();
+        if(source instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter)source=shooter;
+        if(!isOwnedPet(source)||!(event.getEntity() instanceof Player victim))return;
+        String raw=ownerId(source);
+        if(raw!=null&&raw.equals(victim.getUniqueId().toString()))event.setCancelled(true);
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
