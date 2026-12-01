@@ -30,6 +30,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 public final class ClaimsManager implements Listener {
     private final CirilandCore plugin;
@@ -37,6 +39,7 @@ public final class ClaimsManager implements Listener {
     private final YamlConfiguration data;
     private final Map<UUID, Location> pos1 = new HashMap<>();
     private final Map<UUID, Location> pos2 = new HashMap<>();
+    private final Map<UUID, BukkitTask> previewTasks = new HashMap<>();
     private final NamespacedKey shovelKey;
 
     public ClaimsManager(CirilandCore plugin) {
@@ -91,48 +94,121 @@ public final class ClaimsManager implements Listener {
 
     @EventHandler
     public void select(PlayerInteractEvent e) {
-        if (e.getHand() != EquipmentSlot.HAND || !isProtectionShovel(e.getItem())) return;
+        if (e.getHand() != EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
-        markProtectionShovel(e.getItem());
+        ItemStack held = p.getInventory().getItemInMainHand();
+        if (!isProtectionShovel(held)) return;
         if (e.getAction() != Action.LEFT_CLICK_BLOCK && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+
         e.setCancelled(true);
         if (!isSurvival(p.getWorld())) {
-            p.sendMessage(msg("&cA pá só funciona no Survival principal."));
+            p.sendMessage(msg("&cA pá de proteção só funciona no Survival principal."));
             return;
         }
         Block clicked = e.getClickedBlock();
         if (clicked == null) return;
         Location point = clicked.getLocation();
+
         if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
             pos1.put(p.getUniqueId(), point);
-            p.sendMessage(msg("&aPonto 1 selecionado: &f" + coords(point)));
+            p.sendMessage(msg("&a&lPONTO 1 &7marcado em &f" + coords(point)));
         } else {
             pos2.put(p.getUniqueId(), point);
-            p.sendMessage(msg("&bPonto 2 selecionado: &f" + coords(point)));
+            p.sendMessage(msg("&b&lPONTO 2 &7marcado em &f" + coords(point)));
         }
-        showSelection(p);
+        refreshPreview(p);
+    }
+
+    private void refreshPreview(Player player) {
+        UUID id = player.getUniqueId();
+        BukkitTask old = previewTasks.remove(id);
+        if (old != null) old.cancel();
+
+        BukkitTask task = Bukkit.getScheduler().runTaskTimer(plugin, new Runnable() {
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    BukkitTask current = previewTasks.remove(id);
+                    if (current != null) current.cancel();
+                    return;
+                }
+                Location a = pos1.get(id), b = pos2.get(id);
+                if (a == null && b == null) {
+                    BukkitTask current = previewTasks.remove(id);
+                    if (current != null) current.cancel();
+                    return;
+                }
+                showSelection(player);
+            }
+        }, 0L, 10L);
+        previewTasks.put(id, task);
     }
 
     private void showSelection(Player p) {
-        Location a = pos1.get(p.getUniqueId()), b = pos2.get(p.getUniqueId());
-        if (a == null || b == null || a.getWorld() == null || !a.getWorld().equals(b.getWorld())) return;
-        int minX = Math.min(a.getBlockX(), b.getBlockX()), maxX = Math.max(a.getBlockX(), b.getBlockX());
-        int minZ = Math.min(a.getBlockZ(), b.getBlockZ()), maxZ = Math.max(a.getBlockZ(), b.getBlockZ());
-        int y = Math.max(a.getBlockY(), b.getBlockY()) + 1;
-        for (int x = minX; x <= maxX; x += Math.max(1, (maxX-minX)/24)) {
-            particle(p, a.getWorld(), x + .5, y, minZ + .5);
-            particle(p, a.getWorld(), x + .5, y, maxZ + .5);
+        Location a = pos1.get(p.getUniqueId());
+        Location b = pos2.get(p.getUniqueId());
+        if (a == null && b == null) return;
+
+        double minX, maxX, minZ, maxZ;
+        if (a != null && b != null && a.getWorld() != null && a.getWorld().equals(b.getWorld())) {
+            minX = Math.min(a.getBlockX(), b.getBlockX());
+            maxX = Math.max(a.getBlockX(), b.getBlockX()) + 1.0;
+            minZ = Math.min(a.getBlockZ(), b.getBlockZ());
+            maxZ = Math.max(a.getBlockZ(), b.getBlockZ()) + 1.0;
+        } else {
+            Location point = a != null ? a : b;
+            minX = point.getBlockX() - 1.0;
+            maxX = point.getBlockX() + 2.0;
+            minZ = point.getBlockZ() - 1.0;
+            maxZ = point.getBlockZ() + 2.0;
         }
-        for (int z = minZ; z <= maxZ; z += Math.max(1, (maxZ-minZ)/24)) {
-            particle(p, a.getWorld(), minX + .5, y, z + .5);
-            particle(p, a.getWorld(), maxX + .5, y, z + .5);
+
+        World world = (a != null ? a : b).getWorld();
+        if (world == null || !world.equals(p.getWorld())) return;
+        double y = p.getLocation().getY() + 0.25;
+
+        drawEdge(p, world, minX, minZ, maxX, minZ, y);
+        drawEdge(p, world, maxX, minZ, maxX, maxZ, y);
+        drawEdge(p, world, maxX, maxZ, minX, maxZ, y);
+        drawEdge(p, world, minX, maxZ, minX, minZ, y);
+
+        // Quatro pilares curtos destacam os cantos sem encher o servidor de partículas.
+        double[][] corners = {{minX,minZ},{maxX,minZ},{maxX,maxZ},{minX,maxZ}};
+        for (double[] corner : corners) {
+            for (double dy = -1.0; dy <= 1.5; dy += 0.5) {
+                particle(p, world, corner[0], y + dy, corner[1]);
+            }
         }
-        long area = (long)(maxX-minX+1)*(maxZ-minZ+1);
-        p.sendMessage(msg("&7Área selecionada: &f" + area + " blocos &8| &e/terreno criar"));
+
+        if (a != null && b == null) {
+            p.sendActionBar(color("&aPonto 1 marcado &8• &fAgora clique com o direito no segundo canto"));
+        } else if (a != null && b != null) {
+            long area = (long)(Math.abs(a.getBlockX() - b.getBlockX()) + 1)
+                * (Math.abs(a.getBlockZ() - b.getBlockZ()) + 1);
+            p.sendActionBar(color("&dÁrea selecionada: &f" + area + " blocos &8• &e/terreno criar"));
+        }
+    }
+
+    private void drawEdge(Player p, World world, double x1, double z1, double x2, double z2, double y) {
+        double distance = Math.max(Math.abs(x2 - x1), Math.abs(z2 - z1));
+        int steps = Math.max(1, Math.min(100, (int)Math.ceil(distance * 2.0)));
+        for (int i = 0; i <= steps; i++) {
+            double t = i / (double) steps;
+            particle(p, world, x1 + (x2 - x1) * t, y, z1 + (z2 - z1) * t);
+        }
     }
 
     private void particle(Player p, World w, double x, double y, double z) {
         p.spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, new Location(w, x, y, z), 1, 0, 0, 0, 0);
+    }
+
+    @EventHandler
+    public void onSelectionQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        BukkitTask task = previewTasks.remove(id);
+        if (task != null) task.cancel();
+        pos1.remove(id);
+        pos2.remove(id);
     }
 
     private void create(Player p) {
@@ -169,6 +245,8 @@ public final class ClaimsManager implements Listener {
         data.set(path+".members", List.of());
         if (!save()) { data.set(path, null); p.sendMessage(msg("&cErro ao salvar o terreno. Tente novamente.")); return; }
         pos1.remove(p.getUniqueId()); pos2.remove(p.getUniqueId());
+        BukkitTask preview = previewTasks.remove(p.getUniqueId());
+        if (preview != null) preview.cancel();
         p.sendMessage(msg("&a&lTERRENO CRIADO! &7Sua área está protegida."));
         p.sendMessage(msg("&7Tamanho: &f"+(maxX-minX+1)+" x "+(maxZ-minZ+1)+" &8| &7Área: &f"+area));
     }
