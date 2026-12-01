@@ -78,13 +78,29 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 - VIP e SuperVIP podem voar apenas no Survival, dentro do próprio terreno ou de um terreno compartilhado com eles. O voo é desligado ao sair da área ou entrar no Nether/End. O proprietário Cirilo01 (ou jogador com permissão de Dono/Admin) tem bypass de voo em qualquer mundo.
 - /loja separa os itens por categorias e ordena equipamentos por família/nível. Ovos, ovos de invocação, Beacon e Elytra permanecem fora da loja.
 
-## Pets e progressão
+## Pets por rank e loja
 
-O sistema de pets oferece comandos de comportamento, equipamento, upgrades, combate controlado, mineração, madeira, construção simples, energia/fadiga e reação à agressão repetida do próprio dono. Os pets não selecionam jogadores ou chefes como alvos; o sistema limita o dano recebido e bloqueia dano de pet contra jogadores, com exceção da defesa não letal contra o próprio dono quando o pet está irritado.
+O comando `/pet` abre o companheiro desbloqueado ou a loja. Pet não é entregue gratuitamente a todo jogador: espécies básicas são compradas com moedas do servidor pelo menu `/pet loja`.
 
-A IA é baseada em regras e verificações do mundo, não uma inteligência geral que conhece automaticamente todas as mecânicas. O ataque aéreo de clava é uma simulação de salto e mergulho; não reproduz perfeitamente a pilotagem de elytra de um jogador.
+| Acesso | Companheiro | Habilidade extra |
+|---|---|---|
+| Compra com moedas | Mini Zombie | Regeneração periódica |
+| Compra com moedas | Mini Skeleton | Força temporária |
+| Compra com moedas | Mini Spider | Velocidade e salto |
+| Compra com moedas | Mini Wolf | Instinto de caça: força |
+| Compra com moedas | Mini Fox | Velocidade II |
+| Compra com moedas | Mini Bee | Cura periódica |
+| Compra com moedas | Mini Creeper | Pulso explosivo contra monstros comuns |
+| Compra com moedas | Mini Blaze | Resistência ao fogo |
+| Compra com moedas | Mini Iron Golem | Resistência a dano |
+| Compra com moedas | Mini Enderman | Queda lenta |
+| VIP | Mini Wither Boss | Pulso da Decadência e resistência |
+| SuperVIP | Mini Warden | Pulso Sônico e resistência reforçada |
+| Dono (Cirilo01) | Menu de formas | Todas as habilidades extras simultaneamente |
 
-O painel /jobs evolui Mineração, Combate, Lenhador, Pesca e Agricultura. O nível geral desbloqueia tags. As tags usam equipes de scoreboard para aparecer sobre o nome.
+Todos os modelos são mini por padrão. O SuperVIP pode ajustar somente o tamanho do Mini Warden entre 0.35x e 1.5x. O dono pode escolher a forma visual no menu `/pet formas`, trocar para zombie ou outra forma listada e manter todas as habilidades; também pode ajustar a escala de 0.0625x até 16x, faixa nativa do atributo de escala do Minecraft.
+
+Comandos: `/pet`, `/pet loja`, `/pet tipo <espécie>`, `/pet tamanho <valor>`, `/pet skin <nick>`, `/pet guardar`, `/pet equipar`, `/pet upgrade`.
 
 ### Visual 3D opcional (BetterModel)
 
