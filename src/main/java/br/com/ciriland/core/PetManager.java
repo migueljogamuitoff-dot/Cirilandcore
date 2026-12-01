@@ -98,6 +98,7 @@ public final class PetManager implements Listener {
     private static final String ACTIONS = color("&8✦ &5THE WORLD SMP &8- &dOrdens");
     private static final String EQUIP = color("&8✦ &5THE WORLD SMP &8- &eInventário do Companheiro");
     private static final String PET_RESOURCES = color("&8✦ &5THE WORLD SMP &8- &bEscolher Recursos");
+    private static final String PET_QUANTITY = color("&8✦ &5THE WORLD SMP &8- &eQuantidade da Expedição");
     private static final String UPGRADES = color("&8✦ &5THE WORLD SMP &8- &bUpgrades");
     private static final String COSMETICS = color("&8✦ &5THE WORLD SMP &8- &dPersonalização");
     private static final String PET_STORE = color("&8✦ &5THE WORLD SMP &8- &aLoja de Pets");
@@ -796,6 +797,24 @@ public final class PetManager implements Listener {
         frame(inv);player.openInventory(inv);
     }
 
+    private void openPetQuantity(Player player) {
+        Inventory inv=Bukkit.createInventory(null,45,PET_QUANTITY);
+        String target=data.getString(path(player,"pending-work-target"),"IRON_ORE");
+        inv.setItem(4,icon(Material.COMPASS,"&e&lMETA DA EXPEDIÇÃO",
+            List.of("&7Recurso: &f"+target,"&7O pet para quando atingir a meta","&7TODOS = preencher a mochila do pet"),"HEADER"));
+        int[] amounts={16,64,256,512,1024,-1};int[] slots={10,12,14,16,31,33};
+        for(int i=0;i<amounts.length;i++){
+            int amount=amounts[i];String label=amount<0?"Mochila cheia":amount+" unidades";
+            inv.setItem(slots[i],icon(amount<0?Material.CHEST:Material.CHEST_MINECART,
+                amount<0?"&dTODOS (limite da mochila)":"&a"+label,
+                List.of("&7Quantidade desejada: &f"+(amount<0?"capacidade total":amount),"&eClique para iniciar a expedição"),
+                "AMOUNT:"+amount+":START"));
+        }
+        inv.setItem(40,icon(Material.ARROW,"&eVoltar",List.of(),"BACK_RESOURCES"));
+        inv.setItem(44,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
+        frame(inv);player.openInventory(inv);
+    }
+
     private void openEquipment(Player player) {
         Inventory inv=Bukkit.createInventory(null,54,EQUIP);
         List<ItemStack> bag=petBag(player);
@@ -957,11 +976,36 @@ public final class PetManager implements Listener {
             .findFirst().orElse("");
 
         if (title.equals(PET_RESOURCES)) {
+            event.setCancelled(true);
+            if(raw<0||raw>=event.getView().getTopInventory().getSize())return;
             if(action.equals("BACK_ACTIONS")){openActions(player);return;}
             if(action.startsWith("RESOURCE:")){
                 String[] parts=action.substring(9).split(":",2);
-                if(parts.length==2){data.set(path(player,"work-target"),parts[1]);setMode(player,parts[0]);openActions(player);return;}
+                if(parts.length==2){data.set(path(player,"pending-work-mode"),parts[0]);data.set(path(player,"pending-work-target"),parts[1]);openPetQuantity(player);}
+                return;
             }
+            if(action.equals("CLOSE"))player.closeInventory();
+            return;
+        }
+        if (title.equals(PET_QUANTITY)) {
+            event.setCancelled(true);
+            if(raw<0||raw>=event.getView().getTopInventory().getSize())return;
+            if(action.startsWith("AMOUNT:")){
+                String[] parts=action.substring(7).split(":",2);
+                if(parts.length==2){
+                    String mode=data.getString(path(player,"pending-work-mode"),"MINING");
+                    String target=data.getString(path(player,"pending-work-target"),"IRON_ORE");
+                    int amount=Integer.parseInt(parts[0]);
+                    data.set(path(player,"work-target"),target);data.set(path(player,"work-amount"),amount);
+                    data.set(path(player,"work-collected"),0);data.set(path(player,"mode"),mode);
+                    workTargets.remove(player.getUniqueId());caveTargets.remove(player.getUniqueId());
+                    workScanAt.put(player.getUniqueId(),0L);caveScanAt.put(player.getUniqueId(),0L);
+                    save();player.closeInventory();
+                    player.sendMessage(prefix()+color("&aExpedição iniciada! &7Meta: &e"+(amount<0?"mochila cheia":amount+" unidades")+" &7de &f"+target+"&7."));
+                }
+                return;
+            }
+            if(action.equals("BACK_RESOURCES")){openResourceMenu(player);return;}
             if(action.equals("CLOSE"))player.closeInventory();
             return;
         }
@@ -1202,6 +1246,18 @@ public final class PetManager implements Listener {
     private void refreshGear(Player player,Inventory inv){
         inv.clear();List<ItemStack> bag=petBag(player);for(int i=0;i<Math.min(45,bag.size());i++)inv.setItem(i,bag.get(i).clone());
     }
+    private int countCollected(Player owner,String selected){
+        int total=0;Material wanted=Material.matchMaterial(selected);
+        for(ItemStack item:petBag(owner)){
+            if(item==null||item.getType().isAir())continue;
+            boolean match=wanted!=null?item.getType()==wanted
+                :selected.equals("ORES")?item.getType().name().endsWith("_ORE")
+                :selected.equals("WOOD")?(item.getType().name().endsWith("_LOG")||item.getType().name().endsWith("_STEM")):false;
+            if(match)total+=item.getAmount();
+        }
+        return total;
+    }
+
     private void storePetItem(Player owner, ItemStack incoming) {
         if(incoming==null||incoming.getType().isAir())return;
         List<ItemStack> bag=petBag(owner);
@@ -1848,6 +1904,17 @@ public final class PetManager implements Listener {
         }
 
         String selected = data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG");
+        int requested=data.getInt(path(owner,"work-amount"),64);
+        int collected=countCollected(owner,selected);
+        data.set(path(owner,"work-collected"),collected);
+        if(requested>=0&&collected>=requested){
+            data.set(path(owner,"mode"),"FOLLOW");workTargets.remove(id);caveTargets.remove(id);save();
+            owner.sendMessage(prefix()+color("&aExpedição concluída! &7Coletados: &e"+collected+" &7de &f"+selected+"&7."));return;
+        }
+        if(requested<0&&petBag(owner).size()>=45){
+            data.set(path(owner,"mode"),"FOLLOW");workTargets.remove(id);caveTargets.remove(id);save();
+            owner.sendMessage(prefix()+color("&aMochila cheia! Expedição concluída."));return;
+        }
         Location saved = workTargets.get(id);
         Block target = saved == null ? null : saved.getBlock();
         if (target != null && (!isWorkTarget(target, selected) || !target.getChunk().isLoaded())) {
@@ -1900,6 +1967,11 @@ public final class PetManager implements Listener {
 
         double distance = pet.getLocation().distanceSquared(approach);
         if (distance > 2.25) {
+            // Dono e mãe recebem deslocamento especial até alvos já encontrados.
+            if(isOwner(owner)&&distance>4096&&approach.getChunk().isLoaded()
+                &&!dangerAt(approach)&&claims.canBuildAt(owner,target.getLocation())){
+                pet.teleport(approach.clone().add(0,0.1,0));return;
+            }
             pet.getPathfinder().moveTo(approach, 1.10 + intelligence(owner) * 0.035);
             Vector travel = approach.toVector().subtract(pet.getLocation().toVector()).setY(0);
             if (travel.lengthSquared() > 0.01) {
@@ -1941,8 +2013,10 @@ public final class PetManager implements Listener {
 
         workTargets.remove(id);
         workScanAt.put(id, 0L);
-        cooldowns.put(id, now + Math.max(700L,
-            3600L - upgrade(owner, mining ? "mining" : "wood") * 125L - intelligence(owner) * 150L));
+        long rarityDelay=selected.contains("DIAMOND")||selected.contains("ANCIENT")?9000L
+            :selected.contains("GOLD")||selected.contains("EMERALD")?5500L
+            :selected.contains("IRON")||selected.contains("COPPER")?3200L:1800L;
+        cooldowns.put(id,now+Math.max(700L,rarityDelay-upgrade(owner,mining?"mining":"wood")*100L-intelligence(owner)*120L));
         drainEnergy(owner, 3.5);
         addPetXp(owner, 9 + intelligence(owner));
         emote(pet, "work");
