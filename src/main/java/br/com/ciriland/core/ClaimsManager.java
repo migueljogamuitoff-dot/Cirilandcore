@@ -99,7 +99,12 @@ public final class ClaimsManager implements Listener {
             case "nome" -> renameClaim(p, args);
             case "redimensionar" -> beginResize(p);
             case "confirmar-redimensionar" -> confirmResize(p);
-            case "deletar", "apagar" -> delete(p);
+            case "deletar", "apagar" -> {
+                String claimId = findClaim(p.getLocation());
+                if (claimId == null || !isClaimOwner(p, claimId))
+                    p.sendMessage(msg("&cVocê precisa estar dentro do seu próprio terreno."));
+                else confirmDelete(p, claimId);
+            }
             case "info" -> info(p);
             case "convidar" -> invite(p, args);
             case "aceitar" -> accept(p);
@@ -300,8 +305,9 @@ public final class ClaimsManager implements Listener {
 
     private void create(Player p) {
         if (!isSurvival(p.getWorld())) { p.sendMessage(msg("&cTerrenos só podem ser criados no Survival.")); return; }
+        int ownedBefore = ownedClaims(p).size();
         int maxClaims = plugin.getConfig().getInt("claims.max-claims-per-player", 2);
-        if (ownedClaims(p).size() >= maxClaims) {
+        if (ownedBefore >= maxClaims) {
             p.sendMessage(msg("&cVocê já possui o limite de &f" + maxClaims + " &cterrenos."));
             return;
         }
@@ -335,7 +341,7 @@ public final class ClaimsManager implements Listener {
         data.set(path+".minX",minX); data.set(path+".maxX",maxX);
         data.set(path+".minZ",minZ); data.set(path+".maxZ",maxZ);
         data.set(path+".members", List.of());
-        data.set(path+".name", "Terreno " + (ownedClaims(p).size() + 1));
+        data.set(path+".name", "Terreno " + (ownedBefore + 1));
         data.set(path+".max-area", maxArea);
         data.set(path+".minY", Math.max(a.getWorld().getMinHeight(), Math.min(a.getBlockY(), b.getBlockY())));
         data.set(path+".maxY", Math.min(255, a.getWorld().getMaxHeight() - 1));
@@ -650,6 +656,11 @@ public final class ClaimsManager implements Listener {
         int minX=Math.min(a.getBlockX(),b.getBlockX()),maxX=Math.max(a.getBlockX(),b.getBlockX());
         int minZ=Math.min(a.getBlockZ(),b.getBlockZ()),maxZ=Math.max(a.getBlockZ(),b.getBlockZ());
         long area=(long)(maxX-minX+1)*(maxZ-minZ+1);
+        int minimumArea = plugin.getConfig().getInt("claims.min-area", 25);
+        if (area < minimumArea) {
+            p.sendMessage(msg("&cA nova área precisa ter pelo menos &f" + minimumArea + " blocos."));
+            return;
+        }
         if(area>data.getInt("claims."+id+".max-area",plugin.getConfig().getInt("claims.max-area",1000))){p.sendMessage(msg("&cÁrea maior que sua expansão disponível."));return;}
         var section=data.getConfigurationSection("claims");
         if(section!=null)for(String other:section.getKeys(false)){
