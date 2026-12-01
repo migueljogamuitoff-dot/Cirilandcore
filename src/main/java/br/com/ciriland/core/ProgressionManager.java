@@ -336,7 +336,49 @@ public final class ProgressionManager implements Listener {
 
     private void incrementStat(Player player, String key, long amount) {
         String path = "players." + player.getUniqueId() + ".stats." + key;
-        data.set(path, data.getLong(path, 0L) + amount);
+        long before = data.getLong(path, 0L);
+        long after = before + amount;
+        data.set(path, after);
+        save();
+        if (key.equals("blocks-broken")) {
+            notifyStatTag(player, "MINERADOR", before, after, 100);
+            notifyStatTag(player, "CONSTRUTOR", before, after, 500);
+        } else if (key.equals("mobs-killed")) {
+            notifyStatTag(player, "CACADOR", before, after, 100);
+            notifyStatTag(player, "EXTERMINADOR", before, after, 500);
+        } else if (key.equals("bosses-killed")) {
+            notifyStatTag(player, "MATADOR_BOSS", before, after, 1);
+            notifyStatTag(player, "LENDARIO_BOSS", before, after, 10);
+        } else if (key.equals("fish-caught")) {
+            notifyStatTag(player, "PESCADOR", before, after, 100);
+        } else if (key.equals("crops-harvested")) {
+            notifyStatTag(player, "AGRICULTOR", before, after, 250);
+        }
+    }
+
+    private void notifyStatTag(Player player, String tag, long before, long after, long required) {
+        String notified = path(player, "tag-notified." + tag);
+        if (before < required && after >= required && !data.getBoolean(notified, false)) {
+            data.set(notified, true);
+            save();
+            player.sendMessage(prefix() + color("&d&lNOVA TAG DESBLOQUEADA! &f" + tag
+                + " &7- abra &f/tags &7para equipar."));
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
+        }
+    }
+
+    private void notifyLevelTags(Player player, int before, int after) {
+        int[] levels = {5, 15, 25, 40, 60};
+        String[] tags = {"AVENTUREIRO", "EXPLORADOR", "MESTRE", "LENDA", "IMORTAL"};
+        for (int i = 0; i < levels.length; i++) {
+            String notified = path(player, "tag-notified." + tags[i]);
+            if (before < levels[i] && after >= levels[i] && !data.getBoolean(notified, false)) {
+                data.set(notified, true);
+                player.sendMessage(prefix() + color("&d&lNOVA TAG DESBLOQUEADA! &f" + tags[i]
+                    + " &7- abra &f/tags &7para equipar."));
+                player.playSound(player.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
+            }
+        }
         save();
     }
 
@@ -345,12 +387,15 @@ public final class ProgressionManager implements Listener {
         String p = "players." + id + ".skills." + skill;
         long before = data.getLong(p + ".xp", 0);
         int oldLevel = calculateLevel(before);
+        int oldOverallLevel = overallLevel(id);
         data.set(p + ".xp", before + amount);
         long after = before + amount;
         int newLevel = calculateLevel(after);
         String overallPath = "players." + id + ".overall-xp";
         data.set(overallPath, data.getLong(overallPath, 0) + amount);
+        int newOverallLevel = overallLevel(id);
         save();
+        notifyLevelTags(player, oldOverallLevel, newOverallLevel);
         if (newLevel > oldLevel) {
             player.sendMessage(prefix() + color("&a&lLEVEL UP! &f" + label(skill) + " &7agora está no nível &e" + newLevel));
             player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.3f);
