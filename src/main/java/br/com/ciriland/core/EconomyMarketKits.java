@@ -659,19 +659,19 @@ public final class EconomyMarketKits implements Listener {
                 giveKitEnchanted(p, kit, Material.STONE_SWORD, 1, "sharpness:1", "unbreaking:1");
                 giveKitEnchanted(p, kit, Material.IRON_PICKAXE, 1, "efficiency:1", "unbreaking:1");
                 giveKitEnchanted(p, kit, Material.IRON_AXE, 1, "efficiency:1", "unbreaking:1");
-                giveKitItem(p, Material.BREAD, 24);
-                giveKitItem(p, Material.COOKED_BEEF, 16);
+                giveKitItem(p, Material.BREAD, 24, kit);
+                giveKitItem(p, Material.COOKED_BEEF, 16, kit);
             }
-            case "comida" -> { giveKitItem(p, Material.COOKED_BEEF, 32); giveKitItem(p, Material.GOLDEN_CARROT, 16); }
+            case "comida" -> { giveKitItem(p, Material.COOKED_BEEF, 32, kit); giveKitItem(p, Material.GOLDEN_CARROT, 16, kit); }
             case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
             case "vip" -> {
                 giveArmor(p, kit, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
                 giveKitEnchanted(p, kit, Material.DIAMOND_SWORD, 1, "sharpness:3", "unbreaking:2", "fire_aspect:1", "looting:2");
                 giveKitEnchanted(p, kit, Material.DIAMOND_PICKAXE, 1, "efficiency:3", "unbreaking:2", "fortune:2");
                 giveKitEnchanted(p, kit, Material.DIAMOND_AXE, 1, "efficiency:3", "unbreaking:2");
-                giveKitItem(p, Material.GOLDEN_APPLE, 8);
-                giveKitItem(p, Material.ENDER_PEARL, 8);
-                giveKitItem(p, Material.TOTEM_OF_UNDYING, 1);
+                giveKitItem(p, Material.GOLDEN_APPLE, 8, kit);
+                giveKitItem(p, Material.ENDER_PEARL, 8, kit);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 1, kit);
             }
             case "supervip" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
@@ -680,10 +680,10 @@ public final class EconomyMarketKits implements Listener {
                 giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:5", "unbreaking:3", "mending:1");
                 giveKitEnchanted(p, kit, Material.MACE, 1, "density:4", "wind_burst:2", "unbreaking:3", "mending:1");
                 giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:5", "loyalty:3", "channeling:1", "unbreaking:3", "mending:1");
-                giveKitItem(p, Material.SHULKER_BOX, 1);
-                giveKitItem(p, Material.TOTEM_OF_UNDYING, 2);
-                giveKitItem(p, Material.GOLDEN_APPLE, 16);
-                giveKitItem(p, Material.ENDER_PEARL, 16);
+                giveKitItem(p, Material.SHULKER_BOX, 1, kit);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 2, kit);
+                giveKitItem(p, Material.GOLDEN_APPLE, 16, kit);
+                giveKitItem(p, Material.ENDER_PEARL, 16, kit);
             }
             case "dono" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
@@ -697,13 +697,13 @@ public final class EconomyMarketKits implements Listener {
                 giveKitEnchanted(p, kit, Material.BOW, 1, "power:7", "punch:3", "flame:1", "infinity:1", "unbreaking:5");
                 giveKitEnchanted(p, kit, Material.CROSSBOW, 1, "quick_charge:4", "multishot:1", "piercing:6", "unbreaking:5", "mending:1");
                 giveKitEnchanted(p, kit, Material.ELYTRA, 1, "unbreaking:5", "mending:1");
-                giveKitItem(p, Material.SHULKER_BOX, 3);
-                giveKitItem(p, Material.TOTEM_OF_UNDYING, 8);
-                giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 16);
-                giveKitItem(p, Material.GOLDEN_APPLE, 32);
-                giveKitItem(p, Material.ENDER_PEARL, 32);
-                giveKitItem(p, Material.NETHERITE_BLOCK, 8);
-                giveKitItem(p, Material.BEACON, 2);
+                giveKitItem(p, Material.SHULKER_BOX, 3, kit);
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 8, kit);
+                giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 16, kit);
+                giveKitItem(p, Material.GOLDEN_APPLE, 32, kit);
+                giveKitItem(p, Material.ENDER_PEARL, 32, kit);
+                giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
+                giveKitItem(p, Material.BEACON, 2, kit);
             }
         }
         economy.set(cooldownPath, now + cooldown);
