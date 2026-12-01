@@ -716,8 +716,19 @@ public final class RentalManager implements Listener {
         String path="item-listings."+id;
         if (!data.getBoolean(path+".active",false) || !owner.getUniqueId().toString().equals(data.getString(path+".owner"))) return;
         ItemStack item=data.getItemStack(path+".item");
+        String ownerId = data.getString(path+".owner");
+        String ownerName = data.getString(path+".owner-name", owner.getName());
+        double rate = data.getDouble(path+".rate", 1);
         data.set(path,null);
-        if (!save()) { owner.sendMessage(msg("&cNão foi possível cancelar o anúncio.")); return; }
+        if (!save()) {
+            data.set(path+".active", true);
+            data.set(path+".owner", ownerId);
+            data.set(path+".owner-name", ownerName);
+            data.set(path+".rate", rate);
+            data.set(path+".item", item);
+            owner.sendMessage(msg("&cNão foi possível cancelar o anúncio."));
+            return;
+        }
         if (item!=null) {
             Map<Integer,ItemStack> overflow=owner.getInventory().addItem(item);
             for (ItemStack extra:overflow.values()) owner.getWorld().dropItemNaturally(owner.getLocation(),extra);
@@ -731,6 +742,11 @@ public final class RentalManager implements Listener {
         if (!data.getBoolean(path+".active",false) || !owner.getUniqueId().toString().equals(data.getString(path+".owner"))) return;
         data.set(path,null);
         if (save()) owner.sendMessage(msg("&aAnúncio de propriedade removido."));
+        else {
+            data.set(path+".active", true);
+            data.set(path+".owner", owner.getUniqueId().toString());
+            owner.sendMessage(msg("&cNão foi possível remover o anúncio."));
+        }
         openMine(owner);
     }
 
