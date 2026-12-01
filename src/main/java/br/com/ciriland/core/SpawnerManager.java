@@ -382,7 +382,7 @@ public final class SpawnerManager implements Listener {
                 EntityType nextType=entityType(type);
                 Location safe=findSpawnLocation(sp,nextType);if(safe==null)return;
                 Entity next;
-                try{next=sp.getWorld().spawnEntity(safe,nextType,CreatureSpawnEvent.SpawnReason.SPAWNER);}
+                try{next=sp.getWorld().spawnEntity(safe,nextType,CreatureSpawnEvent.SpawnReason.CUSTOM);}
                 catch(RuntimeException ex){plugin.getLogger().warning("Falha ao repor criatura do spawner "+id+": "+ex.getMessage());return;}
                 if(next instanceof LivingEntity mob){tagMob(mob,id,remaining);}else next.remove();
                 save();
@@ -557,7 +557,7 @@ public final class SpawnerManager implements Listener {
             if(spawn==null)continue;
             Entity entity;
             try{
-                entity=at.getWorld().spawnEntity(spawn,entityType,CreatureSpawnEvent.SpawnReason.SPAWNER);
+                entity=at.getWorld().spawnEntity(spawn,entityType,CreatureSpawnEvent.SpawnReason.CUSTOM);
             }catch(RuntimeException ex){
                 plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());
                 continue;
