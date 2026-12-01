@@ -26,9 +26,9 @@ public final class EconomyMarketKits implements Listener {
     private final CirilandCore plugin;
     private final File economyFile, marketFile;
     private YamlConfiguration economy, market;
-    private static final String SHOP = color("&8✦ &5Ciriland &8- &dLoja");
-    private static final String MARKET = color("&8✦ &5Ciriland &8- &dMercado");
-    private static final String KIT_TITLE = color("&8✦ &5Ciriland &8- &dCentral de Kits");
+    private static final String SHOP = color("&8✦ &5The World SMP &8- &dLoja");
+    private static final String MARKET = color("&8✦ &5The World SMP &8- &dMercado");
+    private static final String KIT_TITLE = color("&8✦ &5The World SMP &8- &dCentral de Kits");
     private final NamespacedKey claimShovelKey;
     private static final String TAG = color("&0CIRILAND_");
 
@@ -139,7 +139,7 @@ public final class EconomyMarketKits implements Listener {
             if (slot >= 53) break;
         }
         decorateFrame(inv);
-        inv.setItem(4, named(Material.NETHER_STAR, "&d&lLOJA CIRILAND", List.of("&7Compre itens usando suas moedas")));
+        inv.setItem(4, named(Material.NETHER_STAR, "&d&lTHE WORLD SMP", List.of("&7Compre itens usando suas moedas")));
         inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Clique para fechar a loja")));
         p.openInventory(inv);
     }
@@ -359,7 +359,7 @@ public final class EconomyMarketKits implements Listener {
         ItemMeta meta = shovel.getItemMeta();
         meta.setDisplayName(color("&b&lPÁ DE PROTEÇÃO"));
         meta.setLore(List.of(
-            color("&8CIRILAND • FERRAMENTA DE TERRENO"),
+            color("&8THE WORLD SMP • FERRAMENTA DE TERRENO"),
             color("&7Clique esquerdo: &fmarcar Ponto 1"),
             color("&7Clique direito: &fmarcar Ponto 2"),
             color("&eDepois use &f/terreno criar"),
