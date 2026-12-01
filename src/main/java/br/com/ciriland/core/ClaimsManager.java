@@ -21,6 +21,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -602,7 +603,19 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void explosion(EntityExplodeEvent e) {
-        if (isSurvival(e.getLocation().getWorld())) e.blockList().removeIf(b -> { String id=findClaim(b.getLocation()); return id!=null && data.getBoolean("claims."+id+".disable-explosions",false); });
+        if (isSurvival(e.getLocation().getWorld())) e.blockList().removeIf(b -> {
+            String id = findClaim(b.getLocation());
+            return id != null && data.getBoolean("claims." + id + ".disable-explosions", false);
+        });
+    }
+
+    @EventHandler(ignoreCancelled=true)
+    public void blockExplosion(BlockExplodeEvent e) {
+        if (!isSurvival(e.getBlock().getWorld())) return;
+        e.blockList().removeIf(b -> {
+            String id = findClaim(b.getLocation());
+            return id != null && data.getBoolean("claims." + id + ".disable-explosions", false);
+        });
     }
 
 
