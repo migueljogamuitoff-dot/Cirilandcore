@@ -80,6 +80,10 @@ public final class CirilandScoreboard implements Listener {
     }
 
     private String rankOf(Player player) {
+        if (player.getName().equalsIgnoreCase("Cirilo01")) return "&dDono &c/ Admin";
+        if (player.hasPermission("ciriland.rank.dono")
+            && (player.hasPermission("ciriland.rank.admin") || player.hasPermission("ciriland.admin")))
+            return "&dDono &c/ Admin";
         if (player.hasPermission("ciriland.rank.dono")) return "&dDono";
         if (player.hasPermission("ciriland.rank.admin") || player.hasPermission("ciriland.admin")) return "&cAdmin";
         if (player.hasPermission("ciriland.rank.mvp")) return "&bMVP";
