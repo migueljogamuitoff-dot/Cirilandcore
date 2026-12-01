@@ -249,6 +249,10 @@ public final class PetManager implements Listener {
         return data.getStringList(path(player, "unlocked-pets"));
     }
 
+    private boolean hasPetEntitlement(Player player) {
+        return isOwner(player) || isVip(player) || !unlockedTypes(player).isEmpty();
+    }
+
     private void unlockType(Player player, String type) {
         List<String> unlocked = new ArrayList<>(unlockedTypes(player));
         if (!unlocked.contains(type)) unlocked.add(type);
@@ -383,8 +387,7 @@ public final class PetManager implements Listener {
             player.sendMessage(prefix()+color("&cSaldo insuficiente. Você precisa de &e"+String.format(java.util.Locale.US,"%,.0f",price)+" moedas&c."));
             return;
         }
-        String sinkId = "00000000-0000-0000-0000-000000000000";
-        boolean paid=economy.transferBalance(player.getUniqueId(), UUID.fromString(sinkId), price);
+        boolean paid=economy.withdrawBalance(player.getUniqueId(), price);
         if (!paid) {
             player.sendMessage(prefix()+color("&cNão foi possível concluir a compra. Confira seu saldo."));
             return;
@@ -532,6 +535,27 @@ public final class PetManager implements Listener {
     }
 
     private Mob getPet(Player owner) {
+        if (!hasPetEntitlement(owner)) {
+            Mob cached = active.remove(owner.getUniqueId());
+            if (cached != null && cached.isValid() && isPet(cached)) {
+                removeModel(cached);
+                cached.remove();
+            }
+            String oldId = data.getString(path(owner, "entity"), "");
+            if (!oldId.isBlank()) {
+                try {
+                    Entity old = Bukkit.getEntity(UUID.fromString(oldId));
+                    if (old instanceof Mob mob && isPet(mob)
+                        && owner.getUniqueId().toString().equals(ownerId(mob))) {
+                        removeModel(mob);
+                        mob.remove();
+                    }
+                } catch (IllegalArgumentException ignored) { }
+            }
+            data.set(path(owner, "entity"), null);
+            save();
+            return null;
+        }
         Mob current = active.get(owner.getUniqueId());
         if (current != null && current.isValid()) return current;
         String raw = data.getString(path(owner, "entity"), "");
