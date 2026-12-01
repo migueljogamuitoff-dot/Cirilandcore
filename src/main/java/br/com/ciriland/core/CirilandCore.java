@@ -30,6 +30,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private LobbyWorldGenerator lobbyWorldGenerator;
     private ProgressionManager progressionManager;
     private PetManager petManager;
+    private ClanManager clanManager;
     private AuctionHouseManager auctionHouseManager;
     private VirtualEnderChestManager virtualEnderChestManager;
     private SpawnerManager spawnerManager;
@@ -68,6 +69,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(rentalManager, this);
         progressionManager = new ProgressionManager(this);
         petManager = new PetManager(this, claimsManager);
+        clanManager = new ClanManager(this);
         Bukkit.getPluginManager().registerEvents(progressionManager, this);
         Bukkit.getPluginManager().registerEvents(petManager, this);
         lobbyWorldGenerator = new LobbyWorldGenerator(this);
@@ -101,6 +103,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             && progressionManager.command(player, name)) return true;
         if (sender instanceof Player player && petManager != null && name.equals("pet"))
             return petManager.command(player, args);
+        if (sender instanceof Player player && clanManager != null && name.equals("clan"))
+            return clanManager.command(player, args);
         if (name.equals("terreno")) {
             if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
             return claimsManager.command(player, args);
