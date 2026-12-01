@@ -48,6 +48,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
 
@@ -148,6 +149,8 @@ public final class PetManager implements Listener {
         pet.setAware(false);
         pet.setInvulnerable(false);
         pet.setPersistent(true);
+        pet.setInvisible(false);
+        pet.removePotionEffect(PotionEffectType.INVISIBILITY);
         pet.setRemoveWhenFarAway(false);
         pet.setCanPickupItems(false);
         pet.setCollidable(false);
@@ -715,6 +718,10 @@ public final class PetManager implements Listener {
                 iterator.remove();
                 continue;
             }
+            // Reforça o estado visível para corrigir entidades que herdaram invisibilidade.
+            if (pet.isInvisible()) pet.setInvisible(false);
+            if (pet.hasPotionEffect(PotionEffectType.INVISIBILITY))
+                pet.removePotionEffect(PotionEffectType.INVISIBILITY);
             if (pet.getWorld() != owner.getWorld()) {
                 pet.teleport(owner.getLocation().clone().add(1, 0, 1));
             }
