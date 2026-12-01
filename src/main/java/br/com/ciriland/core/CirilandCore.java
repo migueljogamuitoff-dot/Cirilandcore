@@ -420,6 +420,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
     public SpawnerManager getSpawnerManager() { return spawnerManager; }
     public CombatManager getCombatManager() { return combatManager; }
+    public PetManager getPetManager() { return petManager; }
 
     public ProgressionManager getProgressionManager() {
         return progressionManager;
