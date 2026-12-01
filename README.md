@@ -78,29 +78,28 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 - VIP e SuperVIP podem voar apenas no Survival, dentro do próprio terreno ou de um terreno compartilhado com eles. O voo é desligado ao sair da área ou entrar no Nether/End. O proprietário Cirilo01 (ou jogador com permissão de Dono/Admin) tem bypass de voo em qualquer mundo.
 - /loja separa os itens por categorias e ordena equipamentos por família/nível. Ovos, ovos de invocação, Beacon e Elytra permanecem fora da loja.
 
-## Pets por rank e loja
+## Skins de pets e habilidades — The World SMP
 
-O comando `/pet` abre o companheiro desbloqueado ou a loja. Pet não é entregue gratuitamente a todo jogador: espécies básicas são compradas com moedas do servidor pelo menu `/pet loja`.
+O catálogo abre com `/pet skin` ou `/pet loja`, e também pelo botão **Skins e habilidades** no menu do companheiro. Cada compra é permanente, libera a skin/espécie e ativa a habilidade correspondente quando equipada. A skin não é apenas cosmética: ela também define o buff do pet.
 
-| Acesso | Companheiro | Habilidade extra |
-|---|---|---|
-| Compra com moedas | Mini Zombie | Regeneração periódica |
-| Compra com moedas | Mini Skeleton | Força temporária |
-| Compra com moedas | Mini Spider | Velocidade e salto |
-| Compra com moedas | Mini Wolf | Instinto de caça: força |
-| Compra com moedas | Mini Fox | Velocidade II |
-| Compra com moedas | Mini Bee | Cura periódica |
-| Compra com moedas | Mini Creeper | Pulso explosivo contra monstros comuns |
-| Compra com moedas | Mini Blaze | Resistência ao fogo |
-| Compra com moedas | Mini Iron Golem | Resistência a dano |
-| Compra com moedas | Mini Enderman | Queda lenta |
-| VIP | Mini Wither Boss | Pulso da Decadência e resistência |
-| SuperVIP | Mini Warden | Pulso Sônico e resistência reforçada |
-| Dono (Cirilo01) | Menu de formas | Todas as habilidades extras simultaneamente |
+| Skin | Preço permanente | Habilidade |
+|---|---:|---|
+| Zombie | 1.500.000 moedas | Regeneração |
+| Skeleton | 2.000.000 moedas | Visão noturna e pressa |
+| Spider | 2.500.000 moedas | Velocidade e salto |
+| Wolf | 3.000.000 moedas | Força temporária |
+| Fox | 4.000.000 moedas | Velocidade II |
+| Bee | 5.000.000 moedas | Cura periódica |
+| Creeper | 7.000.000 moedas | Pulso explosivo contra monstros comuns |
+| Blaze | 9.000.000 moedas | Resistência ao fogo |
+| Iron Golem | 12.000.000 moedas | Resistência a dano |
+| Enderman | 15.000.000 moedas | Queda lenta |
 
-Todos os modelos são mini por padrão. O SuperVIP pode ajustar somente o tamanho do Mini Warden entre 0.35x e 1.5x. O dono pode escolher a forma visual no menu `/pet formas`, trocar para zombie ou outra forma listada e manter todas as habilidades; também pode ajustar a escala de 0.0625x até 16x, faixa nativa do atributo de escala do Minecraft.
+VIP mantém o Mini Wither Boss como pet de rank, e SuperVIP o Mini Warden. As espécies básicas são compradas com moedas do jogo; após comprar, o jogador pode equipar novamente pelo catálogo sem pagar de novo. As compras usam débito direto e só desbloqueiam a skin após a cobrança ser confirmada.
 
-Comandos: `/pet`, `/pet loja`, `/pet tipo <espécie>`, `/pet tamanho <valor>`, `/pet skin <nick>`, `/pet guardar`, `/pet equipar`, `/pet upgrade`.
+Todos os pets são mini por padrão. O SuperVIP pode ajustar somente o tamanho do Mini Warden entre 0.35x e 1.5x. O dono pode escolher qualquer forma do menu `/pet formas`, trocar a aparência mantendo todas as habilidades e ajustar a escala de 0.0625x até 16x.
+
+Comandos: `/pet`, `/pet skin`, `/pet loja`, `/pet tipo <espécie>`, `/pet tamanho <valor>`, `/pet skin <nick>`, `/pet guardar`, `/pet equipar`, `/pet upgrade`.
 
 ### Visual 3D opcional (BetterModel)
 
