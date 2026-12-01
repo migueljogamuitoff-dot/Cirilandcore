@@ -25,6 +25,7 @@ public final class SpawnerManager implements Listener {
     private final YamlConfiguration data;
     private final NamespacedKey itemKey, blockKey, mobKey, stackKey, dropKey;
     private final Map<UUID,String> opened = new HashMap<>();
+    private final Map<UUID,List<ItemStack>> overflow = new HashMap<>();
     private final Map<UUID,String> pendingClose = new HashMap<>();
     private static final String SHOP = color("&8Loja de Spawners");
     private static final String MENU = color("&8Gerenciar Spawner");
@@ -79,7 +80,7 @@ public final class SpawnerManager implements Listener {
     private boolean valid(EntityType t){return t!=null&&!isBoss(t)&&t.isAlive()&&t.isSpawnable()&&t.getEntityClass()!=null&&LivingEntity.class.isAssignableFrom(t.getEntityClass());}
     private String label(EntityType t){String[] words=t.name().toLowerCase(Locale.ROOT).split("_");StringBuilder b=new StringBuilder();for(String w:words){if(b.length()>0)b.append(' ');b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}return b.toString();}
     private double price(EntityType t){
-        int i=0;for(EntityType type:TYPES){if(type==t)return 25000.0*Math.pow(1.42,i++);}
+        int i=0;for(EntityType type:TYPES){if(type==t)return 25000.0*Math.pow(1.16,i++);}
         return t==EntityType.IRON_GOLEM?12000000.0:500000.0;
     }
     public void openShop(Player p){
@@ -153,7 +154,9 @@ public final class SpawnerManager implements Listener {
     private void openStorage(Player p,String id){
         Inventory inv=Bukkit.createInventory(null,54,STORAGE);
         List<?> items=data.getList("spawners."+id+".items",List.of());
-        int slot=0;for(Object obj:items)if(obj instanceof ItemStack item&&slot<54)inv.setItem(slot++,item.clone());
+        int slot=0;List<ItemStack> extra=new ArrayList<>();
+        for(Object obj:items) if(obj instanceof ItemStack item){if(slot<54)inv.setItem(slot++,item.clone());else extra.add(item.clone());}
+        overflow.put(p.getUniqueId(),extra);
         opened.put(p.getUniqueId(),id);p.openInventory(inv);
     }
     @EventHandler
@@ -173,7 +176,7 @@ public final class SpawnerManager implements Listener {
             }else if(t.startsWith("BACK:"))openMenu(p,t.substring(5));
         }
         if(title.equals(STORAGE)){
-            e.setCancelled(e.getRawSlot()<54);
+            if(e.getRawSlot()>=54 || (e.getRawSlot()<54 && e.getCursor()!=null && !e.getCursor().getType().isAir())) e.setCancelled(true);
         }
     }
     @EventHandler
@@ -181,6 +184,8 @@ public final class SpawnerManager implements Listener {
         if(!e.getView().getTitle().equals(STORAGE)||!(e.getPlayer() instanceof Player p))return;
         String id=opened.remove(p.getUniqueId());if(id==null)return;
         List<ItemStack> items=new ArrayList<>();for(ItemStack item:e.getInventory().getContents())if(item!=null)items.add(item.clone());
+        items.addAll(overflow.getOrDefault(p.getUniqueId(),List.of()));
+        overflow.remove(p.getUniqueId());
         data.set("spawners."+id+".items",items);save();
     }
     @EventHandler(ignoreCancelled=true)
