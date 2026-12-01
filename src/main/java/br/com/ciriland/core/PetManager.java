@@ -858,7 +858,9 @@ public final class PetManager implements Listener {
             String angryAction = angryClick != null && angryClick.hasItemMeta() && angryClick.getItemMeta().getLore() != null
                 ? angryClick.getItemMeta().getLore().stream().filter(line -> line.startsWith(HIDDEN))
                     .map(line -> line.substring(HIDDEN.length())).findFirst().orElse("") : "";
-            if (!skinMenu || !(angryAction.startsWith("USE:") || angryAction.startsWith("BUY:")
+            boolean skinShortcut = title.equals(MAIN)
+                && (angryAction.equals("SKINS_MENU") || angryAction.equals("STORE") || angryAction.equals("COSMETICS"));
+            if (!skinMenu && !skinShortcut || skinMenu && !(angryAction.startsWith("USE:") || angryAction.startsWith("BUY:")
                 || angryAction.startsWith("RANK:") || angryAction.equals("BACK"))) {
                 player.sendMessage(prefix() + color("&cEle está bravo: pode trocar a skin, mas não aceita ordens até se acalmar."));
                 return;
@@ -1706,7 +1708,7 @@ public final class PetManager implements Listener {
             for (ItemStack armor : owner.getInventory().getArmorContents()) {
                 if (armor == null || armor.getType().isAir()) continue;
                 String tier = armor.getType().name();
-                if (tier.contains("NETHERITE")) armorPoints += armorPiecePoints(tier, 3, 3, 3, 3);
+                if (tier.contains("NETHERITE")) armorPoints += armorPiecePoints(tier, 3, 6, 6, 3);
                 else if (tier.contains("DIAMOND")) armorPoints += armorPiecePoints(tier, 3, 8, 6, 3);
                 else if (tier.contains("IRON")) armorPoints += armorPiecePoints(tier, 2, 6, 5, 2);
                 else if (tier.contains("GOLD")) armorPoints += armorPiecePoints(tier, 2, 5, 3, 1);
