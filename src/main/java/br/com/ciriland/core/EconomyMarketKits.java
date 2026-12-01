@@ -932,7 +932,8 @@ public final class EconomyMarketKits implements Listener {
             case "supervip" -> "&8[&6SUPERVIP&8] ";
             case "comida" -> "&8[&6COMIDA&8] ";
             case "protecao" -> "&8[&bPROTEÇÃO&8] ";
-            case "troll" -> "&8[&c&lTROLL&8] ";\n            default -> "&8[&dDONO&8] ";
+            case "troll" -> "&8[&c&lTROLL&8] ";
+            default -> "&8[&dDONO&8] ";
         };
     }
 
