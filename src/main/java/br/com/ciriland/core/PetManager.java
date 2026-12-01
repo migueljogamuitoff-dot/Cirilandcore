@@ -282,11 +282,8 @@ public final class PetManager implements Listener {
     }
 
     private double defaultScale(Player owner) {
-        if (isOwner(owner)) return data.getDouble(path(owner, "scale"), 0.55);
-        String type = data.getString(path(owner, "pet-type"), "");
-        if (type.equals("WARDEN")) return 0.42;
-        if (type.equals("WITHER")) return 0.36;
-        return 0.35;
+        if (isOwner(owner)) return data.getDouble(path(owner, "scale"), 0.20);
+        return 0.20;
     }
 
     private void applyScale(Player owner, Mob pet) {
@@ -469,8 +466,8 @@ public final class PetManager implements Listener {
         inv.setItem(4,icon(Material.SPYGLASS,"&b&lESCALA DO COMPANHEIRO",
             List.of(owner?"&7Faixa completa permitida pelo Minecraft: 0.0625x–16x":"&7Limite SuperVIP: 0.35x–1.5x",
                 "&7Escala atual: &f"+String.format(java.util.Locale.US,"%.2f",data.getDouble(path(player,"scale"),defaultScale(player)))+"x"),"HEADER"));
-        double[] sizes=owner?new double[]{0.15,0.25,0.35,0.5,0.75,1,1.5,2,3,4,8,16}
-            :new double[]{0.35,0.5,0.65,0.8,1,1.25,1.5};
+        double[] sizes=owner?new double[]{0.10,0.15,0.20,0.25,0.30,0.35,0.5,0.75,1,1.5,2,4}
+            :new double[]{0.20,0.25,0.30,0.35,0.5,0.75,1};
         int[] slots={10,11,12,13,14,15,16,19,20,21,22,23};
         for(int i=0;i<sizes.length;i++){
             double value=sizes[i];
@@ -858,11 +855,13 @@ public final class PetManager implements Listener {
             String angryAction = angryClick != null && angryClick.hasItemMeta() && angryClick.getItemMeta().getLore() != null
                 ? angryClick.getItemMeta().getLore().stream().filter(line -> line.startsWith(HIDDEN))
                     .map(line -> line.substring(HIDDEN.length())).findFirst().orElse("") : "";
-            boolean skinShortcut = title.equals(MAIN)
-                && (angryAction.equals("SKINS_MENU") || angryAction.equals("STORE") || angryAction.equals("COSMETICS"));
-            if (!skinMenu && !skinShortcut || skinMenu && !(angryAction.startsWith("USE:") || angryAction.startsWith("BUY:")
-                || angryAction.startsWith("RANK:") || angryAction.equals("BACK"))) {
-                player.sendMessage(prefix() + color("&cEle está bravo: pode trocar a skin, mas não aceita ordens até se acalmar."));
+            boolean menuNavigation = title.equals(MAIN) && (angryAction.equals("CLOSE")
+                || angryAction.equals("STORE") || angryAction.equals("SKINS_MENU")
+                || angryAction.equals("COSMETICS"));
+            boolean skinAction = skinMenu && (angryAction.startsWith("USE:") || angryAction.startsWith("BUY:")
+                || angryAction.startsWith("RANK:") || angryAction.equals("BACK"));
+            if (!menuNavigation && !skinAction) {
+                player.sendMessage(prefix() + color("&cEle está bravo: o menu está disponível, mas não aceita ordens até se acalmar."));
                 return;
             }
         }
@@ -1699,32 +1698,10 @@ public final class PetManager implements Listener {
             save();
             return;
         }
-        // Um único golpe-surpresa por episódio de raiva. O cálculo considera
-        // o material de cada peça e os níveis de Proteção; nunca mata o dono.
-        if (!data.getBoolean(path(owner, "anger-hit-done"), false)) {
-            data.set(path(owner, "anger-hit-done"), true);
-            double armorPoints = 0.0;
-            int protectionLevels = 0;
-            for (ItemStack armor : owner.getInventory().getArmorContents()) {
-                if (armor == null || armor.getType().isAir()) continue;
-                String tier = armor.getType().name();
-                if (tier.contains("NETHERITE")) armorPoints += armorPiecePoints(tier, 3, 6, 6, 3);
-                else if (tier.contains("DIAMOND")) armorPoints += armorPiecePoints(tier, 3, 8, 6, 3);
-                else if (tier.contains("IRON")) armorPoints += armorPiecePoints(tier, 2, 6, 5, 2);
-                else if (tier.contains("GOLD")) armorPoints += armorPiecePoints(tier, 2, 5, 3, 1);
-                else if (tier.contains("CHAINMAIL")) armorPoints += armorPiecePoints(tier, 2, 5, 4, 1);
-                else if (tier.contains("LEATHER")) armorPoints += armorPiecePoints(tier, 1, 3, 2, 1);
-                if (armor.containsEnchantment(Enchantment.PROTECTION))
-                    protectionLevels += armor.getEnchantmentLevel(Enchantment.PROTECTION);
-            }
-            double damage = Math.min(owner.getMaxHealth() * 0.75, 10.0 + armorPoints * 1.8 + protectionLevels * 1.5);
-            owner.setHealth(Math.max(1.0, owner.getHealth() - damage));
-            owner.setNoDamageTicks(20);
-            owner.sendMessage(prefix() + color("&c&lATAQUE DE SUSTO! &7Seu pet só vai te atingir uma vez nesta irritação."));
-            owner.getWorld().spawnParticle(Particle.CRIT, owner.getLocation().add(0, 1, 0), 24, 0.5, 0.7, 0.5, 0.15);
-            owner.getWorld().playSound(owner.getLocation(), Sound.ENTITY_PLAYER_HURT, 1.0f, 0.65f);
-            save();
-        }
+        // Irritado: não recebe ordens, não ataca e não causa dano.
+        // Continua seguindo o dono e o menu continua acessível.
+        data.set(path(owner, "mode"), "FOLLOW");
+        follow(owner, pet);
         updateName(owner, pet);
     }
 
@@ -1836,15 +1813,9 @@ public final class PetManager implements Listener {
             && projectile.getShooter() instanceof Entity shooter && isPet(shooter)) {
             petSource = shooter;
         }
-        if (petSource == null || !(event.getEntity() instanceof Player victim)) return;
-
-        Player owner = ownerOf(petSource);
-        // A única exceção é a defesa irritada contra o próprio dono; nunca pode matar.
-        if (owner == null || !owner.equals(victim) || !isAngry(owner) || victim.getHealth() <= 6.0) {
+        if (petSource != null && event.getEntity() instanceof Player) {
             event.setCancelled(true);
-            return;
         }
-        event.setDamage(Math.min(event.getDamage(), Math.max(0.0, victim.getHealth() - 6.0)));
     }
 
     @EventHandler(ignoreCancelled = true)
