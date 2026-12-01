@@ -83,6 +83,7 @@ public final class PetManager implements Listener {
     private static final String UPGRADES = color("&8✦ &5THE WORLD SMP &8- &bUpgrades");
     private static final String COSMETICS = color("&8✦ &5THE WORLD SMP &8- &dPersonalização");
     private static final String PET_STORE = color("&8✦ &5THE WORLD SMP &8- &aLoja de Pets");
+    private static final String PET_SKINS = color("&8✦ &5THE WORLD SMP &8- &dSkins e Habilidades");
     private static final String PET_FORMS = color("&8✦ &5THE WORLD SMP &8- &dFormas do Dono");
     private static final String PET_SIZE = color("&8✦ &5THE WORLD SMP &8- &bTamanho do Pet");
     private static final String HIDDEN = color("&0TWSMP_PET:");
@@ -142,7 +143,7 @@ public final class PetManager implements Listener {
             case "guardar", "recall" -> recall(player);
             case "equipar", "equip" -> openEquipment(player);
             case "upgrade", "melhorar" -> openUpgrades(player);
-            case "loja", "comprar" -> openPetStore(player);
+            case "loja", "comprar" -> openPetSkins(player);
             case "formas", "tipos" -> {
                 if (isOwner(player)) openOwnerForms(player);
                 else openPetStore(player);
@@ -158,12 +159,11 @@ public final class PetManager implements Listener {
                     catch (NumberFormatException ex) { player.sendMessage(prefix() + color("&cUse /pet tamanho <valor>, como 0.5 ou 2.")); }
                 } else openSizeMenu(player);
             }
-            case "skin", "visual" -> {
+            case "skin", "skins", "visual" -> {
                 if (args.length >= 2 && isOwner(player) && isKnownForm(args[1].toUpperCase(java.util.Locale.ROOT)))
                     setPetType(player, args[1].toUpperCase(java.util.Locale.ROOT));
                 else if (args.length >= 2) setPetSkin(player, args[1]);
-                else if (isOwner(player)) openOwnerForms(player);
-                else openCosmetics(player);
+                else openPetSkins(player);
             }
             case "nome", "name", "renomear" -> rename(player, args);
             case "seguir" -> setMode(player, "FOLLOW");
@@ -314,10 +314,14 @@ public final class PetManager implements Listener {
     }
 
     private void openPetStore(Player player) {
+        openPetSkins(player);
+    }
+
+    private void openPetSkins(Player player) {
         if (isOwner(player)) { openOwnerForms(player); return; }
-        Inventory inv = Bukkit.createInventory(null, 54, PET_STORE);
-        inv.setItem(4, icon(Material.NETHER_STAR, "&d&lTHE WORLD SMP — PETS",
-            List.of("&7Companheiros especiais e caros", "&7Cada espécie possui uma habilidade exclusiva",
+        Inventory inv = Bukkit.createInventory(null, 54, PET_SKINS);
+        inv.setItem(4, icon(Material.NETHER_STAR, "&d&lTHE WORLD SMP — SKINS DE PET",
+            List.of("&7Compre uma skin permanente para seu pet", "&7Cada skin ativa a habilidade especial daquela espécie",
                 "&7VIP: mini Wither Boss | SuperVIP: mini Warden"), "HEADER"));
         Material[] icons = {Material.ZOMBIE_HEAD, Material.SKELETON_SKULL, Material.SPIDER_EYE,
             Material.BONE, Material.SWEET_BERRIES, Material.HONEYCOMB, Material.GUNPOWDER,
@@ -327,10 +331,10 @@ public final class PetManager implements Listener {
             String type=SHOP_PETS[i];
             double price=plugin.getConfig().getDouble("pets.prices."+type, petPrice(type));
             boolean unlocked=unlockedTypes(player).contains(type);
-            inv.setItem(slots[i], icon(icons[i], "&a&l"+type.replace('_',' '),
-                List.of("&7Habilidade: "+abilityDescription(type),
-                    "&7Preço: &e"+String.format(java.util.Locale.US,"%,.0f",price)+" moedas",
-                    unlocked ? "&aDesbloqueado — clique para usar" : "&eClique para comprar"),
+            inv.setItem(slots[i], icon(icons[i], "&d&lSkin "+type.replace('_',' '),
+                List.of("&7Aparência + habilidade: "+abilityDescription(type),
+                    "&7Compra permanente: &e"+String.format(java.util.Locale.US,"%,.0f",price)+" moedas",
+                    unlocked ? "&aComprada — clique para equipar" : "&eClique para comprar e desbloquear"),
                 (unlocked ? "USE:" : "BUY:")+type));
         }
         inv.setItem(31, icon(Material.WITHER_SKELETON_SKULL, "&cMini Wither Boss — VIP",
@@ -346,16 +350,16 @@ public final class PetManager implements Listener {
 
     private double petPrice(String type) {
         return switch (type) {
-            case "ZOMBIE" -> 150000;
-            case "SKELETON" -> 220000;
-            case "SPIDER" -> 200000;
-            case "WOLF" -> 275000;
-            case "FOX" -> 350000;
-            case "BEE" -> 400000;
-            case "CREEPER" -> 500000;
-            case "BLAZE" -> 650000;
-            case "IRON_GOLEM" -> 900000;
-            case "ENDERMAN" -> 1200000;
+            case "ZOMBIE" -> 1500000;
+            case "SKELETON" -> 2000000;
+            case "SPIDER" -> 2500000;
+            case "WOLF" -> 3000000;
+            case "FOX" -> 4000000;
+            case "BEE" -> 5000000;
+            case "CREEPER" -> 7000000;
+            case "BLAZE" -> 9000000;
+            case "IRON_GOLEM" -> 12000000;
+            case "ENDERMAN" -> 15000000;
             default -> 99999999;
         };
     }
@@ -664,8 +668,8 @@ public final class PetManager implements Listener {
             List.of("&7Combate, mineração, madeira e exploração"), "UPGRADES"));
         inv.setItem(16, icon(Material.FIREWORK_STAR, "&dPersonalização",
             List.of("&7Auras, nome, efeitos e expressões"), "COSMETICS"));
-        inv.setItem(20, icon(Material.CHEST, "&aLoja e formas de pets",
-            List.of("&7Desbloqueie outras espécies", "&7ou escolha uma forma visual"), "STORE"));
+        inv.setItem(20, icon(Material.CHEST, "&dSkins e habilidades",
+            List.of("&7Compre skins permanentes", "&7Cada skin libera uma habilidade especial"), "SKINS_MENU"));
         if (isOwner(player)) {
             inv.setItem(22, icon(Material.SPYGLASS, "&bTamanho livre do dono",
                 List.of("&7Ajuste de 0.0625x até 16x"), "SIZE_MENU"));
@@ -751,8 +755,10 @@ public final class PetManager implements Listener {
         inv.setItem(12, icon(Material.GOLD_INGOT, "&6Aura dourada", List.of("&7Partículas douradas"), "AURA:GOLD"));
         inv.setItem(14, icon(Material.PRISMARINE_CRYSTALS, "&bAura azul", List.of("&7Partículas azuis"), "AURA:BLUE"));
         inv.setItem(16, icon(Material.BARRIER, "&7Sem aura", List.of(), "AURA:NONE"));
-        inv.setItem(18, icon(Material.PLAYER_HEAD, "&eSkin do Minecraft",
-            List.of("&7Use /pet skin <nick>", "&7Procure skins em NameMC ou SkinMC"), "SKIN_COMMAND"));
+        inv.setItem(18, icon(Material.PLAYER_HEAD, "&eSkin personalizada do Minecraft",
+            List.of("&7Use /pet skin <nick> para usar um nick"), "SKIN_COMMAND"));
+        inv.setItem(20, icon(Material.NETHER_STAR, "&dSkins de espécies + buffs",
+            List.of("&7Abrir catálogo de skins compráveis", "&7Cada skin desbloqueada dá seu buff"), "SKINS_MENU"));
         inv.setItem(22, icon(Material.NAME_TAG, "&eRenomear", List.of("&7Use /pet nome <nome>"), "RENAME"));
         player.openInventory(inv);
     }
@@ -836,7 +842,7 @@ public final class PetManager implements Listener {
         String title = event.getView().getTitle();
         if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)
-            && !title.equals(PET_STORE) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE)) return;
+            && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE)) return;
         event.setCancelled(true);
         if (isAngry(player)) {
             player.closeInventory();
@@ -851,7 +857,7 @@ public final class PetManager implements Listener {
             .filter(line -> line.startsWith(HIDDEN)).map(line -> line.substring(HIDDEN.length()))
             .findFirst().orElse("");
 
-        if (title.equals(PET_STORE)) {
+        if (title.equals(PET_STORE) || title.equals(PET_SKINS)) {
             if (action.equals("BACK")) { player.closeInventory(); return; }
             if (action.startsWith("BUY:")) { buyPet(player, action.substring(4)); if (getPet(player) != null) openMain(player); else openPetStore(player); return; }
             if (action.startsWith("USE:")) { setPetType(player, action.substring(4)); return; }
@@ -886,7 +892,7 @@ public final class PetManager implements Listener {
         if (action.equals("EQUIP")) { openEquipment(player); return; }
         if (action.equals("UPGRADES")) { openUpgrades(player); return; }
         if (action.equals("COSMETICS")) { openCosmetics(player); return; }
-        if (action.equals("STORE")) { openPetStore(player); return; }
+        if (action.equals("STORE") || action.equals("SKINS_MENU")) { openPetSkins(player); return; }
         if (action.equals("SIZE_MENU")) { openSizeMenu(player); return; }
         if (action.equals("OWNER_FORMS")) { openOwnerForms(player); return; }
         if (action.equals("RECALL")) { recall(player); player.closeInventory(); return; }
