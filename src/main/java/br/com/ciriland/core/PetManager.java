@@ -1189,6 +1189,25 @@ public final class PetManager implements Listener {
     private void refreshGear(Player player,Inventory inv){
         inv.clear();List<ItemStack> bag=petBag(player);for(int i=0;i<Math.min(45,bag.size());i++)inv.setItem(i,bag.get(i).clone());
     }
+    private void storePetItem(Player owner, ItemStack incoming) {
+        if(incoming==null||incoming.getType().isAir())return;
+        List<ItemStack> bag=petBag(owner);
+        ItemStack remaining=incoming.clone();
+        for(ItemStack stored:bag){
+            if(!stored.isSimilar(remaining)||stored.getAmount()>=stored.getMaxStackSize())continue;
+            int move=Math.min(remaining.getAmount(),stored.getMaxStackSize()-stored.getAmount());
+            stored.setAmount(stored.getAmount()+move);remaining.setAmount(remaining.getAmount()-move);
+            if(remaining.getAmount()<=0)break;
+        }
+        while(remaining.getAmount()>0&&bag.size()<45){
+            int move=Math.min(remaining.getAmount(),remaining.getMaxStackSize());
+            ItemStack part=remaining.clone();part.setAmount(move);bag.add(part);
+            remaining.setAmount(remaining.getAmount()-move);
+        }
+        data.set(path(owner,"gear.bag"),bag);save();
+        if(remaining.getAmount()>0)give(owner,remaining);
+    }
+
     private ItemStack findBagItem(Player owner,java.util.function.Predicate<Material> test){
         for(ItemStack item:petBag(owner))if(test.test(item.getType()))return item.clone();return null;
     }
@@ -1632,7 +1651,7 @@ public final class PetManager implements Listener {
 
     private void attack(Player owner, Mob pet, LivingEntity target, long now) {
         if (isForbidden(target) || !target.isValid() || target.isDead()) return;
-        ItemStack weapon = data.getItemStack(path(owner, "gear.weapon"));
+        ItemStack weapon = findBagItem(owner, material -> material.name().endsWith("_SWORD") || material.name().endsWith("_SPEAR") || material.equals(Material.MACE) || material.equals(Material.BOW) || material.equals(Material.CROSSBOW));
         String material = weapon == null ? "" : weapon.getType().name();
         if (target instanceof Monster monster && sonicBoom(owner,pet,monster,now)) return;
         if (material.equals("MACE")) {
@@ -1773,7 +1792,7 @@ public final class PetManager implements Listener {
         if(!(source instanceof Mob killer)||!isOwnedPet(killer))return;
         Player owner=ownerOf(killer);
         if(owner==null||!owner.isOnline())return;
-        for(ItemStack drop:new ArrayList<>(event.getDrops()))give(owner,drop);
+        for(ItemStack drop:new ArrayList<>(event.getDrops()))storePetItem(owner,drop);
         event.getDrops().clear();
         event.setDroppedExp(0);
     }
@@ -1806,7 +1825,7 @@ public final class PetManager implements Listener {
         if (event.isCancelled()) return;
         List<ItemStack> drops = new ArrayList<>(target.getDrops(tool));
         target.setType(Material.AIR, false);
-        for (ItemStack drop : drops) give(owner, drop);
+        for (ItemStack drop : drops) storePetItem(owner, drop);
         cooldowns.put(owner.getUniqueId(), now + Math.max(1200L, 4500L - upgrade(owner, mining ? "mining" : "wood") * 120L));
         drainEnergy(owner, 4.0);
         addPetXp(owner, 8);
