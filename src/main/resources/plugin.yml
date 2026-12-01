@@ -64,7 +64,7 @@ commands:
     usage: /aluguel [item|terreno|meus|devolver]
   pet:
     description: Chama e gerencia seu companheiro inteligente.
-    usage: /pet [chamar|guardar|equipar|upgrade|skin|nome]
+    usage: /pet [loja|tipo <especie>|tamanho <valor>|skin <nick>|guardar]
     aliases: [pets, companheiro]
   jobs:
     description: Abre os trabalhos e a progressão do jogador.
