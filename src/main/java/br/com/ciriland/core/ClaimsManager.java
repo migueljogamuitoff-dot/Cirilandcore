@@ -368,6 +368,9 @@ public final class ClaimsManager implements Listener {
     }
 
     public boolean canFlyAt(Player player, Location location) {
+        if (player != null && (player.getName().equalsIgnoreCase("Cirilo01")
+            || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
+            || player.hasPermission("ciriland.admin") || player.isOp())) return true;
         if (location == null || location.getWorld() == null || !isSurvival(location.getWorld())) return false;
         String id = findClaim(location);
         if (id == null) return false;
@@ -408,6 +411,8 @@ public final class ClaimsManager implements Listener {
     public void onFlightToggle(PlayerToggleFlightEvent event) {
         if (!event.isFlying()) return;
         Player player = event.getPlayer();
+        if (player.getGameMode() == org.bukkit.GameMode.CREATIVE
+            || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
         if (!hasRentableFlightRank(player) || !canFlyAt(player, player.getLocation())) {
             event.setCancelled(true);
             player.setFlying(false);
@@ -424,6 +429,15 @@ public final class ClaimsManager implements Listener {
             && from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY()
             && from.getBlockZ() == to.getBlockZ())) return;
         Player player = event.getPlayer();
+        if (player.getGameMode() == org.bukkit.GameMode.CREATIVE
+            || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
+        boolean owner = player.getName().equalsIgnoreCase("Cirilo01")
+            || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
+            || player.hasPermission("ciriland.admin") || player.isOp();
+        if (owner) {
+            if (!player.getAllowFlight()) player.setAllowFlight(true);
+            return;
+        }
         boolean allowed = hasRentableFlightRank(player) && canFlyAt(player, to);
         if (allowed) {
             if (!player.getAllowFlight()) {
