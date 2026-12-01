@@ -729,7 +729,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.GOLDEN_APPLE, 8, kit);
                 giveKitItem(p, Material.ENDER_PEARL, 8, kit);
                 giveKitItem(p, Material.TOTEM_OF_UNDYING, 1, kit);
-                giveKitByMaterialName(p, kit, "IRON_SPEAR", 1, "sharpness:2", "unbreaking:2");
+                giveKitByMaterialName(p, kit, "IRON_SPEAR", 1, "sharpness:2", "unbreaking:2", "lunge:2");
                 giveKitItem(p, Material.FIREWORK_ROCKET, 16, kit);
             }
             case "supervip" -> {
@@ -743,7 +743,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.TOTEM_OF_UNDYING, 2, kit);
                 giveKitItem(p, Material.GOLDEN_APPLE, 16, kit);
                 giveKitItem(p, Material.ENDER_PEARL, 16, kit);
-                giveKitByMaterialName(p, kit, "DIAMOND_SPEAR", 1, "sharpness:4", "unbreaking:3", "mending:1");
+                giveKitByMaterialName(p, kit, "DIAMOND_SPEAR", 1, "sharpness:4", "unbreaking:3", "mending:1", "lunge:3");
                 giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);
             }
             case "dono" -> {
@@ -765,7 +765,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.ENDER_PEARL, 32, kit);
                 giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
                 giveKitItem(p, Material.BEACON, 2, kit);
-                giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:7", "unbreaking:5", "mending:1", "fire_aspect:2");
+                giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:7", "unbreaking:5", "mending:1", "fire_aspect:2", "lunge:4");
                 giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);
             }
         }
