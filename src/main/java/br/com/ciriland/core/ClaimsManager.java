@@ -749,6 +749,16 @@ public final class ClaimsManager implements Listener {
         return data.getBoolean(path, false) ? "&aATIVADO" : "&cDESATIVADO";
     }
 
+    private void removeMobsFromClaim(String id) {
+        String path = "claims." + id;
+        World world = Bukkit.getWorld(data.getString(path + ".world", ""));
+        if (world == null) return;
+        for (Entity entity : world.getEntities()) {
+            if (!(entity instanceof org.bukkit.entity.Mob)) continue;
+            if (id.equals(findClaim(entity.getLocation()))) entity.remove();
+        }
+    }
+
     private void openSettings(Player player, String id) {
         if (!isClaimOwner(player, id)) return;
         settingsView.put(player.getUniqueId(), id);
@@ -1015,6 +1025,7 @@ public final class ClaimsManager implements Listener {
                 boolean old = data.getBoolean(path, false);
                 data.set(path, !old);
                 if (!save()) data.set(path, old);
+                else if (setting.equals("disable-mobs") && !old) removeMobsFromClaim(id);
                 openSettings(player, id);
                 return;
             }
