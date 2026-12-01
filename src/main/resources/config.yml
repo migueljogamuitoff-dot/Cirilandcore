@@ -9,7 +9,7 @@ worlds:
   nether: "world_nether"
   end: "world_the_end"
 
-# Todos entram e renascem no lobby principal. Defina o ponto panoramico com /ciriland setspawn principal.
+# Todos entram e renascem no lobby principal. Defina o ponto panoramico com /theworld setspawn principal.
 spawn:
   main-lobby-on-join: true
   main-lobby-on-respawn: true
