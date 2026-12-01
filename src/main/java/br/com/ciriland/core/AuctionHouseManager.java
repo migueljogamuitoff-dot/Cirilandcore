@@ -510,23 +510,27 @@ public final class AuctionHouseManager implements Listener {
         String key = "returns." + player.getUniqueId();
         List<?> raw = market.getList(key);
         if (raw == null || raw.isEmpty()) return;
+        org.bukkit.inventory.Inventory simulation = Bukkit.createInventory(null, 36);
+        ItemStack[] originalContents = player.getInventory().getStorageContents();
+        ItemStack[] simulatedContents = new ItemStack[originalContents.length];
+        for (int i = 0; i < originalContents.length; i++)
+            simulatedContents[i] = originalContents[i] == null ? null : originalContents[i].clone();
+        simulation.setStorageContents(simulatedContents);
+
         List<ItemStack> remaining = new ArrayList<>();
+        int deliveredStacks = 0;
         for (Object value : raw) {
             if (!(value instanceof ItemStack item) || item.getType().isAir()) continue;
-            if (canFit(player, item)) {
-                Map<Integer, ItemStack> overflow = player.getInventory().addItem(item.clone());
-                remaining.addAll(overflow.values());
-            } else {
-                remaining.add(item.clone());
-            }
+            Map<Integer, ItemStack> overflow = simulation.addItem(item.clone());
+            if (overflow.isEmpty()) deliveredStacks++;
+            else remaining.addAll(overflow.values());
         }
         if (remaining.isEmpty()) market.set(key, null);
         else market.set(key, remaining);
-        if (saveMarket()) {
-            int returnedCount = raw.size() - remaining.size();
-            if (returnedCount > 0)
-                player.sendMessage(prefix() + color("&aVocê recebeu &f" + returnedCount + " &aitem(ns) de anúncios expirados. Use &f/ah coletar &ase precisar retirar o restante."));
-        }
+        if (!saveMarket()) return;
+        player.getInventory().setStorageContents(simulation.getStorageContents());
+        if (deliveredStacks > 0)
+            player.sendMessage(prefix() + color("&aVocê recebeu &f" + deliveredStacks + " &apilha(s) de anúncios expirados. Use &f/ah coletar &ase precisar retirar o restante."));
     }
 
     private boolean saveMarket() {
