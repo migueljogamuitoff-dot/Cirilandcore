@@ -26,6 +26,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 
 public final class ProgressionManager implements Listener {
     private final CirilandCore plugin;
@@ -48,6 +50,7 @@ public final class ProgressionManager implements Listener {
         this.file = new File(plugin.getDataFolder(), "progression.yml");
         this.data = YamlConfiguration.loadConfiguration(file);
         this.menuKey = new NamespacedKey(plugin, "progression_menu");
+        Bukkit.getScheduler().runTaskTimer(plugin, this::applySkillAbilities, 20L, 40L);
     }
 
     public boolean command(Player player, String command) {
@@ -71,12 +74,13 @@ public final class ProgressionManager implements Listener {
         for (int i = 0; i < SKILLS.length; i++) {
             String skill = SKILLS[i];
             int level = level(player.getUniqueId(), skill);
-            long xp = xp(player.getUniqueId(), skill);
+            long totalXp = xp(player.getUniqueId(), skill);
+            long currentXp = xpIntoLevel(totalXp);
             long next = xpForNext(level);
             inv.setItem(slots[i], icon(SKILL_ICONS[i], "&f&l" + label(skill),
                 List.of("&7Nível: &e" + level + "&7/&e100",
-                    "&7XP: &f" + xp + "&7/&f" + next,
-                    "&7Progresso: &a" + Math.min(100, (int)(xp * 100L / Math.max(1L, next))) + "%",
+                    "&7XP: &f" + currentXp + "&7/&f" + next,
+                    "&7Progresso: &a" + Math.min(100, (int)(currentXp * 100L / Math.max(1L, next))) + "%",
                     "&8Trabalhe nesta área para evoluir."), "SKILL:" + skill));
         }
         int total = overallLevel(player.getUniqueId());
@@ -218,7 +222,7 @@ public final class ProgressionManager implements Listener {
         if (!(event.getDamager() instanceof Player player) || !(event.getEntity() instanceof Monster)) return;
         int level = level(player.getUniqueId(), "COMBAT");
         if (level < 5) return;
-        double multiplier = 1.0 + Math.min(0.15, level * 0.003);
+        double multiplier = 1.0 + Math.min(0.25, level * 0.0025);
         event.setDamage(event.getDamage() * multiplier);
     }
 
@@ -241,6 +245,47 @@ public final class ProgressionManager implements Listener {
         if (newLevel > oldLevel) {
             player.sendMessage(prefix() + color("&a&lLEVEL UP! &f" + label(skill) + " &7agora está no nível &e" + newLevel));
             player.playSound(player.getLocation(), org.bukkit.Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.3f);
+            if (newLevel == 10 || newLevel == 20 || newLevel == 35 || newLevel == 50 || newLevel == 75) {
+                player.sendMessage(prefix() + color("&dHabilidade especial desbloqueada! &7Confira seu painel /jobs."));
+            }
+        }
+    }
+
+    private long xpIntoLevel(long totalXp) {
+        long remaining = totalXp;
+        int current = 1;
+        while (current < 100) {
+            long requirement = xpForNext(current);
+            if (remaining < requirement) break;
+            remaining -= requirement;
+            current++;
+        }
+        return remaining;
+    }
+
+    private void applySkillAbilities() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            int mining = level(player.getUniqueId(), "MINING");
+            int wood = level(player.getUniqueId(), "WOODCUTTING");
+            int farming = level(player.getUniqueId(), "FARMING");
+            int fishing = level(player.getUniqueId(), "FISHING");
+            String hand = player.getInventory().getItemInMainHand().getType().name();
+
+            if (hand.endsWith("_PICKAXE") && mining >= 10) {
+                int amplifier = mining >= 75 ? 2 : mining >= 35 ? 1 : 0;
+                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 80, amplifier, true, false, true));
+            }
+            if (hand.endsWith("_AXE") && wood >= 10) {
+                int amplifier = wood >= 75 ? 2 : wood >= 35 ? 1 : 0;
+                player.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 80, amplifier, true, false, true));
+            }
+            if (farming >= 25) {
+                int amplifier = farming >= 75 ? 1 : 0;
+                player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 80, amplifier, true, false, true));
+            }
+            if (fishing >= 25) {
+                player.addPotionEffect(new PotionEffect(PotionEffectType.LUCK, 80, 0, true, false, true));
+            }
         }
     }
 
