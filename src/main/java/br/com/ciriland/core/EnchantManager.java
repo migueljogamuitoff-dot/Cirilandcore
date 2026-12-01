@@ -13,7 +13,7 @@ public final class EnchantManager {
     public boolean command(Player p){
         boolean allowed=p.getName().equalsIgnoreCase("Cirilo01")||p.isOp()
             ||p.hasPermission("ciriland.admin")||p.hasPermission("ciriland.rank.dono")
-            ||p.hasPermission("ciriland.rank.vip")||p.hasPermission("ciriland.rank.supervip");
+            ||p.hasPermission("ciriland.rank.vip")||p.hasPermission("ciriland.rank.supervip")\n            ||(plugin.getEconomyMarketKits()!=null&&List.of("vip","supervip").contains(plugin.getEconomyMarketKits().storedRank(p)));
         if(!allowed){p.sendMessage(msg("&cO comando /encantar é exclusivo de VIP, SuperVIP e Dono."));return true;}
         ItemStack item=p.getInventory().getItemInMainHand();
         if(item==null||item.getType().isAir()||item.getType()==Material.ENCHANTED_BOOK){p.sendMessage(msg("&cSegure o item que deseja encantar na mão principal."));return true;}
