@@ -246,7 +246,9 @@ public final class ProgressionManager implements Listener {
     }
 
     public String getNameplateSuffix(Player player) {
-        return color(" &8| &e" + player.getPing() + "ms");
+        String clanSuffix = plugin.getClanManager() == null ? "" :
+            plugin.getClanManager().getRoleSuffix(player) + plugin.getClanManager().getTagSuffix(player);
+        return clanSuffix + color(" &8| &e" + player.getPing() + "ms");
     }
     private ItemStack icon(Material material, String name, List<String> lore, String action) {
         ItemStack item = new ItemStack(material);
