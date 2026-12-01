@@ -38,6 +38,9 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.block.EntityBlockFormEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
@@ -1632,7 +1635,7 @@ public final class PetManager implements Listener {
         if (combat != null && combat.isInCombat(owner)) return;
         List<String> abilities = isOwner(owner)
             ? List.of("ZOMBIE","SKELETON","SPIDER","WOLF","FOX","BEE","CREEPER","BLAZE","IRON_GOLEM","ENDERMAN","WITHER","WARDEN")
-            : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()));
+            : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()), "WARDEN");
         for (String ability : abilities) {
             String key=owner.getUniqueId()+":"+ability;
             long next=abilityCooldowns.getOrDefault(key,0L);
