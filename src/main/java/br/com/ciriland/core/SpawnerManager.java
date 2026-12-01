@@ -249,7 +249,7 @@ public final class SpawnerManager implements Listener {
                 int count=living.getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1);
                 if(count<64)tagMob(living,id,count+1);
             }else{
-                Location spawn=at.clone().add(.5,1,.5);Entity entity=at.getWorld().spawnEntity(spawn,type);
+                Location spawn=at.clone().add(.5,1,.5);Entity entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);
                 if(entity instanceof LivingEntity living)tagMob(living,id,1);else entity.remove();
             }
         }
