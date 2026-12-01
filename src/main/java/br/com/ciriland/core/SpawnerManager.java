@@ -54,7 +54,8 @@ public final class SpawnerManager implements Listener {
         blockKey=new NamespacedKey(plugin,"twsmp_spawner_id");
         mobKey=new NamespacedKey(plugin,"twsmp_spawner_mob");
         stackKey=new NamespacedKey(plugin,"twsmp_mob_stack");
-        dropKey=new NamespacedKey(plugin,"twsmp_spawner_drop");\n        holoKey=new NamespacedKey(plugin,"twsmp_spawner_hologram");
+        dropKey=new NamespacedKey(plugin,"twsmp_spawner_drop");
+        holoKey=new NamespacedKey(plugin,"twsmp_spawner_hologram");
         Bukkit.getScheduler().runTaskTimer(plugin,this::spawnTick,100L,200L);
     }
     private static String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
@@ -276,7 +277,8 @@ public final class SpawnerManager implements Listener {
     private void spawnTick(){
         var section=data.getConfigurationSection("spawners");if(section==null)return;
         for(String id:section.getKeys(false)){
-            Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;\n            updateHologram(id);
+            Location at=location(id);if(at==null||at.getBlock().getType()!=Material.SPAWNER)continue;
+            updateHologram(id);
             String typeName=data.getString("spawners."+id+".type","ZOMBIE");EntityType type;
             try{type=EntityType.valueOf(typeName);}catch(Exception ex){continue;}
             if(!valid(type))continue;
