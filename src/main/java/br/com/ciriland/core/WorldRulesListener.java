@@ -47,7 +47,7 @@ public final class WorldRulesListener implements Listener {
     }
 
     private void deny(Player player) {
-        player.sendMessage(plugin.getConfig().getString("messages.prefix", "&8[&5Ciriland&8] ")
+        player.sendMessage(plugin.getConfig().getString("messages.prefix", "&8[&5The World SMP&8] ")
             .replace('&', '§') + "§cEsta ação está bloqueada neste mundo.");
     }
 
