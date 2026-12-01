@@ -51,6 +51,18 @@ commands:
   terreno:
     description: Cria e gerencia proteções no Survival.
     usage: /terreno [criar|deletar|info|convidar|aceitar|sair]
+  pet:
+    description: Chama e gerencia seu companheiro inteligente.
+    usage: /pet [chamar|guardar|equipar|upgrade|skin|nome]
+    aliases: [pets, companheiro]
+  jobs:
+    description: Abre os trabalhos e a progressão do jogador.
+    usage: /jobs
+    aliases: [trabalho]
+  tags:
+    description: Abre o painel de tags do jogador.
+    usage: /tags
+    aliases: [tag]
 
 permissions:
   ciriland.admin:
