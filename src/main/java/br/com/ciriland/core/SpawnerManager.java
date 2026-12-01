@@ -60,7 +60,6 @@ public final class SpawnerManager implements Listener {
         new Profile("EMERALD_GOLEM","RESOURCES","Golem de Esmeralda",EntityType.IRON_GOLEM,Material.EMERALD,1,2,420000),
         new Profile("QUARTZ_GOLEM","RESOURCES","Golem de Quartzo",EntityType.IRON_GOLEM,Material.QUARTZ,2,4,150000),
         new Profile("AMETHYST_GOLEM","RESOURCES","Golem de Ametista",EntityType.IRON_GOLEM,Material.AMETHYST_SHARD,2,4,220000),
-        new Profile("EMERALD_GOLEM","RESOURCES","Golem de Esmeralda",EntityType.IRON_GOLEM,Material.EMERALD,1,2,420000),
         new Profile("DIAMOND_GOLEM","RESOURCES","Golem de Diamante",EntityType.IRON_GOLEM,Material.DIAMOND,1,2,850000),
         new Profile("ANCIENT_DEBRIS_GOLEM","RESOURCES","Golem de Detritos Ancestrais",EntityType.IRON_GOLEM,Material.ANCIENT_DEBRIS,1,2,2200000),
         new Profile("NETHERITE_GOLEM","RESOURCES","Golem de Netherita",EntityType.IRON_GOLEM,Material.NETHERITE_INGOT,1,1,5000000),
