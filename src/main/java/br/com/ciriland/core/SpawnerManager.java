@@ -118,7 +118,20 @@ public final class SpawnerManager implements Listener {
         if(!valid(entity)){e.setCancelled(true);return;}
         Block b=e.getBlockPlaced();if(!(b.getState() instanceof CreatureSpawner sp)){e.setCancelled(true);return;}
         String id=key(b.getLocation());sp.setSpawnedType(entity);sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);sp.update(true,false);
-        data.set("spawners."+id+".type",type);data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();
+        String mergeId=null;
+        for(Block relative:List.of(b.getRelative(1,0,0),b.getRelative(-1,0,0),b.getRelative(0,1,0),b.getRelative(0,-1,0),b.getRelative(0,0,1),b.getRelative(0,0,-1))){
+            if(!(relative.getState() instanceof CreatureSpawner other))continue;
+            String candidate=other.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
+            if(candidate!=null&&data.contains("spawners."+candidate)&&type.equals(data.getString("spawners."+candidate+".type",""))){mergeId=candidate;break;}
+        }
+        if(mergeId!=null){
+            int amount=Math.max(1,data.getInt("spawners."+mergeId+".spawner-count",1));
+            data.set("spawners."+mergeId+".spawner-count",Math.min(64,amount+1));
+            b.setType(Material.AIR,false);save();
+            e.getPlayer().sendMessage(color("&aSpawner combinado! Agora há &fX"+Math.min(64,amount+1)+" &ano bloco existente."));
+            return;
+        }
+        data.set("spawners."+id+".type",type);data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());data.set("spawners."+id+".spawner-count",1);data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);data.set("spawners."+id+".items",new ArrayList<ItemStack>());save();
         e.getPlayer().sendMessage(color("&aSpawner de "+label(entity)+" colocado! Clique com o direito para configurar."));
     }
     @EventHandler(ignoreCancelled=true)
