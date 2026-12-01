@@ -218,7 +218,7 @@ public final class ProgressionManager implements Listener {
     public String getNameplatePrefix(Player player) {
         String stored = plugin.getEconomyMarketKits() == null ? "" :
             plugin.getEconomyMarketKits().storedRank(player);
-        if (player.getName().equalsIgnoreCase("Cirilo01")) return color("&d&l[DONO] ");
+        if (player.getName().equalsIgnoreCase("Cirilo01")) return color("&d&l[DONO] &c&l[ADMIN] ");
         if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
             return color("&c&l[ADMIN] ");
         if (player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
