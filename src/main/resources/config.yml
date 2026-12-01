@@ -1,4 +1,4 @@
-# CirilandCore - configuracao principal
+# The World SMP - configuracao principal
 # Ajuste os nomes para corresponder exatamente aos mundos do seu servidor.
 
 worlds:
@@ -47,7 +47,7 @@ rtp:
     end: true
 
 messages:
-  prefix: "&8[&5Ciriland&8] &r"
+  prefix: "&8[&5The World SMP&8] &r"
   no-permission: "&cVoce nao tem permissao."
   player-only: "&cEste comando so pode ser usado por um jogador."
   world-not-found: "&cO mundo configurado nao foi encontrado: &f%world%"
