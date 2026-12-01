@@ -39,6 +39,39 @@ public final class LobbyWorldGenerator {
         return created;
     }
 
+    /**
+     * Cria novos mundos com sufixo de versão, preservando os lobbies antigos.
+     * O spawn/configuração passa a apontar para os novos mundos somente após a criação.
+     */
+    public int regenerateFresh() {
+        String[][] defs = {
+            {"main-lobby", "lobby", "1"},
+            {"nether-lobby", "nether_lobby", "2"},
+            {"end-lobby", "end_lobby", "3"}
+        };
+        int created = 0;
+        for (String[] def : defs) {
+            String key = def[0];
+            String base = def[1] + "_v2";
+            int version = 2;
+            String candidate = base;
+            while (Bukkit.getWorld(candidate) != null
+                || java.nio.file.Files.exists(Bukkit.getWorldContainer().toPath().resolve(candidate))) {
+                version++;
+                candidate = def[1] + "_v" + version;
+            }
+            plugin.getConfig().set("worlds." + key, candidate);
+            int result = create(key,
+                key.equals("main-lobby") ? World.Environment.NORMAL
+                    : key.equals("nether-lobby") ? World.Environment.NETHER : World.Environment.THE_END,
+                candidate, Integer.parseInt(def[2]));
+            if (result > 0) created += result;
+            else plugin.getLogger().warning("Não foi possível gerar o novo mundo " + candidate);
+        }
+        plugin.saveConfig();
+        return created;
+    }
+
     public void exportWorlds(CommandSender sender) {
         java.util.List<Path> roots = new java.util.ArrayList<>();
         java.util.List<String> names = new java.util.ArrayList<>();
@@ -155,6 +188,8 @@ public final class LobbyWorldGenerator {
         trees(w);
         lamps(w);
         textPillars(w);
+        ornateMainPlaza(w);
+        castleDetails(w, 0, 64, -25);
     }
 
     private void buildNether(World w) {
@@ -173,6 +208,7 @@ public final class LobbyWorldGenerator {
         fill(w, -4, 72, 12, 4, 72, 20, Material.POLISHED_BLACKSTONE);
         fill(w, -3, 73, 13, 3, 73, 19, Material.GILDED_BLACKSTONE);
         lamps(w);
+        netherPlazaDetails(w);
     }
 
     private void buildEnd(World w) {
@@ -191,6 +227,98 @@ public final class LobbyWorldGenerator {
         fill(w, -4, 73, 13, 4, 73, 21, Material.PURPUR_BLOCK);
         fill(w, -3, 74, 14, 3, 74, 20, Material.END_STONE_BRICKS);
         lamps(w);
+        endPlazaDetails(w);
+    }
+
+    private void ornateMainPlaza(World w) {
+        // Moldura externa e caminhos com faixas de pedra escura e dourado.
+        fill(w, -42, 65, -42, 42, 65, -40, Material.DEEPSLATE_TILES);
+        fill(w, -42, 65, 40, 42, 65, 42, Material.DEEPSLATE_TILES);
+        fill(w, -42, 65, -39, -40, 65, 39, Material.DEEPSLATE_TILES);
+        fill(w, 40, 65, -39, 42, 65, 39, Material.DEEPSLATE_TILES);
+        for (int p = -38; p <= 38; p += 4) {
+            w.getBlockAt(p, 65, -8).setType(Material.POLISHED_ANDESITE, false);
+            w.getBlockAt(p, 65, 8).setType(Material.POLISHED_ANDESITE, false);
+            w.getBlockAt(-8, 65, p).setType(Material.POLISHED_ANDESITE, false);
+            w.getBlockAt(8, 65, p).setType(Material.POLISHED_ANDESITE, false);
+        }
+        fill(w, -2, 65, -2, 2, 65, 2, Material.GOLD_BLOCK);
+        fill(w, -1, 66, -1, 1, 66, 1, Material.AMETHYST_BLOCK);
+        // Pórticos decorativos marcando a avenida do castelo.
+        for (int z : new int[]{-5, 5}) {
+            fill(w, -13, 65, z, -12, 72, z, Material.DEEPSLATE_BRICKS);
+            fill(w, 12, 65, z, 13, 72, z, Material.DEEPSLATE_BRICKS);
+            fill(w, -14, 73, z, 14, 73, z, Material.PURPLE_CONCRETE);
+            w.getBlockAt(-13, 74, z).setType(Material.LANTERN, false);
+            w.getBlockAt(13, 74, z).setType(Material.LANTERN, false);
+        }
+        // Canteiros simétricos com borda, folhas e iluminação.
+        for (int x : new int[]{-34, 34}) {
+            for (int z : new int[]{-12, 12}) {
+                fill(w, x-3, 65, z-3, x+3, 65, z+3, Material.MOSS_BLOCK);
+                fill(w, x-4, 65, z-4, x+4, 65, z-3, Material.DEEPSLATE_BRICKS);
+                fill(w, x-4, 65, z+3, x+4, 65, z+4, Material.DEEPSLATE_BRICKS);
+                fill(w, x-4, 65, z-2, x-3, 65, z+2, Material.DEEPSLATE_BRICKS);
+                fill(w, x+3, 65, z-2, x+4, 65, z+2, Material.DEEPSLATE_BRICKS);
+                fill(w, x, 66, z, x, 68, z, Material.AZALEA_LEAVES);
+                w.getBlockAt(x, 69, z).setType(Material.GLOWSTONE, false);
+            }
+        }
+    }
+
+    private void castleDetails(World w, int x, int y, int z) {
+        // Ameias, janelas altas, colunas e detalhes dourados da fachada.
+        for (int dx = -15; dx <= 15; dx += 3) {
+            fill(w, x+dx, y+15, z-12, x+dx+1, y+17, z-12, Material.STONE_BRICK_WALL);
+            fill(w, x+dx, y+15, z+12, x+dx+1, y+17, z+12, Material.STONE_BRICK_WALL);
+        }
+        for (int dx : new int[]{-10, -5, 5, 10}) {
+            fill(w, x+dx, y+5, z+10, x+dx+1, y+9, z+10, Material.PURPLE_STAINED_GLASS);
+            fill(w, x+dx-1, y+4, z+10, x+dx+2, y+4, z+10, Material.GOLD_BLOCK);
+        }
+        fill(w, x-2, y+2, z+13, x+2, y+12, z+13, Material.POLISHED_BLACKSTONE_BRICKS);
+        fill(w, x-1, y+3, z+13, x+1, y+10, z+13, Material.AIR);
+        fill(w, x-3, y+13, z+13, x+3, y+13, z+13, Material.GOLD_BLOCK);
+        for (int dx : new int[]{-15, 15}) {
+            fill(w, x+dx-4, y+10, z-1, x+dx+4, y+10, z+1, Material.DEEPSLATE_TILES);
+            fill(w, x+dx-2, y+11, z-1, x+dx+2, y+14, z+1, Material.PURPLE_STAINED_GLASS);
+        }
+    }
+
+    private void netherPlazaDetails(World w) {
+        for (int x=-28; x<=28; x+=7) {
+            w.getBlockAt(x, 65, -7).setType(Material.GILDED_BLACKSTONE, false);
+            w.getBlockAt(x, 65, 7).setType(Material.GILDED_BLACKSTONE, false);
+        }
+        for (int z=-28; z<=28; z+=7) {
+            w.getBlockAt(-7, 65, z).setType(Material.GILDED_BLACKSTONE, false);
+            w.getBlockAt(7, 65, z).setType(Material.GILDED_BLACKSTONE, false);
+        }
+        for (int x : new int[]{-24, 24}) {
+            for (int z : new int[]{-24, 24}) {
+                fill(w, x-2, 65, z-2, x+2, 65, z+2, Material.POLISHED_BLACKSTONE);
+                fill(w, x-1, 66, z-1, x+1, 68, z+1, Material.CHAIN);
+                w.getBlockAt(x, 69, z).setType(Material.SOUL_LANTERN, false);
+            }
+        }
+    }
+
+    private void endPlazaDetails(World w) {
+        for (int x=-28; x<=28; x+=7) {
+            w.getBlockAt(x, 65, -7).setType(Material.PURPUR_PILLAR, false);
+            w.getBlockAt(x, 65, 7).setType(Material.PURPUR_PILLAR, false);
+        }
+        for (int z=-28; z<=28; z+=7) {
+            w.getBlockAt(-7, 65, z).setType(Material.PURPUR_PILLAR, false);
+            w.getBlockAt(7, 65, z).setType(Material.PURPUR_PILLAR, false);
+        }
+        for (int x : new int[]{-24, 24}) {
+            for (int z : new int[]{-24, 24}) {
+                fill(w, x-2, 65, z-2, x+2, 65, z+2, Material.PURPUR_BLOCK);
+                fill(w, x, 66, z, x, 70, z, Material.END_ROD);
+                w.getBlockAt(x, 71, z).setType(Material.SEA_LANTERN, false);
+            }
+        }
     }
 
     private void castle(World w, int x, int y, int z) {
