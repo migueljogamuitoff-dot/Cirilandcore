@@ -140,7 +140,7 @@ public final class EconomyMarketKits implements Listener {
         }
         decorateFrame(inv);
         inv.setItem(4, named(Material.NETHER_STAR, "&d&lLOJA CIRILAND", List.of("&7Compre itens usando suas moedas")));
-        inv.setItem(49, named(Material.BARRIER, "&cFechar", List.of("&7Clique para fechar a loja")));
+        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Clique para fechar a loja")));
         p.openInventory(inv);
     }
 
@@ -214,7 +214,7 @@ public final class EconomyMarketKits implements Listener {
         String title = e.getView().getTitle();
         if (!title.equals(SHOP) && !title.equals(MARKET) && !title.equals(KIT_TITLE)) return;
         e.setCancelled(true);
-        if (title.equals(SHOP) && e.getRawSlot() == 49) {
+        if (title.equals(SHOP) && e.getRawSlot() == 53) {
             p.closeInventory();
             return;
         }
