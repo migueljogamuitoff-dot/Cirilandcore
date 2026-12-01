@@ -384,6 +384,10 @@ public final class WorkOrderManager implements Listener {
         }
     }
 
+    private static String color(String text) {
+        return ChatColor.translateAlternateColorCodes('&', text == null ? "" : text);
+    }
+
     private String msg(String text) {
         return ChatColor.translateAlternateColorCodes('&',
             plugin.getConfig().getString("messages.prefix", "&8[&5The World SMP&8] &r") + text);
