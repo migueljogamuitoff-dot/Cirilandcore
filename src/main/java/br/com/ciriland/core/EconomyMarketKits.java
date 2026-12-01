@@ -732,6 +732,6 @@ public final class EconomyMarketKits implements Listener {
         catch (Exception ex) { plugin.getLogger().severe("Falha ao salvar " + f.getName() + ": " + ex.getMessage()); return false; }
     }
     private void save(YamlConfiguration y, File f) { saveChecked(y, f); }
-    private String prefix() { return color(plugin.getConfig().getString("messages.prefix", "&8[&5Ciriland&8] &r")); }
+    private String prefix() { return color(plugin.getConfig().getString("messages.prefix", "&8[&5The World SMP&8] &r")); }
     private static String color(String s) { return ChatColor.translateAlternateColorCodes('&', s == null ? "" : s); }
 }
