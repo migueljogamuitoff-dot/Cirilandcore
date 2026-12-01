@@ -36,10 +36,46 @@ public final class SpawnerManager implements Listener {
     private static final EntityType[] TYPES = {EntityType.IRON_GOLEM,EntityType.COW};
     private static final EntityType[] BOSSES = {EntityType.ENDER_DRAGON,EntityType.WITHER,EntityType.WARDEN};
     private record Profile(String id,String category,String label,EntityType entity,Material drop,int min,int max,double price) { }
-    private static final List<Profile> PROFILES=List.of(
-        new Profile("IRON_GOLEM","RESOURCES","Iron Golem",EntityType.IRON_GOLEM,Material.IRON_INGOT,1,4,65000),
-        new Profile("COW","FOOD","Vaca",EntityType.COW,Material.COOKED_BEEF,1,4,11000)
-    );
+    private static final List<Profile> PROFILES=createProfiles();
+    private static List<Profile> createProfiles(){
+        List<Profile> list=new ArrayList<>();
+        addProfile(list,"IRON_GOLEM","MINERALS","Ferro (legado)",EntityType.IRON_GOLEM,"IRON_INGOT",1,4,65000);
+        String[][] woods={
+            {"OAK","Carvalho","OAK_LOG"},{"SPRUCE","Pinheiro","SPRUCE_LOG"},{"BIRCH","Bétula","BIRCH_LOG"},
+            {"JUNGLE","Selva","JUNGLE_LOG"},{"ACACIA","Acácia","ACACIA_LOG"},{"DARK_OAK","Carvalho escuro","DARK_OAK_LOG"},
+            {"MANGROVE","Mangue","MANGROVE_LOG"},{"CHERRY","Cerejeira","CHERRY_LOG"},{"PALE_OAK","Carvalho pálido","PALE_OAK_LOG"},
+            {"CRIMSON","Carmesim","CRIMSON_STEM"},{"WARPED","Distorcido","WARPED_STEM"}
+        };
+        for(String[] w:woods)addProfile(list,"WOOD_"+w[0],"WOOD",w[1],EntityType.IRON_GOLEM,w[2],1,4,18000);
+        String[][] stones={
+            {"COBBLESTONE","Pedregulho","COBBLESTONE"},{"STONE","Pedra","STONE"},{"DEEPSLATE","Ardósia","COBBLED_DEEPSLATE"},
+            {"ANDESITE","Andesito","ANDESITE"},{"DIORITE","Diorito","DIORITE"},{"GRANITE","Granito","GRANITE"},
+            {"TUFF","Tufo","TUFF"},{"CALCITE","Calcita","CALCITE"},{"BLACKSTONE","Pedra-negra","BLACKSTONE"},
+            {"BASALT","Basalto","BASALT"},{"NETHERRACK","Netherrack","NETHERRACK"},{"END_STONE","Pedra do End","END_STONE"}
+        };
+        for(String[] v:stones)addProfile(list,"STONE_"+v[0],"STONE",v[1],EntityType.IRON_GOLEM,v[2],1,4,22000);
+        String[][] ores={
+            {"COAL","Carvão","COAL",25000},{"COPPER","Cobre","COPPER_INGOT",30000},{"IRON","Ferro","IRON_INGOT",45000},
+            {"LAPIS","Lápis-lazúli","LAPIS_LAZULI",55000},{"REDSTONE","Redstone","REDSTONE",60000},
+            {"GOLD","Ouro","GOLD_INGOT",85000},{"QUARTZ","Quartzo","QUARTZ",95000},
+            {"AMETHYST","Ametista","AMETHYST_SHARD",120000},{"EMERALD","Esmeralda","EMERALD",220000},
+            {"DIAMOND","Diamante","DIAMOND",450000},{"ANCIENT_DEBRIS","Detritos ancestrais","ANCIENT_DEBRIS",1200000},
+            {"NETHERITE","Netherita","NETHERITE_INGOT",3000000}
+        };
+        for(String[] o:ores)addProfile(list,"ORE_"+o[0],"MINERALS",o[1],EntityType.IRON_GOLEM,o[2],1,4,Double.parseDouble(o[3]));
+        String[][] foods={
+            {"COW","Vaca / Carne bovina","COOKED_BEEF",11000},{"CHICKEN","Frango","COOKED_CHICKEN",13000},
+            {"PIG","Carne suína","COOKED_PORKCHOP",14000},{"SHEEP","Carneiro","COOKED_MUTTON",15000},
+            {"BREAD","Pão","BREAD",18000},{"APPLE","Maçã","APPLE",20000},
+            {"GOLDEN_APPLE","Maçã dourada","GOLDEN_APPLE",180000},
+            {"ENCHANTED_GOLDEN_APPLE","Maçã dourada encantada","ENCHANTED_GOLDEN_APPLE",2500000}
+        };
+        for(String[] f:foods)addProfile(list,"FOOD_"+f[0],"FOOD",f[1],EntityType.COW,f[2],1,4,Double.parseDouble(f[3]));
+        return Collections.unmodifiableList(list);
+    }
+    private static void addProfile(List<Profile> list,String id,String category,String label,EntityType entity,String material,int min,int max,double price){
+        Material drop=Material.matchMaterial(material);if(drop!=null)list.add(new Profile(id,category,label,entity,drop,min,max,price));
+    }
 
     public SpawnerManager(CirilandCore plugin, EconomyMarketKits economy) {
         this.plugin=plugin; this.economy=economy;
@@ -84,10 +120,19 @@ public final class SpawnerManager implements Listener {
         return b.toString();
     }
     private String canonicalProfile(String id){
-        if(id==null)return "IRON_GOLEM";
+        if(id==null||id.isBlank())return "IRON_GOLEM";
         String raw=id.toUpperCase(Locale.ROOT);
-        if(raw.equals("IRON_GOLEM")||raw.endsWith("_GOLEM"))return "IRON_GOLEM";
-        if(Set.of("COW","CHICKEN","PIG","SHEEP","BREAD","APPLE","GOLDEN_APPLE","ENCHANTED_GOLDEN_APPLE","MOOSHROOM").contains(raw))return "COW";
+        for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(raw))return p.id();
+        if(raw.equals("COW"))return "FOOD_COW";
+        if(raw.equals("CHICKEN"))return "FOOD_CHICKEN";
+        if(raw.equals("PIG"))return "FOOD_PIG";
+        if(raw.equals("SHEEP"))return "FOOD_SHEEP";
+        if(raw.equals("BREAD"))return "FOOD_BREAD";
+        if(raw.equals("APPLE"))return "FOOD_APPLE";
+        if(raw.equals("GOLDEN_APPLE"))return "FOOD_GOLDEN_APPLE";
+        if(raw.equals("ENCHANTED_GOLDEN_APPLE"))return "FOOD_ENCHANTED_GOLDEN_APPLE";
+        if(raw.startsWith("WOOD_")||raw.startsWith("STONE_")||raw.startsWith("ORE_")||raw.startsWith("FOOD_"))return raw;
+        if(raw.endsWith("_GOLEM"))return "IRON_GOLEM";
         return "IRON_GOLEM";
     }
     private Profile profile(String id){String canonical=canonicalProfile(id);for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(canonical))return p;return null;}
@@ -95,18 +140,24 @@ public final class SpawnerManager implements Listener {
     private double price(String id){Profile p=profile(id);return p==null?65000.0:p.price();}
     public void openShop(Player p){
         Inventory inv=Bukkit.createInventory(null,27,CATEGORY_MENU);
-        inv.setItem(11,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Somente Iron Golem","&7Produz madeira e minérios variados","&eClique para abrir"),"CAT:RESOURCES"));
-        inv.setItem(15,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Somente Vaca","&7Produz carnes e alimentos variados","&eClique para abrir"),"CAT:FOOD"));
+        inv.setItem(11,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Madeira, pedra e minerais","&7Produz o material escolhido","&eClique para abrir"),"CAT:RESOURCES"));
+        inv.setItem(15,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Vaca como criatura representante","&7Carnes e alimentos variados","&eClique para abrir"),"CAT:FOOD"));
         inv.setItem(22,icon(Material.GOLD_INGOT,"&6Seu saldo",List.of("&7"+String.format(Locale.US,"%,.0f",economy.balance(p.getUniqueId()))+" moedas"),"NONE"));
         inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
     private void openCategory(Player p,String category){
         Inventory inv=Bukkit.createInventory(null,54,PRODUCTS_MENU);int slot=0;
-        for(Profile profile:PROFILES)if(profile.category().equals(category))
-            inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profile.label(),
-                List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",profile.price())+" moedas",
-                    profile.category().equals("RESOURCES")?"&7Produz recursos variados":"&7Produz alimentos variados",
-                    "&7Uma entidade representa toda a pilha","&aClique para comprar"),"BUY:"+profile.id()));
+        if(category.equals("RESOURCES")){
+            inv.setItem(10,icon(Material.OAK_LOG,"&6Madeira",List.of("&7Spawners de troncos brutos","&eClique para abrir"),"SUB:WOOD"));
+            inv.setItem(13,icon(Material.COBBLESTONE,"&7Pedra",List.of("&7Spawners de pedras e rochas","&eClique para abrir"),"SUB:STONE"));
+            inv.setItem(16,icon(Material.DIAMOND,"&bMinerais",List.of("&7Spawners de minérios e materiais","&eClique para abrir"),"SUB:MINERALS"));
+        }else{
+            for(Profile profile:PROFILES)if(profile.category().equals(category))
+                inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profile.label(),
+                    List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",profile.price())+" moedas",
+                        "&7Produção: &f"+profile.drop().name(),
+                        "&7Um Iron Golem ou uma vaca representa a pilha","&aClique para comprar"),"BUY:"+profile.id()));
+        }
         inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
         inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
@@ -223,6 +274,7 @@ public final class SpawnerManager implements Listener {
         if(title.equals(SHOP)||title.equals(CATEGORY_MENU)){
             e.setCancelled(true);String t=tag(e.getCurrentItem());if(t==null)return;
             if(t.startsWith("CAT:"))openCategory(p,t.substring(4));
+            else if(t.startsWith("SUB:"))openCategory(p,t.substring(4));
             else if(t.equals("CLOSE"))p.closeInventory();
             return;
         }
@@ -230,6 +282,7 @@ public final class SpawnerManager implements Listener {
             e.setCancelled(true);String t=tag(e.getCurrentItem());if(t==null)return;
             if(t.startsWith("BUY:"))buy(p,t.substring(4));
             else if(t.equals("BACK"))openShop(p);
+            else if(t.startsWith("SUB:"))openCategory(p,t.substring(4));
             else if(t.equals("CLOSE"))p.closeInventory();
             return;
         }
@@ -332,18 +385,8 @@ public final class SpawnerManager implements Listener {
         if(!owner.equals(e.getEntity().getUniqueId().toString()))e.setCancelled(true);
     }
     private Material randomDrop(String profileId){
-        Material[] resources={Material.OAK_LOG,Material.COAL,Material.COPPER_INGOT,Material.IRON_INGOT,
-            Material.REDSTONE,Material.LAPIS_LAZULI,Material.GOLD_INGOT,Material.QUARTZ,Material.AMETHYST_SHARD,
-            Material.EMERALD,Material.DIAMOND,Material.ANCIENT_DEBRIS,Material.NETHERITE_INGOT};
-        int[] rw={24,20,16,14,10,8,6,5,3,2,1,1,1};
-        Material[] foods={Material.COOKED_BEEF,Material.COOKED_CHICKEN,Material.COOKED_PORKCHOP,
-            Material.COOKED_MUTTON,Material.BREAD,Material.APPLE,Material.GOLDEN_APPLE,Material.ENCHANTED_GOLDEN_APPLE};
-        int[] fw={28,22,18,14,10,6,2,1};
-        Material[] choices=profileId.equalsIgnoreCase("COW")?foods:resources;
-        int[] weights=profileId.equalsIgnoreCase("COW")?fw:rw;
-        int roll=java.util.concurrent.ThreadLocalRandom.current().nextInt(Arrays.stream(weights).sum());
-        for(int i=0;i<choices.length;i++){roll-=weights[i];if(roll<0)return choices[i];}
-        return choices[0];
+        Profile selected=profile(profileId);
+        return selected==null?Material.IRON_INGOT:selected.drop();
     }
     private void addStackedDrop(List<ItemStack> drops,Material material,int amount){
         int max=material.getMaxStackSize();
