@@ -26,6 +26,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private EconomyMarketKits economyMarketKits;
     private ClaimsManager claimsManager;
     private LobbyWorldGenerator lobbyWorldGenerator;
+    private ProgressionManager progressionManager;
+    private PetManager petManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -39,19 +41,27 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
         claimsManager = new ClaimsManager(this);
+        progressionManager = new ProgressionManager(this);
+        petManager = new PetManager(this, claimsManager);
+        Bukkit.getPluginManager().registerEvents(progressionManager, this);
+        Bukkit.getPluginManager().registerEvents(petManager, this);
         lobbyWorldGenerator = new LobbyWorldGenerator(this);
         Bukkit.getPluginManager().registerEvents(claimsManager, this);
-        getLogger().info("CirilandCore ativado.");
+        getLogger().info("The World SMP Core ativado.");
     }
 
     @Override
     public void onDisable() {
-        getLogger().info("CirilandCore desativado.");
+        getLogger().info("The World SMP Core desativado.");
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase();
+        if (sender instanceof Player player && progressionManager != null
+            && progressionManager.command(player, name)) return true;
+        if (sender instanceof Player player && petManager != null && name.equals("pet"))
+            return petManager.command(player, args);
         if (name.equals("terreno")) {
             if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
             return claimsManager.command(player, args);
@@ -351,7 +361,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
 
     private String prefix() {
-        return color(getConfig().getString("messages.prefix", "&8[&5Ciriland&8] &r"));
+        return color(getConfig().getString("messages.prefix", "&8[&5The World SMP&8] &r"));
     }
 
     private String message(String key) {
