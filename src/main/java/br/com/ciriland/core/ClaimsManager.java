@@ -16,6 +16,8 @@ import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Monster;
+import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
@@ -52,6 +54,7 @@ public final class ClaimsManager implements Listener {
     private final Map<UUID, Location> pos2 = new HashMap<>();
     private final Map<UUID, BukkitTask> previewTasks = new HashMap<>();
     private final NamespacedKey shovelKey;
+    private final NamespacedKey petKey;
     private WorkOrderManager workOrders;
     private static final String TERRAIN_TITLE = color("&8Seus Terrenos");
     private static final String SETTINGS_TITLE = color("&8Configurações do Terreno");
@@ -72,6 +75,7 @@ public final class ClaimsManager implements Listener {
         this.file = new File(plugin.getDataFolder(), "claims.yml");
         this.data = YamlConfiguration.loadConfiguration(file);
         this.shovelKey = new NamespacedKey(plugin, "claim_selection_tool");
+        this.petKey = new NamespacedKey(plugin, "theworld_pet");
     }
 
     public boolean isProtectionShovel(ItemStack item) {
@@ -1104,9 +1108,14 @@ public final class ClaimsManager implements Listener {
             else if ("CANCEL".equals(action)) openSettings(player, id);
         }
     }
-    @EventHandler(ignoreCancelled=true) public void onClaimMobSpawn(CreatureSpawnEvent e) {
-        if(!isSurvival(e.getLocation().getWorld()))return; String id=findClaim(e.getLocation());
-        if(id!=null&&data.getBoolean("claims."+id+".disable-mobs",false))e.setCancelled(true);
+    @EventHandler(ignoreCancelled=true)
+    public void onClaimMobSpawn(CreatureSpawnEvent e) {
+        if (!isSurvival(e.getLocation().getWorld())) return;
+        String id = findClaim(e.getLocation());
+        if (id == null || !data.getBoolean("claims." + id + ".disable-mobs", false)) return;
+        boolean isPet = e.getEntity().getPersistentDataContainer().has(petKey, PersistentDataType.STRING);
+        boolean spawnedBySpawner = e.getSpawnReason() == SpawnReason.SPAWNER;
+        if (e.getEntity() instanceof Monster && !isPet && !spawnedBySpawner) e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true) public void onVisitorItemPickup(EntityPickupItemEvent e) {
         if(!(e.getEntity() instanceof Player p)||!isSurvival(p.getWorld()))return;
