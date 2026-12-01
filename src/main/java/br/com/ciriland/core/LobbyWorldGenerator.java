@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Color;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.WorldType;
@@ -11,6 +12,8 @@ import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Villager;
+import org.bukkit.entity.Display;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -36,11 +39,14 @@ public final class LobbyWorldGenerator implements Listener {
     private final CirilandCore plugin;
 
     private final NamespacedKey rtpNpcKey;
+    private final NamespacedKey rtpNpcTagKey;
 
     public LobbyWorldGenerator(CirilandCore plugin) {
         this.plugin = plugin;
         this.rtpNpcKey = new NamespacedKey(plugin, "lobby_rtp_npc");
+        this.rtpNpcTagKey = new NamespacedKey(plugin, "lobby_rtp_label");
         Bukkit.getPluginManager().registerEvents(this, plugin);
+        Bukkit.getScheduler().runTaskLater(plugin, this::updateAllNpcTags, 1L);
         // Também instala o NPC em lobbies que já existiam antes desta atualização.
         Bukkit.getScheduler().runTask(plugin, () -> {
             String[] keys = {"main-lobby", "nether-lobby", "end-lobby"};
@@ -57,6 +63,7 @@ public final class LobbyWorldGenerator implements Listener {
         created += create("main-lobby", World.Environment.NORMAL, "lobby", 1);
         created += create("nether-lobby", World.Environment.NETHER, "nether_lobby", 2);
         created += create("end-lobby", World.Environment.THE_END, "end_lobby", 3);
+        updateAllNpcTags();
         return created;
     }
 
@@ -128,7 +135,7 @@ public final class LobbyWorldGenerator implements Listener {
                     try (java.util.stream.Stream<Path> stream = Files.walk(root)) {
                         for (Path file : stream.filter(Files::isRegularFile).toList()) {
                             if (file.getFileName().toString().equalsIgnoreCase("session.lock")) continue;
-                            String relative = root.relativize(file).toString().replace('\\', '/');
+                            String relative = root.relativize(file).toString().replace((char) 92, '/');
                             out.putNextEntry(new ZipEntry(name + "/" + relative));
                             Files.copy(file, out);
                             out.closeEntry();
@@ -204,22 +211,82 @@ public final class LobbyWorldGenerator implements Listener {
 
 
     private void spawnRtpNpc(World world, int style) {
-        for (Entity existing : world.getEntities()) {
-            if (existing.getPersistentDataContainer().has(rtpNpcKey, PersistentDataType.BYTE)) return;
+        Villager npc = null;
+        for (Entity entity : world.getEntities()) {
+            if (entity instanceof Villager villager
+                && villager.getPersistentDataContainer().has(rtpNpcKey, PersistentDataType.BYTE)) {
+                npc = villager;
+                break;
+            }
         }
+
         double y = style == 1 ? 67.0 : (style == 2 ? 65.0 : 66.0);
-        Location location = new Location(world, 0.5, y, 0.5, 0f, 0f);
-        Villager npc = world.spawn(location, Villager.class);
-        npc.setAI(false);
-        npc.setInvulnerable(true);
-        npc.setSilent(true);
-        npc.setCollidable(false);
-        npc.setPersistent(true);
-        npc.setCanPickupItems(false);
-        npc.setProfession(Villager.Profession.CARTOGRAPHER);
-        npc.setCustomName("§d§lRTP §7• §fEscolha seu mundo");
+        if (npc == null) {
+            Location location = new Location(world, 0.5, y, 0.5, 0f, 0f);
+            npc = world.spawn(location, Villager.class);
+            npc.setAI(false);
+            npc.setInvulnerable(true);
+            npc.setSilent(true);
+            npc.setCollidable(false);
+            npc.setPersistent(true);
+            npc.setCanPickupItems(false);
+            npc.setProfession(Villager.Profession.CARTOGRAPHER);
+            npc.getPersistentDataContainer().set(rtpNpcKey, PersistentDataType.BYTE, (byte) 1);
+        }
+        npc.setCustomName("§d§lTHE WORLD SMP §8• §fRTP");
         npc.setCustomNameVisible(true);
-        npc.getPersistentDataContainer().set(rtpNpcKey, PersistentDataType.BYTE, (byte) 1);
+        createOrUpdateNpcTag(world, npc, style);
+    }
+
+    private void createOrUpdateNpcTag(World world, Villager npc, int style) {
+        TextDisplay tag = null;
+        for (Entity entity : world.getEntities()) {
+            if (entity instanceof TextDisplay display
+                && display.getPersistentDataContainer().has(rtpNpcTagKey, PersistentDataType.BYTE)) {
+                tag = display;
+                break;
+            }
+        }
+
+        Location aboveNpc = npc.getLocation().clone().add(0, 2.35, 0);
+        if (tag == null) {
+            tag = world.spawn(aboveNpc, TextDisplay.class);
+            tag.getPersistentDataContainer().set(rtpNpcTagKey, PersistentDataType.BYTE, (byte) 1);
+        } else {
+            tag.teleport(aboveNpc);
+        }
+
+        String description = switch (style) {
+            case 2 -> "§c§lRTP DO NETHER\n§fEscolha onde explorar\n§eClique para abrir os destinos";
+            case 3 -> "§5§lRTP DO END\n§fEscolha onde explorar\n§eClique para abrir os destinos";
+            default -> "§d§lRTP GLOBAL\n§fSurvival • Nether • End\n§eClique para viajar";
+        };
+        tag.setText(description);
+        tag.setBillboard(Display.Billboard.CENTER);
+        tag.setAlignment(TextDisplay.TextAlignment.CENTER);
+        tag.setLineWidth(260);
+        tag.setShadowed(true);
+        tag.setSeeThrough(true);
+        tag.setDefaultBackground(false);
+        tag.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+        tag.setPersistent(true);
+        tag.setGravity(false);
+        tag.setInvulnerable(true);
+        tag.setViewRange(4.0f);
+    }
+
+    /** Garante NPCs e placas identificadoras também em mundos já existentes. */
+    public int updateAllNpcTags() {
+        String[] keys = {"main-lobby", "nether-lobby", "end-lobby"};
+        int updated = 0;
+        for (int i = 0; i < keys.length; i++) {
+            String configuredName = plugin.getConfig().getString("worlds." + keys[i], "");
+            World world = Bukkit.getWorld(configuredName);
+            if (world == null) continue;
+            spawnRtpNpc(world, i + 1);
+            updated++;
+        }
+        return updated;
     }
 
     @EventHandler
