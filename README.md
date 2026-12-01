@@ -31,9 +31,9 @@ Plugin principal do servidor **The World SMP**, compilado para Paper 26.3 e Java
 
 O /ah e o /mercado abrem o mesmo sistema e compartilham a mesma economia. O menu inicial separa **Comprar itens** de **Seus anúncios**. A compra é organizada em Armaduras, Utensílios, Itens de PvP, Blocos, Miscelânea, Comida, Recursos e Decoração, com paginação.
 
-Para anunciar, segure o item e use /ah sell <preço>. O anúncio é persistido em market.yml, mostra o vendedor e o preço, e aparece na área de anúncios próprios do vendedor. O vendedor pode cancelar o anúncio e recuperar o item. Compras transferem saldo entre comprador e vendedor; não dependem de o vendedor estar online. O sistema mantém anúncios antigos que já estavam salvos em market.yml.
+Para anunciar, segure o item e use /ah sell <preço>. O anúncio é persistido em market.yml, mostra o vendedor e o preço, e aparece na área de anúncios próprios do vendedor. O vendedor pode cancelar o anúncio e recuperar o item. Cada anúncio dura 24 horas; se não for comprado, o item volta automaticamente ao vendedor ou fica guardado para retirada quando ele entrar. Use /ah coletar para retirar devoluções pendentes. Compras transferem saldo entre comprador e vendedor; não dependem de o vendedor estar online. Os anúncios são filtrados pela categoria do item (por exemplo, maçãs em Comida). O sistema mantém anúncios antigos que já estavam salvos em market.yml.
 
-Limites iniciais de anúncios ativos: 5 para jogadores, 20 para VIP, 30 para SuperVIP e 100 para Admin/Dono. Itens de ferramenta de proteção do terreno não podem ser anunciados.
+Limites iniciais de anúncios ativos: 5 para jogadores, 20 para VIP, 30 para SuperVIP e 100 para Admin/Dono. Itens de ferramenta de proteção do terreno não podem ser anunciados. A loja oficial não vende ovos nem ovos de invocação, Elytra, Beacon ou itens raros de progressão como netherita, Totem, Maça e Tridente; esses itens ficam para obtenção no jogo ou negociação entre jogadores.
 
 ## Ender Chest virtual por rank
 
@@ -52,7 +52,7 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 
 - Kit Proteção entrega uma pá dourada marcada por identificador interno; renomear na bigorna não remove sua função.
 - Clique esquerdo no bloco para o primeiro canto e direito para o segundo. A prévia da área é atualizada por partículas enquanto a seleção está ativa. Depois use /terreno criar.
-- /kit abre o painel visual. O cooldown é configurável em kits.cooldown-seconds.
+- /kit abre o painel visual. Os itens recebidos têm o nome do kit no próprio item. O dono Cirilo01 (comparação sem diferenciar maiúsculas/minúsculas) tem acesso ao Kit Dono sem depender de uma permissão LuckPerms e sem cooldown. O cooldown padrão dos demais kits é configurável em kits.cooldown-seconds.
 - Os lobbies principal, Nether e End são mundos distintos. /theworld regenerarlobbies cria novas versões e preserva os mundos antigos. Faça backup antes de regenerar.
 
 ## Pets e progressão
@@ -68,7 +68,7 @@ O painel /jobs evolui Mineração, Combate, Lenhador, Pesca e Agricultura. O ní
 Para modelos humanoides e animações, instale BetterModel 3.8.0 compatível com Paper 26.3:
 https://hangar.papermc.io/toxicity188/BetterModel/versions/3.8.0
 
-A integração procura o modelo theworld_companion em plugins/BetterModel/models/ e aceita skins de contas Minecraft. Um modelo personalizado precisa ser criado/importado e ter animações com nomes como idle, walk, happy, angry, sleep, attack, slam, jump e work. Os clientes também precisam aceitar o pacote de recursos do BetterModel. Sem BetterModel e um modelo preparado, o pet continua com aparência vanilla.
+A integração procura o modelo theworld_companion em plugins/BetterModel/models/ e aceita skins de contas Minecraft. Um modelo personalizado precisa ser criado/importado e ter animações com nomes como idle, walk, happy, angry, sleep, attack, slam, jump e work. Os clientes também precisam aceitar o pacote de recursos do BetterModel. Sem BetterModel e um modelo preparado, o pet continua com aparência vanilla. O plugin também força a entidade do companheiro a permanecer visível e remove efeitos de invisibilidade reaplicados.
 
 ## LuckPerms
 
