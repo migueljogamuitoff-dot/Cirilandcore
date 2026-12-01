@@ -53,6 +53,7 @@ public final class ClaimsManager implements Listener {
     private static final String TERRAIN_TITLE = color("&8Seus Terrenos");
     private static final String SETTINGS_TITLE = color("&8Configurações do Terreno");
     private final Map<UUID, String> settingsView = new HashMap<>();
+    private final Map<UUID, String> resizeClaims = new HashMap<>();
 
     public void setWorkOrderManager(WorkOrderManager manager) {
         this.workOrders = manager;
