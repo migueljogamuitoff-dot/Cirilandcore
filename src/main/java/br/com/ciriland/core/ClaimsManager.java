@@ -42,6 +42,8 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.NamespacedKey;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
@@ -169,7 +171,65 @@ public final class ClaimsManager implements Listener {
             pos2.put(playerId, point);
             p.sendMessage(msg("&b&lPONTO 2 &7marcado em &f" + coords(point)));
         }
+        saveSelection(p);
         refreshPreview(p);
+    }
+
+    private void saveSelection(Player p) {
+        String base = "selections." + p.getUniqueId();
+        Location a = pos1.get(p.getUniqueId());
+        Location b = pos2.get(p.getUniqueId());
+        data.set(base + ".pos1", null);
+        data.set(base + ".pos2", null);
+        if (a != null && a.getWorld() != null) {
+            data.set(base + ".pos1.world", a.getWorld().getName());
+            data.set(base + ".pos1.x", a.getBlockX());
+            data.set(base + ".pos1.y", a.getBlockY());
+            data.set(base + ".pos1.z", a.getBlockZ());
+        }
+        if (b != null && b.getWorld() != null) {
+            data.set(base + ".pos2.world", b.getWorld().getName());
+            data.set(base + ".pos2.x", b.getBlockX());
+            data.set(base + ".pos2.y", b.getBlockY());
+            data.set(base + ".pos2.z", b.getBlockZ());
+        }
+        try { data.save(file); } catch (Exception ex) { plugin.getLogger().warning("Não foi possível salvar a seleção de terreno: " + ex.getMessage()); }
+    }
+
+    private void loadSelection(Player p) {
+        String base = "selections." + p.getUniqueId();
+        for (int index = 1; index <= 2; index++) {
+            String key = base + ".pos" + index;
+            String worldName = data.getString(key + ".world");
+            if (worldName == null) continue;
+            World world = Bukkit.getWorld(worldName);
+            if (world == null) continue;
+            Location point = new Location(world, data.getInt(key + ".x"), data.getInt(key + ".y"), data.getInt(key + ".z"));
+            if (index == 1) pos1.put(p.getUniqueId(), point); else pos2.put(p.getUniqueId(), point);
+        }
+    }
+
+    @EventHandler
+    public void onSelectionJoin(PlayerJoinEvent event) {
+        Player p = event.getPlayer();
+        loadSelection(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && isProtectionShovel(p.getInventory().getItemInMainHand())) refreshPreview(p);
+        }, 2L);
+    }
+
+    @EventHandler
+    public void onProtectionShovelHeld(PlayerItemHeldEvent event) {
+        Player p = event.getPlayer();
+        ItemStack next = p.getInventory().getItem(event.getNewSlot());
+        if (!isProtectionShovel(next)) {
+            BukkitTask task = previewTasks.remove(p.getUniqueId());
+            if (task != null) task.cancel();
+            return;
+        }
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline() && isProtectionShovel(p.getInventory().getItemInMainHand())) refreshPreview(p);
+        }, 1L);
     }
 
     private void refreshPreview(Player player) {
@@ -304,8 +364,8 @@ public final class ClaimsManager implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         BukkitTask task = previewTasks.remove(id);
         if (task != null) task.cancel();
-        pos1.remove(id);
-        pos2.remove(id);
+        saveSelection(event.getPlayer());
+        // Mantém os dois pontos salvos para que a seleção reapareça ao reconectar.
         resizeClaims.remove(id);
         renameClaims.remove(id);
     }
