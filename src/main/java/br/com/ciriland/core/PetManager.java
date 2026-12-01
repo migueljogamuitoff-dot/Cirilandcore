@@ -94,6 +94,8 @@ public final class PetManager implements Listener {
     private final Map<UUID, Long> workScanAt = new HashMap<>();
     private final Map<UUID, Location> pathGoals = new HashMap<>();
     private final Map<UUID, Long> pathRefreshAt = new HashMap<>();
+    private final Map<UUID, Location> movementSamples = new HashMap<>();
+    private final Map<UUID, Long> movementProgressAt = new HashMap<>();
     private final Map<String, Long> abilityCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> slamTasks = new HashMap<>();
 
@@ -1477,7 +1479,8 @@ public final class PetManager implements Listener {
             if (pet.hasPotionEffect(PotionEffectType.INVISIBILITY))
                 pet.removePotionEffect(PotionEffectType.INVISIBILITY);
             if (pet.getWorld() != owner.getWorld()) {
-                pet.teleport(owner.getLocation().clone().add(1, 0, 1));
+                Location safe = findSafePetSpot(owner.getLocation(), 3);
+                if (safe != null) pet.teleport(safe);
             }
             if (pet.getHealth() < pet.getMaxHealth() && now - restAt.getOrDefault(id, 0L) >= 3000L) {
                 pet.setHealth(Math.min(pet.getMaxHealth(), pet.getHealth() + 1.0));
@@ -1558,20 +1561,17 @@ public final class PetManager implements Listener {
         double distance = pet.getLocation().distance(ownerLoc);
 
         // Só recupera o pet por teleporte quando realmente ficou muito para trás.
-        if (distance > 36) {
-            Location safe = target.clone();
-            safe.setY(ownerLoc.getY());
-            if (!dangerAt(safe)) pet.teleport(safe);
+        if (distance > 30) {
+            Location safe = findSafePetSpot(target, 3);
+            if (safe == null) safe = findSafePetSpot(ownerLoc, 3);
+            if (safe != null) pet.teleport(safe);
+            pathGoals.remove(pet.getUniqueId());
+            pathRefreshAt.remove(pet.getUniqueId());
             return;
         }
 
         boolean ownerFlying = owner.isFlying() || owner.isGliding();
-        if (pet.getType() == EntityType.CAT && !ownerFlying) {
-            pet.setGravity(true);
-            Vector catFollow=target.toVector().subtract(pet.getLocation().toVector());
-            if(catFollow.lengthSquared()>1.0) pet.setVelocity(catFollow.normalize().multiply(0.24).setY(pet.isOnGround()?0.12:pet.getVelocity().getY()));
-            return;
-        }
+        // Gatos usam o mesmo pathfinder dos demais pets; impulso manual os prendia em paredes.
         if (ownerFlying) {
             pet.setGravity(false);
             Vector flight = target.toVector().subtract(pet.getLocation().toVector());
@@ -1635,6 +1635,7 @@ public final class PetManager implements Listener {
             int radius=minRadius+(int)(Math.random()*(maxRadius-minRadius+1));
             int x=center.getBlockX()+(int)Math.round(Math.cos(angle)*radius);
             int z=center.getBlockZ()+(int)Math.round(Math.sin(angle)*radius);
+            if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
             int y=world.getHighestBlockYAt(x,z)+1;
             Block floor=world.getBlockAt(x,y-1,z),feet=world.getBlockAt(x,y,z),head=world.getBlockAt(x,y+1,z);
             Location at=new Location(world,x+.5,y,z+.5);
@@ -1906,26 +1907,61 @@ public final class PetManager implements Listener {
     private void movePetTo(Mob pet, Location destination, double speed) {
         if (pet == null || destination == null || destination.getWorld() != pet.getWorld()) return;
         UUID id = pet.getUniqueId();
-        Location previous = pathGoals.get(id);
         long now = System.currentTimeMillis();
+        Location current = pet.getLocation();
+        Location sample = movementSamples.get(id);
+        if (sample == null || sample.getWorld() != current.getWorld()) {
+            movementSamples.put(id, current.clone());
+            movementProgressAt.put(id, now);
+        } else if (sample.distanceSquared(current) >= 0.16) {
+            movementSamples.put(id, current.clone());
+            movementProgressAt.put(id, now);
+        }
+        boolean stuck = now - movementProgressAt.getOrDefault(id, now) >= 3500L;
+        Location previous = pathGoals.get(id);
         boolean changed = previous == null || previous.getWorld() != destination.getWorld()
-            || previous.distanceSquared(destination) > 2.25;
-        if (changed || now >= pathRefreshAt.getOrDefault(id, 0L)) {
+            || previous.distanceSquared(destination) > 1.0;
+        if (changed || stuck || now >= pathRefreshAt.getOrDefault(id, 0L)) {
+            pet.getPathfinder().stopPathfinding();
             pet.getPathfinder().moveTo(destination, speed);
             pathGoals.put(id, destination.clone());
-            pathRefreshAt.put(id, now + 2200L);
+            pathRefreshAt.put(id, now + (stuck ? 900L : 1700L));
+            if (stuck) movementProgressAt.put(id, now);
         }
-        // Complementa o pathfinder com movimento físico suave, evitando que o pet fique parado/travado.
-        Vector delta = destination.toVector().subtract(pet.getLocation().toVector());
-        delta.setY(0);
-        if (delta.lengthSquared() > 1.8) {
-            Vector motion = delta.normalize().multiply(Math.max(0.18, Math.min(0.32, 0.22 * speed)));
-            Block front = pet.getLocation().clone().add(motion.clone().multiply(1.4)).getBlock();
+        // Pequeno salto somente diante de obstáculo baixo; sem disputar velocidade com o pathfinder.
+        Vector delta = destination.toVector().subtract(current.toVector()).setY(0);
+        if (delta.lengthSquared() > 0.25 && pet.isOnGround()) {
+            Block front = current.clone().add(delta.normalize().multiply(0.75)).getBlock();
             Block above = front.getRelative(0, 1, 0);
-            if (!front.isPassable() && above.isPassable() && pet.isOnGround()) motion.setY(0.34);
-            else motion.setY(Math.max(0, pet.getVelocity().getY()));
-            pet.setVelocity(motion);
+            Block aboveTwo = front.getRelative(0, 2, 0);
+            if (!front.isPassable() && above.isPassable() && aboveTwo.isPassable())
+                pet.setVelocity(pet.getVelocity().setY(0.38));
         }
+    }
+
+    private Location findSafePetSpot(Location center, int radius) {
+        if (center == null || center.getWorld() == null) return null;
+        World world = center.getWorld();
+        for (int ring = 0; ring <= radius; ring++) {
+            for (int dx = -ring; dx <= ring; dx++) {
+                for (int dz = -ring; dz <= ring; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
+                    int x = center.getBlockX() + dx, z = center.getBlockZ() + dz;
+                    if (!world.isChunkLoaded(x >> 4, z >> 4)) continue;
+                    for (int dy : new int[]{0, 1, -1, 2, -2, 3, -3}) {
+                        int y = center.getBlockY() + dy;
+                        if (y <= world.getMinHeight() || y >= world.getMaxHeight() - 2) continue;
+                        Block feet = world.getBlockAt(x, y, z);
+                        Block head = feet.getRelative(0, 1, 0);
+                        Block floor = feet.getRelative(0, -1, 0);
+                        if (!feet.isPassable() || !head.isPassable() || !floor.getType().isSolid()) continue;
+                        if (feet.isLiquid() || head.isLiquid() || dangerAt(feet.getLocation())) continue;
+                        return new Location(world, x + 0.5, y, z + 0.5, center.getYaw(), center.getPitch());
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /** Visão em cone curto: prioriza o bloco selecionado que está visível à frente do pet. */
@@ -1937,6 +1973,7 @@ public final class PetManager implements Listener {
             Location center = eye.clone().add(direction.clone().multiply(distance));
             int bx = center.getBlockX(), by = center.getBlockY(), bz = center.getBlockZ();
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                if (!world.isChunkLoaded((bx + dx) >> 4, (bz + dz) >> 4)) continue;
                 Block candidate = world.getBlockAt(bx + dx, by + dy, bz + dz);
                 if (!isWorkTarget(candidate, selected)) continue;
                 Location point = candidate.getLocation().add(0.5, 0.5, 0.5);
@@ -1982,9 +2019,9 @@ public final class PetManager implements Listener {
 
         // Procura ao redor do próprio pet, sem carregar chunks novos nem obrigar o dono a guiá-lo.
         if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
-            workScanAt.put(id, now + 900L);
+            workScanAt.put(id, now + 1800L);
             target = findVisibleWorkBlock(pet, selected, 8 + intelligence(owner));
-            if (target == null) target = findWorkBlock(pet.getLocation(), selected, 12 + intelligence(owner) * 3);
+            if (target == null) target = findWorkBlock(pet.getLocation(), selected, 10 + intelligence(owner) * 2);
             if (target != null) workTargets.put(id, target.getLocation());
         }
 
@@ -2110,9 +2147,11 @@ public final class PetManager implements Listener {
         World world = center.getWorld();
         Block best = null;
         double bestDistance = Double.MAX_VALUE;
-        int vertical = 6 + Math.min(8, Math.max(0, (radius - 12) / 3));
+        int vertical = 5 + Math.min(6, Math.max(0, (radius - 12) / 4));
+        int radiusSquared = radius * radius;
         for (int x = -radius; x <= radius; x++) {
             for (int z = -radius; z <= radius; z++) {
+                if (x * x + z * z > radiusSquared) continue;
                 int bx = center.getBlockX() + x;
                 int bz = center.getBlockZ() + z;
                 // Nunca carrega chunks à força só para procurar recursos.
@@ -2604,7 +2643,9 @@ public final class PetManager implements Listener {
     }
 
     private void calmWarden(Warden warden, Player owner) {
-        warden.setAware(true); warden.setTarget(null);
+        // O Warden companheiro não fareja sons nem escolhe alvos sozinho.
+        warden.setAware(false);
+        warden.setTarget(null);
         if (owner == null) return;
         for (Player nearby : warden.getWorld().getPlayers()) if (nearby.getLocation().distanceSquared(warden.getLocation()) <= 4096) {
             try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
