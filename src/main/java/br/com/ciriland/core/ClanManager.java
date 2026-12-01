@@ -204,6 +204,15 @@ public final class ClanManager implements Listener {
     }
     private String abbreviation(String id) { return abbreviation(id,true); }
 
+    /** Cargo individual exibido antes da TAG do clã no nomeplate. */
+    public String getRoleSuffix(Player player) {
+        String id=clan(player.getUniqueId());
+        if(id==null) return "";
+        String role=isLeader(id,player.getUniqueId())?"&6[LÍDER]"
+            :isOfficer(id,player.getUniqueId())?"&b[OFICIAL]":"&7[Membro]";
+        return color(" "+role);
+    }
+
     /** Sufixo exibido depois do nome do jogador, conforme o formato pedido. */
     public String getTagSuffix(Player player) {
         String id=clan(player.getUniqueId());
