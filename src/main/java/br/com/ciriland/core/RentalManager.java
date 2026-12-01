@@ -751,11 +751,21 @@ public final class RentalManager implements Listener {
     private void cancelPropertyListing(Player owner, String claimId) {
         String path="property-listings."+claimId;
         if (!data.getBoolean(path+".active",false) || !owner.getUniqueId().toString().equals(data.getString(path+".owner"))) return;
+        String ownerId = data.getString(path+".owner");
+        String ownerName = data.getString(path+".owner-name", owner.getName());
+        String world = data.getString(path+".world", owner.getWorld().getName());
+        double rate = data.getDouble(path+".rate", 1);
+        long createdAt = data.getLong(path+".createdAt", System.currentTimeMillis());
         data.set(path,null);
         if (save()) owner.sendMessage(msg("&aAnúncio de propriedade removido."));
         else {
             data.set(path+".active", true);
-            data.set(path+".owner", owner.getUniqueId().toString());
+            data.set(path+".claim", claimId);
+            data.set(path+".owner", ownerId);
+            data.set(path+".owner-name", ownerName);
+            data.set(path+".world", world);
+            data.set(path+".rate", rate);
+            data.set(path+".createdAt", createdAt);
             owner.sendMessage(msg("&cNão foi possível remover o anúncio."));
         }
         openMine(owner);
