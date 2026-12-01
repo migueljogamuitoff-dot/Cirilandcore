@@ -1134,10 +1134,15 @@ public final class PetManager implements Listener {
         hits.removeIf(time -> now - time > 10000L);
         hits.add(now);
         if (hits.size() >= 5) {
-            angryUntil.put(owner.getUniqueId(), now + 60000L);
+            int angerScore = Math.min(100, data.getInt(path(owner, "anger"), 0) + hits.size() * 10);
+            long angerDuration = Math.min(6L * 60L * 60L * 1000L, (30L * 60L * 1000L) + angerScore * 60_000L);
+            long angerEnd = now + angerDuration;
+            angryUntil.put(owner.getUniqueId(), angerEnd);
+            data.set(path(owner, "anger-until"), angerEnd);
             data.set(path(owner, "mode"), "WANDER");
-            data.set(path(owner, "anger"), Math.min(100, data.getInt(path(owner, "anger"), 0) + 20));
-            owner.sendMessage(prefix() + color("&c&lSEU PET FICOU IRRITADO! &7Ele vai se defender e ignorar suas ordens por 60 segundos."));
+            data.set(path(owner, "anger"), angerScore);
+            owner.sendMessage(prefix() + color("&c&lSEU PET FICOU IRRITADO! &7Ele vai se defender por aproximadamente ")
+                + (angerDuration / 60000L) + color("&7 minutos. O tempo aumenta se você continuar batendo nele."));
             emote(pet, "angry");
             hits.clear();
             save();
@@ -1151,12 +1156,17 @@ public final class PetManager implements Listener {
     }
 
     private boolean isAngry(Player owner) {
-        return angryUntil.getOrDefault(owner.getUniqueId(), 0L) > System.currentTimeMillis();
+        long until = Math.max(angryUntil.getOrDefault(owner.getUniqueId(), 0L),
+            data.getLong(path(owner, "anger-until"), 0L));
+        return until > System.currentTimeMillis();
     }
 
     private void angryBehavior(Player owner, Vindicator pet, long now) {
-        if (now >= angryUntil.getOrDefault(owner.getUniqueId(), 0L)) {
+        long angerEnd = Math.max(angryUntil.getOrDefault(owner.getUniqueId(), 0L),
+            data.getLong(path(owner, "anger-until"), 0L));
+        if (now >= angerEnd) {
             angryUntil.remove(owner.getUniqueId());
+            data.set(path(owner, "anger-until"), 0L);
             owner.sendMessage(prefix() + color("&aSeu companheiro se acalmou e voltou a confiar em você."));
             data.set(path(owner, "anger"), Math.max(0, data.getInt(path(owner, "anger"), 0) - 20));
             data.set(path(owner, "mode"), "FOLLOW");
@@ -1166,8 +1176,9 @@ public final class PetManager implements Listener {
         }
         if (now >= cooldowns.getOrDefault(owner.getUniqueId(), 0L)) {
             cooldowns.put(owner.getUniqueId(), now + 1200L);
-            if (owner.getHealth() > 2) {
-                owner.damage(Math.min(1.0, owner.getHealth() - 1.0), pet);
+            if (owner.getHealth() > 6.0) {
+                // Dano base de 4 corações; a armadura e os encantamentos do jogador reduzem o dano final.
+                owner.damage(Math.min(4.0, owner.getHealth() - 6.0), pet);
                 owner.sendMessage(prefix() + color("&cSeu companheiro está se defendendo!"));
             }
             Vector away = pet.getLocation().toVector().subtract(owner.getLocation().toVector()).setY(0);
@@ -1280,11 +1291,11 @@ public final class PetManager implements Listener {
 
         Player owner = ownerOf(petSource);
         // A única exceção é a defesa irritada contra o próprio dono; nunca pode matar.
-        if (owner == null || !owner.equals(victim) || !isAngry(owner) || victim.getHealth() <= 1.0) {
+        if (owner == null || !owner.equals(victim) || !isAngry(owner) || victim.getHealth() <= 6.0) {
             event.setCancelled(true);
             return;
         }
-        event.setDamage(Math.min(event.getDamage(), Math.max(0.0, victim.getHealth() - 1.0)));
+        event.setDamage(Math.min(event.getDamage(), Math.max(0.0, victim.getHealth() - 6.0)));
     }
 
     @EventHandler(ignoreCancelled = true)
