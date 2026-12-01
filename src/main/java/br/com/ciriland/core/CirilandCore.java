@@ -33,6 +33,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private AuctionHouseManager auctionHouseManager;
     private VirtualEnderChestManager virtualEnderChestManager;
     private SpawnerManager spawnerManager;
+    private CombatManager combatManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -42,6 +43,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
+        combatManager = new CombatManager(this);
+        Bukkit.getPluginManager().registerEvents(combatManager, this);
         Bukkit.getPluginManager().registerEvents(new CirilandScoreboard(this), this);
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
@@ -70,6 +73,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
+        if (combatManager != null) combatManager.shutdown();
         getLogger().info("The World SMP Core desativado.");
     }
 
@@ -203,6 +207,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
 
     private void teleportToConfiguredSpawn(Player player, String key) {
+        if (combatManager != null && combatManager.isInCombat(player)) {
+            player.sendMessage(prefix() + color("&cVocê não pode usar teleporte durante o combate."));
+            return;
+        }
         String worldName = getConfig().getString("worlds." + key, "");
         World world = Bukkit.getWorld(worldName);
 
@@ -315,6 +323,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
 
     private void randomTeleport(Player player, String destination) {
+        if (combatManager != null && combatManager.isInCombat(player)) {
+            player.sendMessage(prefix() + color("&cVocê não pode usar RTP durante o combate."));
+            return;
+        }
         FileConfiguration config = getConfig();
         if (!config.getBoolean("rtp.worlds." + destination, true)) {
             player.sendMessage(prefix() + color("&cEste destino esta desativado."));
@@ -399,6 +411,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         return economyMarketKits;
     }
     public SpawnerManager getSpawnerManager() { return spawnerManager; }
+    public CombatManager getCombatManager() { return combatManager; }
 
     public ProgressionManager getProgressionManager() {
         return progressionManager;
