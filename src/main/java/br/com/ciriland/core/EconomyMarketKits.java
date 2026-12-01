@@ -620,18 +620,21 @@ public final class EconomyMarketKits implements Listener {
 
     private void giveKit(Player p, String[] args) {
         if (args.length == 0) { openKitMenu(p); return; }
-        String kit = args[0].toLowerCase();
+        String kit = args[0].toLowerCase(java.util.Locale.ROOT);
+        if (kit.equals("meu")) kit = "dono";
         String permission = switch (kit) {
             case "inicial", "comida", "protecao" -> "ciriland.kit." + kit;
             case "vip" -> "ciriland.rank.vip";
             case "supervip" -> "ciriland.rank.supervip";
-            case "mvp" -> "ciriland.rank.mvp";
-            case "admin" -> "ciriland.kit.admin";
             case "dono" -> "ciriland.kit.dono";
             default -> null;
         };
+        boolean ownerAccess = kit.equals("dono") && (p.hasPermission("ciriland.kit.dono")
+            || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin"));
         if (permission == null) { p.sendMessage(prefix() + color("&cKit não encontrado.")); return; }
-        if (!p.hasPermission(permission)) { p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return; }
+        if (!ownerAccess && !p.hasPermission(permission)) {
+            p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return;
+        }
         long cooldown = plugin.getConfig().getLong("kits.cooldown-seconds", 86400);
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
@@ -642,30 +645,97 @@ public final class EconomyMarketKits implements Listener {
             return;
         }
         switch (kit) {
-            case "inicial" -> { give(p, Material.STONE_SWORD, 1); give(p, Material.STONE_PICKAXE, 1); give(p, Material.STONE_AXE, 1); give(p, Material.BREAD, 16); }
+            case "inicial" -> {
+                giveArmor(p, Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS, 1, 1);
+                giveEnchanted(p, Material.STONE_SWORD, 1, "sharpness:1", "unbreaking:1");
+                giveEnchanted(p, Material.IRON_PICKAXE, 1, "efficiency:1", "unbreaking:1");
+                giveEnchanted(p, Material.IRON_AXE, 1, "efficiency:1", "unbreaking:1");
+                give(p, Material.BREAD, 24);
+                give(p, Material.COOKED_BEEF, 16);
+            }
             case "comida" -> { give(p, Material.COOKED_BEEF, 32); give(p, Material.GOLDEN_CARROT, 16); }
-            case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
-            case "vip" -> { give(p, Material.IRON_INGOT, 32); give(p, Material.GOLDEN_APPLE, 2); give(p, Material.DIAMOND, 4); }
-            case "supervip" -> { give(p, Material.GOLD_INGOT, 32); give(p, Material.GOLDEN_APPLE, 4); give(p, Material.DIAMOND, 8); give(p, Material.ENDER_PEARL, 8); }
-            case "mvp" -> { give(p, Material.DIAMOND, 16); give(p, Material.EXPERIENCE_BOTTLE, 32); give(p, Material.ENCHANTED_GOLDEN_APPLE, 1); }
-            case "admin" -> { give(p, Material.DIAMOND_BLOCK, 8); give(p, Material.NETHERITE_INGOT, 2); }
-            case "dono" -> { give(p, Material.NETHERITE_BLOCK, 4); give(p, Material.BEACON, 1); }
+            case "protecao" -> { give(p, Material.GOLDEN_SHOVEL, 0); p.getInventory().addItem(createProtectionShovel()); }
+            case "vip" -> {
+                giveArmor(p, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
+                giveEnchanted(p, Material.DIAMOND_SWORD, 1, "sharpness:3", "unbreaking:2", "fire_aspect:1", "looting:2");
+                giveEnchanted(p, Material.DIAMOND_PICKAXE, 1, "efficiency:3", "unbreaking:2", "fortune:2");
+                giveEnchanted(p, Material.DIAMOND_AXE, 1, "efficiency:3", "unbreaking:2");
+                give(p, Material.GOLDEN_APPLE, 8);
+                give(p, Material.ENDER_PEARL, 8);
+                give(p, Material.TOTEM_OF_UNDYING, 1);
+            }
+            case "supervip" -> {
+                giveArmor(p, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
+                giveEnchanted(p, Material.NETHERITE_SWORD, 1, "sharpness:5", "unbreaking:3", "fire_aspect:2", "looting:3", "mending:1");
+                giveEnchanted(p, Material.NETHERITE_PICKAXE, 1, "efficiency:5", "unbreaking:3", "fortune:3", "mending:1");
+                giveEnchanted(p, Material.NETHERITE_AXE, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveEnchanted(p, Material.MACE, 1, "density:4", "wind_burst:2", "unbreaking:3", "mending:1");
+                giveEnchanted(p, Material.TRIDENT, 1, "impaling:5", "loyalty:3", "channeling:1", "unbreaking:3", "mending:1");
+                give(p, Material.SHULKER_BOX, 1);
+                give(p, Material.TOTEM_OF_UNDYING, 2);
+                give(p, Material.GOLDEN_APPLE, 16);
+                give(p, Material.ENDER_PEARL, 16);
+            }
+            case "dono" -> {
+                giveArmor(p, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
+                giveEnchanted(p, Material.NETHERITE_SWORD, 1, "sharpness:7", "unbreaking:5", "fire_aspect:3", "looting:5", "mending:1");
+                giveEnchanted(p, Material.NETHERITE_PICKAXE, 1, "efficiency:7", "unbreaking:5", "fortune:5", "mending:1");
+                giveEnchanted(p, Material.NETHERITE_AXE, 1, "efficiency:7", "unbreaking:5", "sharpness:6", "mending:1");
+                giveEnchanted(p, Material.NETHERITE_SHOVEL, 1, "efficiency:7", "unbreaking:5", "silk_touch:1", "mending:1");
+                giveEnchanted(p, Material.NETHERITE_HOE, 1, "efficiency:7", "unbreaking:5", "fortune:5", "mending:1");
+                giveEnchanted(p, Material.MACE, 1, "density:7", "wind_burst:4", "breach:5", "unbreaking:5", "mending:1");
+                giveEnchanted(p, Material.TRIDENT, 1, "impaling:7", "loyalty:5", "channeling:1", "unbreaking:5", "mending:1");
+                giveEnchanted(p, Material.BOW, 1, "power:7", "punch:3", "flame:1", "infinity:1", "unbreaking:5");
+                giveEnchanted(p, Material.CROSSBOW, 1, "quick_charge:4", "multishot:1", "piercing:6", "unbreaking:5", "mending:1");
+                giveEnchanted(p, Material.ELYTRA, 1, "unbreaking:5", "mending:1");
+                give(p, Material.SHULKER_BOX, 3);
+                give(p, Material.TOTEM_OF_UNDYING, 8);
+                give(p, Material.ENCHANTED_GOLDEN_APPLE, 16);
+                give(p, Material.GOLDEN_APPLE, 32);
+                give(p, Material.ENDER_PEARL, 32);
+                give(p, Material.NETHERITE_BLOCK, 8);
+                give(p, Material.BEACON, 2);
+            }
         }
         economy.set(cooldownPath, now + cooldown);
         save(economy, economyFile);
         p.sendMessage(prefix() + color("&aKit &f") + kit + " &arecebido!");
     }
 
+    private void giveArmor(Player p, Material helmet, Material chestplate, Material leggings, Material boots,
+                           int protection, int durability) {
+        giveEnchanted(p, helmet, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "respiration:3", "aqua_affinity:1");
+        giveEnchanted(p, chestplate, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "thorns:2");
+        giveEnchanted(p, leggings, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "swift_sneak:3");
+        giveEnchanted(p, boots, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "feather_falling:4", "depth_strider:3", "soul_speed:3");
+    }
+
+    private void giveEnchanted(Player p, Material material, int amount, String... enchantments) {
+        ItemStack item = new ItemStack(material, amount);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            for (String entry : enchantments) {
+                String[] pair = entry.split(":", 2);
+                org.bukkit.enchantments.Enchantment enchantment = org.bukkit.Registry.ENCHANTMENT.get(
+                    NamespacedKey.minecraft(pair[0]));
+                if (enchantment != null) {
+                    try { meta.addEnchant(enchantment, Integer.parseInt(pair[1]), true); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Encantamento ignorado: " + entry); }
+                }
+            }
+            item.setItemMeta(meta);
+        }
+        give(p, item);
+    }
+
     private void openKitMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 27, KIT_TITLE);
-        inv.setItem(10, kitIcon(Material.CHEST, "inicial", "&aKit Inicial", "&7Ferramentas básicas e pão"));
-        inv.setItem(11, kitIcon(Material.COOKED_BEEF, "comida", "&6Kit Comida", "&7Alimentos para sua jornada"));
-        inv.setItem(12, kitIcon(Material.GOLDEN_SHOVEL, "protecao", "&bKit Proteção", "&7Pá especial para selecionar terrenos"));
-        inv.setItem(14, kitIcon(Material.IRON_INGOT, "vip", "&eKit VIP", "&7Recompensas VIP"));
-        inv.setItem(15, kitIcon(Material.GOLD_INGOT, "supervip", "&6Kit SuperVIP", "&7Recompensas SuperVIP"));
-        inv.setItem(16, kitIcon(Material.DIAMOND, "mvp", "&bKit MVP", "&7Recompensas MVP"));
-        inv.setItem(22, kitIcon(Material.NETHERITE_BLOCK, "admin", "&cKit Admin", "&7Acesso administrativo"));
-        inv.setItem(26, kitIcon(Material.BEACON, "dono", "&dKit Dono", "&7Kit exclusivo do dono"));
+        inv.setItem(10, kitIcon(Material.IRON_CHESTPLATE, "inicial", "&a&lKIT INICIANTE", "&7Armadura de ferro e ferramentas encantadas"));
+        inv.setItem(12, kitIcon(Material.DIAMOND_CHESTPLATE, "vip", "&e&lKIT VIP", "&7Armadura e ferramentas de diamante"));
+        inv.setItem(14, kitIcon(Material.NETHERITE_CHESTPLATE, "supervip", "&6&lKIT SUPERVIP", "&7Netherita, maça, tridente e totem"));
+        inv.setItem(16, kitIcon(Material.BEACON, "dono", "&d&lKIT DO DONO", "&7Equipamento máximo e itens exclusivos"));
+        inv.setItem(21, kitIcon(Material.COOKED_BEEF, "comida", "&6Kit Comida", "&7Alimentos para sua jornada"));
+        inv.setItem(23, kitIcon(Material.GOLDEN_SHOVEL, "protecao", "&bKit Proteção", "&7Pá especial para selecionar terrenos"));
         decorateFrame(inv);
         p.openInventory(inv);
     }
@@ -719,7 +789,10 @@ public final class EconomyMarketKits implements Listener {
         return remaining <= 0;
     }
     private void give(Player p, Material m, int amount) {
-        ItemStack item = new ItemStack(m, amount);
+        if (amount <= 0) return;
+        give(p, new ItemStack(m, amount));
+    }
+    private void give(Player p, ItemStack item) {
         java.util.Map<Integer, ItemStack> leftovers = p.getInventory().addItem(item);
         for (ItemStack leftover : leftovers.values()) p.getWorld().dropItemNaturally(p.getLocation(), leftover);
     }
