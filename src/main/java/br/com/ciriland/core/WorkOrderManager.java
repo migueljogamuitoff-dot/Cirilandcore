@@ -106,7 +106,8 @@ public final class WorkOrderManager implements Listener {
         }
         Selection selection = new Selection(builder.getUniqueId(), claimId);
         selections.put(owner.getUniqueId(), selection);
-        owner.getInventory().addItem(createShovel());
+        java.util.Map<Integer, ItemStack> leftovers = owner.getInventory().addItem(createShovel());
+        for (ItemStack leftover : leftovers.values()) owner.getWorld().dropItemNaturally(owner.getLocation(), leftover);
         refreshPreview(owner);
         owner.sendMessage(msg("&aPá de Obra entregue para marcar a área de &f" + builder.getName() + "&a."));
         owner.sendMessage(msg("&7Clique esquerdo no primeiro canto e direito no segundo. Depois use &f/obra confirmar&7."));
