@@ -1800,7 +1800,7 @@ public final class PetManager implements Listener {
             double distance=entity.getLocation().distanceSquared(pet.getLocation());
             if(distance<best){best=distance;target=living;}
         }
-        if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();pet.getPathfinder().moveTo(owner.getLocation(),1.0);playModel(pet,"walk",false);return;}
+        if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();Location roam=randomWalkable(pet.getLocation(),6,12);if(roam!=null)pet.getPathfinder().moveTo(roam,0.95+intelligence(owner)*0.025);playModel(pet,"walk",false);return;}
         pet.setAI(true);pet.setAware(true);pet.setTarget(target);
         if(best>6.25){
             pet.getPathfinder().moveTo(target.getLocation(),1.10 + intelligence(owner) * 0.035);
