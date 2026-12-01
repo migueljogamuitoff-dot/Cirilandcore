@@ -297,7 +297,7 @@ public final class LobbyWorldGenerator {
         for (int x : new int[]{-24, 24}) {
             for (int z : new int[]{-24, 24}) {
                 fill(w, x-2, 65, z-2, x+2, 65, z+2, Material.POLISHED_BLACKSTONE);
-                fill(w, x-1, 66, z-1, x+1, 68, z+1, Material.CHAIN);
+                fill(w, x-1, 66, z-1, x+1, 68, z+1, Material.IRON_BARS);
                 w.getBlockAt(x, 69, z).setType(Material.SOUL_LANTERN, false);
             }
         }
