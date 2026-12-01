@@ -1224,9 +1224,10 @@ public final class PetManager implements Listener {
     private void follow(Player owner, Mob pet) {
         if (owner.getWorld() != pet.getWorld()) return;
         double distance = pet.getLocation().distance(owner.getLocation());
-        if (distance > 8) {
-            pet.teleport(owner.getLocation().clone().add(-owner.getLocation().getDirection().getX() * 1.5, 0,
-                -owner.getLocation().getDirection().getZ() * 1.5));
+        if (distance > 24) {
+            Location safe = owner.getLocation().clone().add(-owner.getLocation().getDirection().getX() * 1.5, 0,
+                -owner.getLocation().getDirection().getZ() * 1.5);
+            if (!dangerAt(safe)) pet.teleport(safe);
             return;
         }
         if (distance < 2.2) {
@@ -1651,6 +1652,14 @@ public final class PetManager implements Listener {
     }
 
     private void registerOwnerWarning(Player owner, Mob pet, boolean directHit) {
+        if (isOwner(owner)) {
+            ownerHits.remove(owner.getUniqueId());
+            angryUntil.remove(owner.getUniqueId());
+            data.set(path(owner, "anger-until"), 0L);
+            data.set(path(owner, "anger"), 0);
+            data.set(path(owner, "mode"), "FOLLOW");
+            return;
+        }
         long now = System.currentTimeMillis();
         List<Long> hits = ownerHits.computeIfAbsent(owner.getUniqueId(), key -> new ArrayList<>());
         hits.removeIf(time -> now - time > 10000L);
