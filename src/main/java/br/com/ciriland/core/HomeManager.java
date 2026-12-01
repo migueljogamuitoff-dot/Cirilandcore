@@ -16,7 +16,7 @@ public final class HomeManager implements Listener {
     private static final String TITLE=color("&8✦ &5The World SMP &8- &dSuas Homes");
     private static String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     public HomeManager(CirilandCore plugin){this.plugin=plugin;file=new File(plugin.getDataFolder(),"homes.yml");data=YamlConfiguration.loadConfiguration(file);}
-    private boolean owner(Player p){return p.getName().equalsIgnoreCase("Cirilo01")||p.isOp()||p.hasPermission("ciriland.rank.dono")||p.hasPermission("ciriland.admin");}
+    private boolean owner(Player p){return p.getName().equalsIgnoreCase("Cirilo01")||p.isOp()||p.hasPermission("ciriland.kit.dono")||p.hasPermission("ciriland.rank.dono")||p.hasPermission("ciriland.admin");}
     private int limit(Player p){if(owner(p))return Integer.MAX_VALUE;String rank=plugin.getEconomyMarketKits()==null?"":plugin.getEconomyMarketKits().storedRank(p);if(p.hasPermission("ciriland.rank.supervip")||rank.equals("supervip"))return 20;if(p.hasPermission("ciriland.rank.vip")||rank.equals("vip"))return 10;return 4;}
     public boolean command(Player p,String label,String[] args){
         if(label.equalsIgnoreCase("sethome")){if(args.length!=1){p.sendMessage(color("&cUse: /sethome <nome>"));return true;}set(p,args[0]);return true;}
