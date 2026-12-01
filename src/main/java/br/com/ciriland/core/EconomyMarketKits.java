@@ -724,7 +724,24 @@ public final class EconomyMarketKits implements Listener {
         for (ItemStack leftover : leftovers.values()) p.getWorld().dropItemNaturally(p.getLocation(), leftover);
     }
     private ItemStack named(Material m, String name, List<String> lore) { ItemStack i=new ItemStack(m); ItemMeta meta=i.getItemMeta(); meta.setDisplayName(color(name)); meta.setLore(lore.stream().map(EconomyMarketKits::color).toList()); i.setItemMeta(meta); return i; }
-    double balance(UUID id) { return economy.getDouble("balances." + id, 0); }
+    public synchronized double balance(UUID id) {
+        return economy.getDouble("balances." + id, 0);
+    }
+
+    public synchronized boolean transferBalance(UUID from, UUID to, double amount) {
+        if (from == null || to == null || from.equals(to)
+            || !Double.isFinite(amount) || amount <= 0 || balance(from) < amount) return false;
+        double oldFrom = balance(from);
+        double oldTo = balance(to);
+        setBalance(from, oldFrom - amount);
+        setBalance(to, oldTo + amount);
+        if (!saveChecked(economy, economyFile)) {
+            setBalance(from, oldFrom);
+            setBalance(to, oldTo);
+            return false;
+        }
+        return true;
+    }
     private void addBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, balance(id) + amount)); save(economy, economyFile); }
     private void setBalance(UUID id, double amount) { economy.set("balances." + id, Math.max(0, amount)); }
     private boolean saveChecked(YamlConfiguration y, File f) {
