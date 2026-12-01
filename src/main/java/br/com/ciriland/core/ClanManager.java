@@ -60,8 +60,18 @@ public final class ClanManager implements Listener {
         if (clan(p.getUniqueId())!=null) { msg(p,"&cVocê já pertence a um clã."); return; }
         if (a.length<2 || !a[1].matches("[A-Za-z0-9_]{3,16}")) { msg(p,"&eUse /clan criar <nome> (3–16 letras, números ou _)."); return; }
         String id=a[1].toLowerCase(Locale.ROOT);
+        String abbreviation=makeAbbreviation(a[1]);
         if (data.contains("clans."+id)) { msg(p,"&cEsse nome já está em uso."); return; }
+        if(data.getConfigurationSection("clans")!=null) {
+            for(String existing:data.getConfigurationSection("clans").getKeys(false)) {
+                if(abbreviation(existing).equalsIgnoreCase(abbreviation)) {
+                    msg(p,"&cA sigla &e"+abbreviation+"&c já está sendo usada pelo clã &e"+name(existing)+"&c.");
+                    return;
+                }
+            }
+        }
         data.set("clans."+id+".name",a[1]);
+        data.set("clans."+id+".abbreviation",abbreviation);
         data.set("clans."+id+".leader",p.getUniqueId().toString());
         data.set("clans."+id+".members",List.of(p.getUniqueId().toString()));
         data.set("clans."+id+".officers",new ArrayList<String>());
@@ -249,5 +259,6 @@ public final class ClanManager implements Listener {
         }
     }
 
+    private String color(String value){return ChatColor.translateAlternateColorCodes('&',value==null?"":value);}
     private void save(){try{data.save(file);}catch(java.io.IOException ex){Bukkit.getLogger().severe("Não foi possível salvar clans.yml: "+ex.getMessage());}}
 }
