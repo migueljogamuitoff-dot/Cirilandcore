@@ -428,7 +428,12 @@ public final class EconomyMarketKits implements Listener {
             if (power >= 3000.0) { power = 3000.0; break; }
         }
         double multiplier = 1.0 + (power * power * 0.5);
-        return Math.round(Math.min(1.0e12, base * multiplier) * 100.0) / 100.0;
+        double value = Math.min(1.0e12, base * multiplier);
+        String display = org.bukkit.ChatColor.stripColor(stack.getItemMeta().getDisplayName());
+        // Cada peça encantada do Kit Dono tem piso de 1 milhão; o conjunto completo
+        // ultrapassa com folga os 10 milhões pedidos, mesmo sem depender do preço base.
+        if (display != null && display.contains("[DONO]")) value = Math.max(value, 1_000_000.0);
+        return Math.round(value * 100.0) / 100.0;
     }
 
     private String money(double value) {
