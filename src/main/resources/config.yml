@@ -143,3 +143,12 @@ security:
 
 kits:
   cooldown-seconds: 86400
+
+# Companheiros inteligentes
+# O modelo 3D é opcional; instale BetterModel e coloque o arquivo indicado na pasta models.
+pets:
+  model: "theworld_companion"
+  energy-max: 100
+  angry-time-seconds: 60
+  owner-hits-window-seconds: 10
+  owner-hits-before-anger: 5
