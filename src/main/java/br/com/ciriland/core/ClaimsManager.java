@@ -575,7 +575,15 @@ public final class ClaimsManager implements Listener {
         String id=findClaim(l);
         if (id==null) return true;
         String uuid=p.getUniqueId().toString();
-        return data.getBoolean("claims."+id+".public", false) || uuid.equals(data.getString("claims."+id+".owner")) || data.getStringList("claims."+id+".members").contains(uuid);
+        String ownerRaw=data.getString("claims."+id+".owner","");
+        if(!ownerRaw.isEmpty()&&plugin.getClanManager()!=null) {
+            try {
+                UUID owner=UUID.fromString(ownerRaw);
+                if(plugin.getClanManager().isSameClan(p.getUniqueId(),owner))
+                    return plugin.getClanManager().canBuildInClanClaim(p,owner);
+            } catch(IllegalArgumentException ignored) {}
+        }
+        return data.getBoolean("claims."+id+".public", false) || uuid.equals(ownerRaw) || data.getStringList("claims."+id+".members").contains(uuid);
     }
 
     /** Bloqueia farm de XP/tags em terrenos alheios, mesmo se o terreno for público ou o jogador tiver bypass. */
@@ -719,8 +727,25 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void interact(PlayerInteractEvent e) {
-        if (e.getClickedBlock()==null || !isSurvival(e.getPlayer().getWorld())
-            || canBuildAt(e.getPlayer(),e.getClickedBlock().getLocation())) return;
+        if(e.getClickedBlock()==null||!isSurvival(e.getPlayer().getWorld())) return;
+        String clanClaim=findClaim(e.getClickedBlock().getLocation());
+        if(clanClaim!=null&&plugin.getClanManager()!=null) {
+            String ownerRaw=data.getString("claims."+clanClaim+".owner","");
+            try {
+                UUID owner=UUID.fromString(ownerRaw);
+                if(plugin.getClanManager().isSameClan(e.getPlayer().getUniqueId(),owner)) {
+                    Material type=e.getClickedBlock().getType(); String typeName=type.name();
+                    String permission=e.getClickedBlock().getState() instanceof org.bukkit.block.Container
+                        ?"containers":(typeName.contains("DOOR")||typeName.contains("TRAPDOOR")||typeName.contains("GATE")||typeName.contains("BUTTON")||typeName.contains("LEVER")?"doors":"interact");
+                    if(!plugin.getClanManager().canUseInClanClaim(e.getPlayer(),owner,permission)) {
+                        e.setCancelled(true);
+                        e.getPlayer().sendMessage(msg("&cSeu cargo não tem permissão para usar isso no terreno do clã."));
+                    }
+                    return;
+                }
+            } catch(IllegalArgumentException ignored) {}
+        }
+        if(canBuildAt(e.getPlayer(),e.getClickedBlock().getLocation())) return;
         Material m=e.getClickedBlock().getType();
         String n=m.name();
         if (e.getClickedBlock().getState() instanceof org.bukkit.block.Container
