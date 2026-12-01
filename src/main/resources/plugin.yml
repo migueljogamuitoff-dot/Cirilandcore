@@ -56,6 +56,9 @@ commands:
   terreno:
     description: Cria e gerencia proteções no Survival.
     usage: /terreno [criar|deletar|info|convidar|aceitar|sair]
+  obra:
+    description: Contrata jogadores para construir somente em uma área autorizada.
+    usage: /obra [criar|confirmar|encerrar|sair|status]
   pet:
     description: Chama e gerencia seu companheiro inteligente.
     usage: /pet [chamar|guardar|equipar|upgrade|skin|nome]
