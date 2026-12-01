@@ -576,6 +576,9 @@ public final class ClaimsManager implements Listener {
         List<String> members = data.getStringList(path + ".members");
         if (!members.contains(player.getUniqueId().toString())) members.add(player.getUniqueId().toString());
         data.set(path + ".members", members);
+        List<String> guests = data.getStringList(path + ".guest-members");
+        if (!guests.contains(player.getUniqueId().toString())) guests.add(player.getUniqueId().toString());
+        data.set(path + ".guest-members", guests);
         data.set("invites." + player.getUniqueId() + "." + id, null);
         if (save()) {
             player.sendMessage(msg("&aVocê aceitou o convite e agora é membro do terreno &f"
@@ -589,6 +592,9 @@ public final class ClaimsManager implements Listener {
         List<String> members=data.getStringList("claims."+id+".members");
         if (!members.remove(p.getUniqueId().toString())) { p.sendMessage(msg("&cVocê não é membro deste terreno.")); return; }
         data.set("claims."+id+".members",members);
+        List<String> guests=data.getStringList("claims."+id+".guest-members");
+        guests.remove(p.getUniqueId().toString());
+        data.set("claims."+id+".guest-members",guests);
         if (save()) p.sendMessage(msg("&aVocê saiu do terreno."));
     }
 
@@ -926,69 +932,41 @@ public final class ClaimsManager implements Listener {
             for (String id : claimsSection.getKeys(false)) {
                 String path = "claims." + id;
                 if (playerId.equals(data.getString(path + ".owner"))) visibleClaims.put(id, "DONO");
-                else if (data.getStringList(path + ".members").contains(playerId)) visibleClaims.put(id, "MEMBRO");
+                else if (data.getStringList(path + ".members").contains(playerId)) {
+                    boolean guest = data.getStringList(path + ".guest-members").contains(playerId);
+                    visibleClaims.put(id, guest ? "CONVIDADO" : "MEMBRO");
+                }
             }
         }
-
-        var invites = data.getConfigurationSection("invites." + player.getUniqueId());
-        if (invites != null) {
-            for (String id : invites.getKeys(false)) {
-                if (data.contains("claims." + id) && !visibleClaims.containsKey(id))
-                    visibleClaims.put(id, "CONVIDADO");
-            }
-        }
-
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
-            28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
         int index = 0;
-        for (Map.Entry<String, String> entry : visibleClaims.entrySet()) {
+        for (Map.Entry<String,String> entry : visibleClaims.entrySet()) {
             if (index >= slots.length) break;
-            String id = entry.getKey();
-            String role = entry.getValue();
-            String path = "claims." + id;
-            String name = data.getString(path + ".name", "Terreno");
-            String ownerName = "Jogador";
+            String id=entry.getKey(), role=entry.getValue(), path="claims."+id;
+            String name=data.getString(path+".name","Terreno"), ownerName="Jogador";
             try {
-                String rawOwner = data.getString(path + ".owner", "");
-                String cachedName = Bukkit.getOfflinePlayer(UUID.fromString(rawOwner)).getName();
-                if (cachedName != null) ownerName = cachedName;
-            } catch (Exception ignored) { }
-            Material icon = role.equals("DONO") ? Material.GRASS_BLOCK
-                : role.equals("MEMBRO") ? Material.OAK_DOOR : Material.WRITABLE_BOOK;
-            List<String> lore = new ArrayList<>();
-            lore.add(role.equals("DONO") ? color("&6Seu terreno")
-                : role.equals("MEMBRO") ? color("&aMembro")
-                : color("&eConvidado - convite pendente"));
-            lore.add(color("&7Dono: &f" + ownerName));
-            if (role.equals("CONVIDADO")) {
-                lore.add(color("&aClique esquerdo para aceitar o convite"));
-            } else {
-                lore.add(color("&eClique esquerdo: teleportar"));
-                if (role.equals("DONO")) lore.add(color("&eClique direito: configurações"));
-            }
-            ItemStack item = new ItemStack(icon);
-            ItemMeta meta = item.getItemMeta();
-            meta.setDisplayName(color("&a" + name));
+                String rawOwner=data.getString(path+".owner","");
+                String cached=Bukkit.getOfflinePlayer(UUID.fromString(rawOwner)).getName();
+                if(cached!=null) ownerName=cached;
+            } catch(Exception ignored) {}
+            Material icon=role.equals("DONO")?Material.GRASS_BLOCK:role.equals("CONVIDADO")?Material.WRITABLE_BOOK:Material.OAK_DOOR;
+            List<String> lore=new ArrayList<>();
+            lore.add(role.equals("DONO")?color("&6Seu terreno"):role.equals("CONVIDADO")?color("&eVocê é convidado deste terreno"):color("&aVocê é membro deste terreno"));
+            lore.add(color("&7Dono: &f"+ownerName));
+            lore.add(color("&eClique esquerdo: teleportar"));
+            if(role.equals("DONO")) lore.add(color("&eClique direito: configurações"));
+            lore.add(color("&0CLAIM:"+id));
+            ItemStack item=new ItemStack(icon);
+            ItemMeta meta=item.getItemMeta();
+            meta.setDisplayName(color("&a"+name));
             meta.setLore(lore);
-            List<String> tags = new ArrayList<>();
-            tags.add(color("&0CLAIM:" + id));
-            meta.setLore(appendLore(meta.getLore(), color("&0CLAIM:" + id)));
             item.setItemMeta(meta);
-            inv.setItem(slots[index++], item);
+            inv.setItem(slots[index++],item);
         }
-        if (visibleClaims.isEmpty()) {
-            inv.setItem(22, menuItem(Material.BARRIER, "&cVocê ainda não possui terrenos",
-                "&7Marque os dois cantos com a pá de proteção",
-                "&7e depois clique em Criar terreno"));
-        } else if (visibleClaims.size() > slots.length) {
-            inv.setItem(4, menuItem(Material.PAPER, "&eMostrando os primeiros " + slots.length + " terrenos",
-                "&7Há mais terrenos compartilhados ou próprios."));
-        }
-        inv.setItem(49, menuItem(Material.EMERALD_BLOCK, "&aCriar terreno",
-            "&7Crie uma área usando sua seleção atual",
-            "&7Limite inicial: &f" + plugin.getConfig().getInt("claims.max-area", 1000) + " blocos",
-            "&0ACTION:CREATE"));
-        inv.setItem(45, menuItem(Material.BARRIER, "&cFechar", "&0ACTION:CLOSE"));
+        if(visibleClaims.isEmpty()) inv.setItem(22,menuItem(Material.BARRIER,"&cVocê ainda não possui terrenos compartilhados","&7Quando alguém adicionar você a um terreno,","&7ele aparecerá aqui."));
+        else if(visibleClaims.size()>slots.length) inv.setItem(4,menuItem(Material.PAPER,"&eMostrando os primeiros "+slots.length+" terrenos","&7Há mais terrenos compartilhados ou próprios."));
+        inv.setItem(49,menuItem(Material.EMERALD_BLOCK,"&aCriar terreno","&7Crie uma área usando sua seleção atual","&7Limite inicial: &f"+plugin.getConfig().getInt("claims.max-area",1000)+" blocos","&0ACTION:CREATE"));
+        inv.setItem(45,menuItem(Material.BARRIER,"&cFechar","&0ACTION:CLOSE"));
         player.openInventory(inv);
     }
 
@@ -1191,6 +1169,9 @@ public final class ClaimsManager implements Listener {
         List<String> members = data.getStringList("claims." + id + ".members");
         if (!members.remove(member)) return;
         data.set("claims." + id + ".members", members);
+        List<String> guests = data.getStringList("claims." + id + ".guest-members");
+        guests.remove(member);
+        data.set("claims." + id + ".guest-members", guests);
         if (save()) owner.sendMessage(msg("&aAcesso do membro revogado."));
         else owner.sendMessage(msg("&cNão foi possível salvar a alteração."));
         openMembers(owner, id);
