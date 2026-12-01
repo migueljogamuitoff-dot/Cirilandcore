@@ -144,10 +144,12 @@ public final class EconomyMarketKits implements Listener {
             "&cCombate e armaduras", "&6Comida", "&2Fazenda", "&cRedstone",
             "&5Drops de monstros", "&fOutros itens"
         };
-        int[] slots = {10,12,14,16,19,21,23,25,28,34};
+        int[] slots = {10,12,14,16,19,21,23,25,28,30};
         for (int i = 0; i < SHOP_CATEGORIES.length; i++) {
             String category = SHOP_CATEGORIES[i];
-            List<String> lore = List.of("&7Clique para explorar", "&8Todos os itens de sobrevivência", TAG + "CATEGORY:" + category);
+            int count = shopItems(category).size();
+            List<String> lore = List.of("&7Clique para explorar", "&8Itens disponíveis: &f" + count,
+                "&8Organizados por categoria", TAG + "CATEGORY:" + category);
             inv.setItem(slots[i], named(icons[i], labels[i], lore));
         }
         inv.setItem(49, named(Material.GOLD_INGOT, "&e&lSeu saldo", List.of(
@@ -156,14 +158,14 @@ public final class EconomyMarketKits implements Listener {
         )));
         inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a loja")));
         decorateFrame(inv);
-        // Recoloca controles depois da moldura.
+        // Controles fixos: saldo no centro inferior e fechar no canto inferior direito.
         inv.setItem(4, named(Material.NETHER_STAR, "&d&lTHE WORLD SMP", List.of(
-            "&7Mercado completo de sobrevivência",
-            "&7Escolha uma categoria para começar"
+            "&7Loja organizada por categoria",
+            "&7Clique em um grupo para abrir o catálogo"
         )));
         inv.setItem(49, named(Material.GOLD_INGOT, "&e&lSeu saldo", List.of(
             "&7Saldo atual: &a" + balance(p.getUniqueId()) + " moedas",
-            "&7Os preços de compra e venda são diferentes"
+            "&7Compra e venda possuem valores separados"
         )));
         inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a loja")));
         p.openInventory(inv);
@@ -212,8 +214,39 @@ public final class EconomyMarketKits implements Listener {
             if (!isShopMaterial(material)) continue;
             if (categoryFor(material).equals(category)) result.add(material);
         }
-        result.sort(java.util.Comparator.comparing(Material::name));
+        result.sort(java.util.Comparator
+            .comparingInt(this::shopFamilyOrder)
+            .thenComparingInt(this::shopTierOrder)
+            .thenComparing(Material::name));
         return result;
+    }
+
+    private int shopFamilyOrder(Material material) {
+        String n = material.name();
+        if (n.endsWith("_PICKAXE")) return 0;
+        if (n.endsWith("_AXE")) return 1;
+        if (n.endsWith("_SHOVEL")) return 2;
+        if (n.endsWith("_HOE")) return 3;
+        if (n.endsWith("_SWORD")) return 4;
+        if (n.endsWith("_HELMET")) return 5;
+        if (n.endsWith("_CHESTPLATE")) return 6;
+        if (n.endsWith("_LEGGINGS")) return 7;
+        if (n.endsWith("_BOOTS")) return 8;
+        if (n.equals("BOW")) return 9;
+        if (n.equals("CROSSBOW")) return 10;
+        if (n.equals("SHIELD")) return 11;
+        return 20;
+    }
+
+    private int shopTierOrder(Material material) {
+        String n = material.name();
+        if (n.startsWith("WOODEN_") || n.startsWith("OAK_") || n.startsWith("SPRUCE_")) return 0;
+        if (n.startsWith("STONE_") || n.startsWith("COBBLED_DEEPSLATE_")) return 1;
+        if (n.startsWith("IRON_")) return 2;
+        if (n.startsWith("GOLDEN_")) return 3;
+        if (n.startsWith("DIAMOND_")) return 4;
+        if (n.startsWith("NETHERITE_")) return 5;
+        return 10;
     }
 
     private boolean isShopMaterial(Material material) {
@@ -237,7 +270,7 @@ public final class EconomyMarketKits implements Listener {
         String n = material.name();
         if (n.contains("ORE") || n.startsWith("RAW_") || n.endsWith("_INGOT") || n.endsWith("_NUGGET")
             || n.equals("DIAMOND") || n.equals("EMERALD") || n.equals("LAPIS_LAZULI")
-            || n.equals("REDSTONE") || n.equals("COAL") || n.equals("QUARTZ") || n.contains("AMETHYST")
+            || n.equals("COAL") || n.equals("QUARTZ") || n.contains("AMETHYST")
             || n.equals("ANCIENT_DEBRIS")) return "ORES";
         if (n.endsWith("_PICKAXE") || n.endsWith("_AXE") || n.endsWith("_SHOVEL") || n.endsWith("_HOE")
             || n.equals("SHEARS") || n.equals("FISHING_ROD") || n.equals("FLINT_AND_STEEL")
