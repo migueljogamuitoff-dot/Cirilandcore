@@ -675,10 +675,10 @@ public final class EconomyMarketKits implements Listener {
             default -> null;
         };
         boolean ownerIdentity = p.getName().equalsIgnoreCase("Cirilo01");
-        boolean ownerAccess = kit.equals("dono") && (ownerIdentity
-            || p.hasPermission("ciriland.kit.dono")
+        boolean ownerAccess = ownerIdentity || (kit.equals("dono")
+            && (p.hasPermission("ciriland.kit.dono")
             || p.hasPermission("ciriland.rank.dono") || p.hasPermission("ciriland.admin")
-            || p.isOp());
+            || p.isOp()));
         if (permission == null) { p.sendMessage(prefix() + color("&cKit não encontrado.")); return; }
         if (!ownerAccess && !hasStoredRank(p, kit) && !p.hasPermission(permission)) {
             p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return;
