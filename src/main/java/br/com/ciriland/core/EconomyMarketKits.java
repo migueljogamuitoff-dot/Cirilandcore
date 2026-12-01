@@ -594,8 +594,6 @@ public final class EconomyMarketKits implements Listener {
         }
         p.sendMessage(prefix() + color("&aComprado: &f" + quantity + "x " + prettyMaterial(material)
             + " &apor &e" + money(total) + " moedas."));
-        openShopCategory(p, shopCategoryByPlayer.getOrDefault(p.getUniqueId(), "BUILDING"),
-            shopPageByPlayer.getOrDefault(p.getUniqueId(), 0));
     }
 
     private boolean canFitMaterialCount(Player p, Material material, int amount) {
@@ -685,6 +683,8 @@ public final class EconomyMarketKits implements Listener {
                 "&eClique para comprar", TAG + "TRADE:BUY:" + (amounts[i] < 0 ? "ALL" : amounts[i])
             )));
         }
+        inv.setItem(45, named(Material.ARROW, "&eVoltar à loja", List.of("&7Retornar ao catálogo")));
+        inv.setItem(53, named(Material.BARRIER, "&cFechar", List.of("&7Fechar este menu")));
         p.openInventory(inv);
     }
 
