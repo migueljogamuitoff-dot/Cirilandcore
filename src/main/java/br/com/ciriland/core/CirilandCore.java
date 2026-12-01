@@ -227,6 +227,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         player.sendMessage(message("teleporting"));
     }
 
+    public void openRtpMenuFromLobby(Player player) {
+        openRtpMenu(player);
+    }
+
     private void openRtpMenu(Player player) {
         Inventory inventory = Bukkit.createInventory(null, 27, RTP_TITLE);
         inventory.setItem(11, menuItem(Material.GRASS_BLOCK, "&aMundo Principal", "&7Teleporte aleatorio no Survival."));
