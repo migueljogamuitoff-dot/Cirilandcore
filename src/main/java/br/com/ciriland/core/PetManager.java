@@ -114,7 +114,7 @@ public final class PetManager implements Listener {
         initModelHook();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         // Atualiza o movimento de acompanhamento com frequência maior que a rotina de energia.
-        Bukkit.getScheduler().runTaskTimer(plugin, this::followMovementTick, 2L, 2L);
+        Bukkit.getScheduler().runTaskTimer(plugin, this::followMovementTick, 10L, 10L);
     }
 
     public boolean command(Player player, String[] args) {
@@ -1363,7 +1363,11 @@ public final class PetManager implements Listener {
             double distance = monster.getLocation().distanceSquared(center);
             if (distance < best) { best = distance; target = monster; }
         }
-        if (target == null) return;
+        if (target == null) {
+            if (pet.getTarget() instanceof Monster) pet.setTarget(null);
+            return;
+        }
+        pet.setTarget(target);
         cooldowns.put(owner.getUniqueId(), now + 1200L);
         attack(owner, pet, target, now);
     }
