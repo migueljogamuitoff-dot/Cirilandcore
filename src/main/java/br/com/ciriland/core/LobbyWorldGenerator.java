@@ -140,7 +140,7 @@ public final class LobbyWorldGenerator implements Listener {
                     try (java.util.stream.Stream<Path> stream = Files.walk(root)) {
                         for (Path file : stream.filter(Files::isRegularFile).toList()) {
                             if (file.getFileName().toString().equalsIgnoreCase("session.lock")) continue;
-                            String relative = root.relativize(file).toString().replace('\\\\', '/');
+                            String relative = root.relativize(file).toString().replace('\\', '/');
                             out.putNextEntry(new ZipEntry(name + "/" + relative));
                             Files.copy(file, out);
                             out.closeEntry();
