@@ -24,6 +24,16 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.block.Block;
+import org.bukkit.Location;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.block.BlockPistonExtendEvent;
+import org.bukkit.event.block.BlockPistonRetractEvent;
+import java.util.HashSet;
+import java.util.Set;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -55,6 +65,7 @@ public final class RentalManager implements Listener {
         "12 horas", "1 dia", "3 dias", "7 dias"
     };
     private final java.util.Map<UUID, String> pending = new java.util.HashMap<>();
+    private final Set<String> trackedRentalBlocks = new HashSet<>();
 
     public RentalManager(CirilandCore plugin, EconomyMarketKits economy, ClaimsManager claims) {
         this.plugin = plugin;
@@ -64,7 +75,11 @@ public final class RentalManager implements Listener {
         this.data = YamlConfiguration.loadConfiguration(file);
         this.rentalItemKey = new NamespacedKey(plugin, "rental_item_id");
         this.menuKey = new NamespacedKey(plugin, "rental_menu_action");
-        Bukkit.getScheduler().runTaskTimer(plugin, this::expireRentals, 1200L, 1200L);
+        loadTrackedRentalBlocks();
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            updateRentalClocks();
+            expireRentals();
+        }, 20L, 20L);
     }
 
     public boolean command(Player player, String[] args) {
@@ -283,11 +298,15 @@ public final class RentalManager implements Listener {
     }
 
     private String formatRemaining(long millis) {
-        long minutes = Math.max(0L, millis / 60000L);
-        long days = minutes / 1440L;
-        long hours = (minutes % 1440L) / 60L;
-        long mins = minutes % 60L;
-        return days > 0 ? days + "d " + hours + "h" : hours + "h " + mins + "min";
+        long seconds = Math.max(0L, millis / 1000L);
+        long days = seconds / 86400L;
+        long hours = (seconds % 86400L) / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long secs = seconds % 60L;
+        if (days > 0) return days + "d " + hours + "h";
+        if (hours > 0) return hours + "h " + minutes + "min";
+        if (minutes > 0) return minutes + "min " + secs + "s";
+        return secs + "s";
     }
 
     private void openMine(Player p) {
@@ -396,7 +415,8 @@ public final class RentalManager implements Listener {
                 renter.sendMessage(msg("&cFalha ao registrar o aluguel. O pagamento foi devolvido."));
                 return;
             }
-            renter.getInventory().addItem(markRented(item, id));
+            Map<Integer, ItemStack> overflow = renter.getInventory().addItem(markRented(item, id));
+            for (ItemStack extra : overflow.values()) renter.getWorld().dropItemNaturally(renter.getLocation(), extra);
             renter.sendMessage(msg("&aAluguel iniciado por &f" + DURATION_LABELS[durationIndex] + "&a. ID: &f" + id.substring(0, 8) + "&a. Devolução automática ao vencer."));
             Player onlineOwner = Bukkit.getPlayer(owner);
             if (onlineOwner != null) onlineOwner.sendMessage(msg("&aSeu item foi alugado por &f" + renter.getName() + "&a."));
@@ -439,6 +459,8 @@ public final class RentalManager implements Listener {
             meta.getPersistentDataContainer().set(rentalItemKey, PersistentDataType.STRING, id);
             List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
             lore.add(color("&8[ALUGADO] Não pode ser vendido ou guardado em baús"));
+            lore.add(color("&e⌛ Tempo restante: &f" + formatRemaining(
+                Math.max(0L, data.getLong("active-items." + id + ".endsAt") - System.currentTimeMillis()))));
             meta.setLore(lore);
             copy.setItemMeta(meta);
         }
@@ -447,7 +469,11 @@ public final class RentalManager implements Listener {
 
     private boolean isRentableItem(Material material) {
         String n = material.name();
-        return n.endsWith("_PICKAXE") || n.endsWith("_AXE") || n.endsWith("_SHOVEL")
+        boolean protectedBlock = n.equals("BEDROCK") || n.equals("BARRIER") || n.contains("COMMAND_BLOCK")
+            || n.equals("STRUCTURE_BLOCK") || n.equals("STRUCTURE_VOID") || n.equals("JIGSAW")
+            || n.equals("SPAWNER") || n.equals("TRIAL_SPAWNER") || n.endsWith("_PORTAL");
+        return (material.isBlock() && !protectedBlock)
+            || n.endsWith("_PICKAXE") || n.endsWith("_AXE") || n.endsWith("_SHOVEL")
             || n.endsWith("_HOE") || n.endsWith("_SWORD") || n.endsWith("_HELMET")
             || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS")
             || n.equals("BOW") || n.equals("CROSSBOW") || n.equals("SHIELD")
@@ -514,8 +540,7 @@ public final class RentalManager implements Listener {
                 try { renter = UUID.fromString(data.getString("active-items." + id + ".renter")); }
                 catch (Exception ex) { continue; }
                 Player online = Bukkit.getPlayer(renter);
-                if (online != null) finishItemRental(id, online);
-                else data.set("active-items." + id + ".expired", true);
+                finishItemRental(id, online);
             }
         }
         ConfigurationSection properties = data.getConfigurationSection("active-properties");
@@ -529,7 +554,8 @@ public final class RentalManager implements Listener {
     private void finishItemRental(String id, Player renter) {
         String path = "active-items." + id;
         if (!data.contains(path)) return;
-        removeRentalCopies(renter, id);
+        if (renter != null) removeRentalCopies(renter, id);
+        removePlacedRentalBlocks(id);
         ItemStack original = data.getItemStack(path + ".item");
         UUID owner;
         try { owner = UUID.fromString(data.getString(path + ".owner")); }
@@ -537,6 +563,7 @@ public final class RentalManager implements Listener {
         data.set(path, null);
         if (original != null) deliverToOwner(owner, original);
         save();
+        if (renter != null) renter.sendMessage(msg("&eO aluguel expirou. O item foi removido e devolvido ao dono."));
     }
 
     private void finishPropertyRental(String id) {
@@ -605,6 +632,120 @@ public final class RentalManager implements Listener {
                 player.sendMessage(msg("&eSeu aluguel expirou. O item foi devolvido ao dono."));
             }
         }
+    }
+
+    private void loadTrackedRentalBlocks() {
+        ConfigurationSection rentals = data.getConfigurationSection("placed-blocks");
+        if (rentals == null) return;
+        for (String id : rentals.getKeys(false)) {
+            ConfigurationSection blocks = data.getConfigurationSection("placed-blocks." + id);
+            if (blocks == null) continue;
+            for (String key : blocks.getKeys(false)) {
+                String path = "placed-blocks." + id + "." + key;
+                trackedRentalBlocks.add(blockKey(data.getString(path + ".world", ""),
+                    data.getInt(path + ".x"), data.getInt(path + ".y"), data.getInt(path + ".z")));
+            }
+        }
+    }
+
+    private String blockKey(String world, int x, int y, int z) {
+        return world + ":" + x + ":" + y + ":" + z;
+    }
+
+    private boolean isTrackedRentalBlock(Location location) {
+        if (location == null || location.getWorld() == null) return false;
+        return trackedRentalBlocks.contains(blockKey(location.getWorld().getName(),
+            location.getBlockX(), location.getBlockY(), location.getBlockZ()));
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onRentedBlockPlace(BlockPlaceEvent event) {
+        ItemStack placedFrom = event.getItemInHand();
+        if (!isRentalItem(placedFrom)) return;
+        String id = rentalItemId(placedFrom);
+        String active = "active-items." + id;
+        if (!data.contains(active)) return;
+        Block block = event.getBlockPlaced();
+        if (!block.getType().isBlock()) return;
+        String key = UUID.randomUUID().toString();
+        String path = "placed-blocks." + id + "." + key;
+        data.set(path + ".world", block.getWorld().getName());
+        data.set(path + ".x", block.getX());
+        data.set(path + ".y", block.getY());
+        data.set(path + ".z", block.getZ());
+        data.set(path + ".material", block.getType().name());
+        trackedRentalBlocks.add(blockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ()));
+        if (!save()) plugin.getLogger().severe("Não foi possível registrar bloco alugado em " + path);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onRentedBlockBreak(BlockBreakEvent event) {
+        if (!isTrackedRentalBlock(event.getBlock().getLocation())) return;
+        event.setCancelled(true);
+        event.getPlayer().sendMessage(msg("&cEsse bloco pertence a um aluguel. Ele será retirado quando o prazo terminar."));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void protectRentedBlocksFromExplosions(EntityExplodeEvent event) {
+        event.blockList().removeIf(block -> isTrackedRentalBlock(block.getLocation()));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void protectRentedBlocksFromBlockExplosions(BlockExplodeEvent event) {
+        event.blockList().removeIf(block -> isTrackedRentalBlock(block.getLocation()));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void protectRentedBlocksFromPistons(BlockPistonExtendEvent event) {
+        if (event.getBlocks().stream().anyMatch(block -> isTrackedRentalBlock(block.getLocation())))
+            event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void protectRentedBlocksFromPistonRetraction(BlockPistonRetractEvent event) {
+        if (event.getBlocks().stream().anyMatch(block -> isTrackedRentalBlock(block.getLocation())))
+            event.setCancelled(true);
+    }
+
+    private void removePlacedRentalBlocks(String id) {
+        String root = "placed-blocks." + id;
+        ConfigurationSection section = data.getConfigurationSection(root);
+        if (section == null) return;
+        for (String key : new ArrayList<>(section.getKeys(false))) {
+            String path = root + "." + key;
+            String worldName = data.getString(path + ".world", "");
+            org.bukkit.World world = Bukkit.getWorld(worldName);
+            int x = data.getInt(path + ".x"), y = data.getInt(path + ".y"), z = data.getInt(path + ".z");
+            String materialName = data.getString(path + ".material", "");
+            if (world != null && Material.matchMaterial(materialName) != null) {
+                Block block = world.getBlockAt(x, y, z);
+                if (block.getType().name().equals(materialName)) block.setType(Material.AIR, false);
+            }
+            trackedRentalBlocks.remove(blockKey(worldName, x, y, z));
+        }
+        data.set(root, null);
+    }
+
+    private void updateRentalClocks() {
+        long now = System.currentTimeMillis();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            for (ItemStack item : player.getInventory().getContents()) updateRentalClock(item, now);
+        }
+    }
+
+    private void updateRentalClock(ItemStack item, long now) {
+        if (!isRentalItem(item)) return;
+        String id = rentalItemId(item);
+        String path = "active-items." + id;
+        if (!data.contains(path)) return;
+        long remaining = Math.max(0L, data.getLong(path + ".endsAt") - now);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return;
+        List<String> lore = meta.hasLore() ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+        lore.removeIf(line -> ChatColor.stripColor(line).startsWith("⌛ Tempo restante:"));
+        lore.add(color("&e⌛ Tempo restante: &f" + formatRemaining(remaining)));
+        meta.setLore(lore);
+        item.setItemMeta(meta);
     }
 
     @EventHandler(ignoreCancelled = true)
