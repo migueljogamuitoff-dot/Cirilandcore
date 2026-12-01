@@ -277,6 +277,7 @@ public final class EconomyMarketKits implements Listener {
 
     private String categoryFor(Material material) {
         String n = material.name();
+        if (n.endsWith("_SHULKER_BOX") || n.equals("SHULKER_SHELL")) return "END";
         if (n.contains("ORE") || n.startsWith("RAW_") || n.endsWith("_INGOT") || n.endsWith("_NUGGET")
             || n.equals("DIAMOND") || n.equals("EMERALD") || n.equals("LAPIS_LAZULI")
             || n.equals("COAL") || n.equals("QUARTZ") || n.contains("AMETHYST")
@@ -350,9 +351,10 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private double buyPrice(Material material) {
+        String n = material.name();
+        if (n.endsWith("_SHULKER_BOX")) return 2200;
         String path = "shop-prices." + material.name() + ".buy";
         if (plugin.getConfig().contains(path)) return Math.max(1.0, plugin.getConfig().getDouble(path));
-        String n = material.name();
         if (n.endsWith("_SHULKER_BOX")) return 2200;
         if (n.equals("SUGAR")) return 40;
         if (n.equals("SUGAR_CANE")) return 30;
@@ -405,6 +407,7 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private double sellPrice(Material material) {
+        if (material.name().endsWith("_SHULKER_BOX")) return 1210.0;
         String path = "shop-prices." + material.name() + ".sell";
         if (plugin.getConfig().contains(path)) return Math.max(1.0, plugin.getConfig().getDouble(path));
         return Math.max(1.0, Math.round(Math.max(1.0, buyPrice(material) * 0.55) * 100.0) / 100.0);
