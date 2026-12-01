@@ -64,25 +64,37 @@ public final class CirilandScoreboard implements Listener {
 
     private void updateOverheadTags(Scoreboard board) {
         for (Player target : Bukkit.getOnlinePlayers()) {
-            String display = target.getDisplayName();
-            int nameIndex = display.lastIndexOf(target.getName());
-            String prefix = nameIndex > 0 ? display.substring(0, nameIndex) : "";
-            if (prefix.isEmpty()) continue;
             String teamName = "tw" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
             Team team = board.getTeam(teamName);
             if (team == null) team = board.registerNewTeam(teamName);
-            team.setPrefix(prefix);
+            team.setPrefix(rankTag(target));
             team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
             if (!team.hasEntry(target.getName())) team.addEntry(target.getName());
         }
+    }
+
+    private String rankTag(Player player) {
+        String rank = plugin.getEconomyMarketKits() == null ? "" : plugin.getEconomyMarketKits().storedRank(player);
+        if (player.getName().equalsIgnoreCase("Cirilo01") || player.hasPermission("ciriland.rank.dono")
+            || player.hasPermission("ciriland.kit.dono")) return color("&d&l[DONO] &r");
+        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
+            return color("&c&l[ADMIN] &r");
+        if (rank.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
+            return color("&6&l[SUPERVIP] &r");
+        if (rank.equals("vip") || player.hasPermission("ciriland.rank.vip"))
+            return color("&e&l[VIP] &r");
+        if (player.hasPermission("ciriland.rank.mvp")) return color("&b&l[MVP] &r");
+        return color("&7[Membro] &r");
     }
 
     private String rankOf(Player player) {
         if (player.hasPermission("ciriland.rank.dono")) return "&dDono";
         if (player.hasPermission("ciriland.rank.admin") || player.hasPermission("ciriland.admin")) return "&cAdmin";
         if (player.hasPermission("ciriland.rank.mvp")) return "&bMVP";
-        if (player.hasPermission("ciriland.rank.supervip")) return "&6SuperVIP";
-        if (player.hasPermission("ciriland.rank.vip")) return "&eVIP";
+        if ((plugin.getEconomyMarketKits() != null && plugin.getEconomyMarketKits().storedRank(player).equals("supervip"))
+            || player.hasPermission("ciriland.rank.supervip")) return "&6SuperVIP";
+        if ((plugin.getEconomyMarketKits() != null && plugin.getEconomyMarketKits().storedRank(player).equals("vip"))
+            || player.hasPermission("ciriland.rank.vip")) return "&eVIP";
         return "&7Membro";
     }
 
