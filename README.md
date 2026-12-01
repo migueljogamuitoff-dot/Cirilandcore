@@ -1,6 +1,6 @@
-# CirilandCore
+# The World SMP — Core
 
-Plugin principal do servidor Ciriland para Paper 26.3 / Java 25.
+Plugin principal do servidor **The World SMP** para Paper 26.3 / Java 25. O nome técnico do plugin e a pasta de dados continuam `CirilandCore` para preservar a compatibilidade dos arquivos já instalados.
 
 ## Compilação
 O GitHub Actions compila o projeto e publica o artefato **CirilandCore** (JAR dentro do ZIP do artefato).
@@ -32,7 +32,7 @@ Os valores iniciais em `config.yml` configuram:
 
 Os nomes de mundos são exemplos. Confirme os nomes reais no painel/servidor antes de usar.
 
-## Terrenos e kits\n- O kit Proteção entrega uma pá dourada marcada internamente. Ela tem nome azul-claro **PÁ DE PROTEÇÃO**; renomeá-la na bigorna não remove a identificação especial.\n- Clique esquerdo em um bloco para marcar o primeiro canto e clique direito para marcar o segundo. Depois use `/terreno criar`.\n- `/kit` abre o painel visual. O cooldown é configurável em `kits.cooldown-seconds`.\n- `/ciriland regenerarlobbies` cria novos mundos de lobby com sufixo de versão e preserva os mundos antigos; os comandos passam a apontar para os novos. Faça backup antes de executar.\n\n## Permissões (LuckPerms)\nLuckPerms é opcional, mas recomendado para gerenciar VIP e permissões. O CirilandCore usa os nós Bukkit padrão, que LuckPerms controla sem precisar de integração adicional. Repositório oficial: https://github.com/LuckPerms/LuckPerms\nExemplos: `/lp group vip permission set ciriland.rank.vip true` e `/lp group supervip permission set ciriland.rank.supervip true`.\n\n## Segurança
+## Terrenos e kits\n- O kit Proteção entrega uma pá dourada marcada internamente. Ela tem nome azul-claro **PÁ DE PROTEÇÃO**; renomeá-la na bigorna não remove a identificação especial.\n- Clique esquerdo em um bloco para marcar o primeiro canto e clique direito para marcar o segundo. Depois use `/terreno criar`.\n- `/kit` abre o painel visual. O cooldown é configurável em `kits.cooldown-seconds`.\n- `/ciriland regenerarlobbies` cria novos mundos de lobby com sufixo de versão e preserva os mundos antigos; os comandos passam a apontar para os novos. Faça backup antes de executar.\n\n## Permissões (LuckPerms)\nLuckPerms é opcional, mas recomendado para gerenciar VIP e permissões. O The World SMP usa os nós Bukkit padrão, que LuckPerms controla sem precisar de integração adicional. Repositório oficial: https://github.com/LuckPerms/LuckPerms\nExemplos: `/lp group vip permission set ciriland.rank.vip true` e `/lp group supervip permission set ciriland.rank.supervip true`.\n\n## Segurança
 O plugin inclui verificações básicas contra velocidade anormal, alcance de ataque e stacks inválidos, além de alertas para operadores. Também reforça operações da loja/mercado. Isso é uma camada complementar: mantenha Paper e plugins atualizados, faça backups e use um anti-cheat dedicado e atualizado para proteção mais abrangente. Nenhum anti-cheat ou anti-dupe pode garantir bloqueio de todo exploit.
 
 ## Dados
