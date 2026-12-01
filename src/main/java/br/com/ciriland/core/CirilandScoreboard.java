@@ -53,7 +53,7 @@ public final class CirilandScoreboard implements Listener {
             "&b● &7Online: &f" + Bukkit.getOnlinePlayers().size(),
             "&d⌂ &7Mundo: &f" + world,
             "&8&m----------------",
-            "&e⚒ &7/jobs &8• &d/pet",
+            "&e⚔ &7Aventure &8• &dEvolua",
             "&7Sobreviva &8• &eEvolua",
             "&8&m----------------"
         };
