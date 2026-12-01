@@ -75,6 +75,9 @@ commands:
     description: Abre o painel de tags do jogador.
     usage: /tags
     aliases: [tag]
+  encantar:
+    description: Encanta o item que está na sua mão (VIP, SuperVIP e Dono).
+    usage: /encantar
   home:
     description: Abre suas homes ou teleporta para uma home pelo nome.
     usage: /home [nome]
