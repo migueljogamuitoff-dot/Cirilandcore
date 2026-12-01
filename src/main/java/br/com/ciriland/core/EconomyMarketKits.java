@@ -260,7 +260,7 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private boolean isShopMaterial(Material material) {
-        if (material == null || material.isAir() || !material.isItem()) return false;
+        if (material == null || material.isAir() || !material.isItem()) return false;\n        if (material.name().endsWith("_BOAT") || material.name().endsWith("_CHEST_BOAT")) return false;
         String name = material.name();
         if (name.endsWith("_SPAWN_EGG") || name.equals("EGG") || name.equals("TURTLE_EGG")
             || name.equals("DRAGON_EGG") || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER")
@@ -387,7 +387,7 @@ public final class EconomyMarketKits implements Listener {
             return 90;
         }
         if (n.endsWith("_LOG") || n.endsWith("_WOOD") || n.endsWith("_STEM") || n.endsWith("_HYPHAE")) return 14;
-        if (n.endsWith("_PLANKS")) return 6;
+        if (n.endsWith("_PLANKS")) return 6;\n        if (n.endsWith("_SHULKER_BOX")) return 2200;
         if (n.equals("DIRT") || n.equals("COARSE_DIRT") || n.equals("ROOTED_DIRT")) return 2;
         if (n.equals("COBBLESTONE") || n.equals("COBBLED_DEEPSLATE")) return 3;
         if (n.equals("GRAVEL") || n.equals("SAND")) return 4;
@@ -403,7 +403,7 @@ public final class EconomyMarketKits implements Listener {
         if (plugin.getConfig().contains(path)) return Math.max(0, plugin.getConfig().getDouble(path));
         // Valores antigos de sell-prices eram muito baixos e quebravam a economia.
         // A partir desta versão, a venda padrão é 30% do preço oficial de compra.
-        return Math.round(buyPrice(material) * 0.30 * 100.0) / 100.0;
+        return Math.round(Math.max(1.0, buyPrice(material) * 0.55) * 100.0) / 100.0;
     }
 
     private String money(double value) {
@@ -769,7 +769,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.BREAD, 24, kit);
                 giveKitItem(p, Material.COOKED_BEEF, 16, kit);
                 giveKitByMaterialName(p, kit, "WOODEN_SPEAR", 1, "sharpness:1", "unbreaking:1");
-                giveKitItem(p, Material.FIREWORK_ROCKET, 8, kit);
+                giveKitItem(p, Material.FIREWORK_ROCKET, 8, kit);\n                giveKitItem(p, Material.WIND_CHARGE, 4, kit);
             }
             case "comida" -> { giveKitItem(p, Material.COOKED_BEEF, 32, kit); giveKitItem(p, Material.GOLDEN_CARROT, 16, kit); }
             case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
@@ -782,7 +782,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.ENDER_PEARL, 8, kit);
                 giveKitItem(p, Material.TOTEM_OF_UNDYING, 1, kit);
                 giveKitByMaterialName(p, kit, "IRON_SPEAR", 1, "sharpness:2", "unbreaking:2", "lunge:2");
-                giveKitItem(p, Material.FIREWORK_ROCKET, 16, kit);
+                giveKitItem(p, Material.FIREWORK_ROCKET, 16, kit);\n                giveKitItem(p, Material.WIND_CHARGE, 8, kit);
             }
             case "supervip" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
@@ -796,7 +796,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.GOLDEN_APPLE, 16, kit);
                 giveKitItem(p, Material.ENDER_PEARL, 16, kit);
                 giveKitByMaterialName(p, kit, "DIAMOND_SPEAR", 1, "sharpness:4", "unbreaking:3", "mending:1", "lunge:3");
-                giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);
+                giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);\n                giveKitItem(p, Material.WIND_CHARGE, 16, kit);
             }
             case "dono" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
@@ -818,7 +818,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
                 giveKitItem(p, Material.BEACON, 2, kit);
                 giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:7", "unbreaking:5", "mending:1", "fire_aspect:2", "lunge:4");
-                giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);
+                giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);\n                giveKitItem(p, Material.WIND_CHARGE, 32, kit);
             }
         }
         economy.set(cooldownPath, now + cooldown);
