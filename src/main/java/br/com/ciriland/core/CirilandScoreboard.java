@@ -20,7 +20,7 @@ public final class CirilandScoreboard implements Listener {
     private final CirilandCore plugin;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
     private final DecimalFormat money = new DecimalFormat("#,##0.##");
-    private final String[] entries = new String[6];
+    private final String[] entries = new String[10];
 
     public CirilandScoreboard(CirilandCore plugin) {
         this.plugin = plugin;
@@ -37,14 +37,19 @@ public final class CirilandScoreboard implements Listener {
         if (player.getScoreboard() != board) player.setScoreboard(board);
 
         String world = player.getWorld().getName();
-        if (world.length() > 14) world = world.substring(0, 14);
+        if (world.length() > 16) world = world.substring(0, 16);
+        String rank = rankOf(player);
         String[] lines = {
-            "&8&m----------------",
-            "&fJogador: &d" + player.getName(),
-            "&fMoedas: &a" + money.format(plugin.getBalance(player)),
-            "&fOnline: &b" + Bukkit.getOnlinePlayers().size(),
-            "&fMundo: &e" + world,
-            "&5&lCIRILAND SMP"
+            "&8&m--------------------",
+            "&d&l✦ CIRILAND SMP ✦",
+            "&7Jogador: &f" + player.getName(),
+            "&7Rank: " + rank,
+            "&7Saldo: &a$" + money.format(plugin.getBalance(player)),
+            "&8&m--------------------",
+            "&7Online: &b" + Bukkit.getOnlinePlayers().size(),
+            "&7Mundo: &f" + world,
+            "&7Modo: &dSurvival",
+            "&5play.ciriland.com"
         };
 
         for (int i = 0; i < lines.length; i++) {
@@ -55,9 +60,18 @@ public final class CirilandScoreboard implements Listener {
         }
     }
 
+    private String rankOf(Player player) {
+        if (player.hasPermission("ciriland.rank.dono")) return "&dDono";
+        if (player.hasPermission("ciriland.rank.admin")) return "&cAdmin";
+        if (player.hasPermission("ciriland.rank.mvp")) return "&bMVP";
+        if (player.hasPermission("ciriland.rank.supervip")) return "&6SuperVIP";
+        if (player.hasPermission("ciriland.rank.vip")) return "&eVIP";
+        return "&7Membro";
+    }
+
     private Scoreboard createBoard() {
         Scoreboard board = Bukkit.getScoreboardManager().getNewScoreboard();
-        Objective objective = board.registerNewObjective("ciriland", "dummy", color("&5&lCIRILAND"));
+        Objective objective = board.registerNewObjective("ciriland", "dummy", color("&d&l✦ CIRILAND ✦"));
         objective.setDisplaySlot(DisplaySlot.SIDEBAR);
         for (int i = 0; i < entries.length; i++) objective.getScore(entries[i]).setScore(entries.length - i);
         return board;
