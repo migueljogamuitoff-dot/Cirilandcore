@@ -45,7 +45,8 @@ commands:
     usage: /mercado [vender <preco>|meus]
   kit:
     description: Resgata um kit.
-    usage: /kit <nome>
+    usage: /kit [nome]
+    aliases: [kits]
   terreno:
     description: Cria e gerencia proteções no Survival.
     usage: /terreno [criar|deletar|info|convidar|aceitar|sair]
