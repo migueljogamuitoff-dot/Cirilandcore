@@ -85,6 +85,16 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length == 1 && args[0].equalsIgnoreCase("regenerarlobbies")) {
+            sender.sendMessage(prefix() + color("&eCriando novos lobbies melhorados. Os mundos antigos serão preservados..."));
+            int created = lobbyWorldGenerator.regenerateFresh();
+            sender.sendMessage(prefix() + color("&aNovos lobbies gerados: &f" + created + "&a. Os comandos agora apontam para os novos mundos."));
+            if (sender instanceof Player player) {
+                teleportToConfiguredSpawn(player, "main-lobby");
+            }
+            return true;
+        }
+
         if (args.length == 1 && args[0].equalsIgnoreCase("exportlobbies")) {
             lobbyWorldGenerator.exportWorlds(sender);
             return true;
