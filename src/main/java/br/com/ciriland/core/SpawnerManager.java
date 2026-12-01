@@ -489,6 +489,9 @@ public final class SpawnerManager implements Listener {
         for(int[] offset:offsets){
             int x=spawner.getBlockX()+offset[0],z=spawner.getBlockZ()+offset[1],y=spawner.getBlockY()+1;
             Block floor=world.getBlockAt(x,y-1,z);
+            // O próprio bloco do spawner pode servir de piso para a criatura
+            // nascer diretamente acima dele. Antes ele era excluído, impedindo
+            // o spawn quando não havia blocos sólidos ao redor.
             if(!floor.getType().isSolid()&&floor.getType()!=Material.SPAWNER)continue;
             boolean clear=true;
             for(int dy=0;dy<height;dy++)if(!world.getBlockAt(x,y+dy,z).isPassable()){clear=false;break;}
