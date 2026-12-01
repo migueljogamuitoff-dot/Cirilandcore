@@ -339,7 +339,7 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void placeBlock(BlockPlaceEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuild(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
+        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
     }
     @EventHandler(ignoreCancelled=true)
     public void bucketEmpty(PlayerBucketEmptyEvent e) {
