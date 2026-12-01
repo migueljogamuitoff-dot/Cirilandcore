@@ -115,12 +115,28 @@ public final class ClaimsManager implements Listener {
                 else confirmDelete(p, claimId);
             }
             case "info" -> info(p);
+            case "selecao-publica" -> setPublicSelection(p, args);
             case "convidar" -> invite(p, args);
             case "aceitar" -> accept(p);
             case "sair" -> leave(p);
             default -> p.sendMessage(msg("&cUse /terreno para ver os comandos."));
         }
         return true;
+    }
+
+    private void setPublicSelection(Player p, String[] args) {
+        if (args.length < 2 || !(args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
+            p.sendMessage(msg("&eUse: &f/terreno selecao-publica on &eou &f/terreno selecao-publica off"));
+            return;
+        }
+        boolean enabled = args[1].equalsIgnoreCase("on");
+        data.set("settings.public-selection." + p.getUniqueId(), enabled);
+        try { data.save(file); }
+        catch (Exception ex) { plugin.getLogger().warning("Falha ao salvar configuração de seleção pública: " + ex.getMessage()); }
+        p.sendMessage(msg(enabled
+            ? "&aSua seleção de terreno agora fica visível para jogadores próximos."
+            : "&eSua seleção de terreno agora fica visível somente para você."));
+        refreshPreview(p);
     }
 
     private boolean isSurvival(World world) {
@@ -289,11 +305,18 @@ public final class ClaimsManager implements Listener {
 
     private void showSelection(Player p) {
         if (!isProtectionShovel(p.getInventory().getItemInMainHand())) return;
-        Location a = pos1.get(p.getUniqueId());
-        Location b = pos2.get(p.getUniqueId());
+        UUID ownerId = p.getUniqueId();
+        Location a = pos1.get(ownerId);
+        Location b = pos2.get(ownerId);
+        List<Player> viewers = new ArrayList<>();
+        boolean publicView = data.getBoolean("settings.public-selection." + ownerId, true);
+        for (Player online : p.getWorld().getPlayers()) {
+            if (online.equals(p) || (publicView && online.getLocation().distanceSquared(p.getLocation()) <= 16384.0))
+                viewers.add(online);
+        }
         if (a == null && b == null) {
-            String resizing = resizeClaims.get(p.getUniqueId());
-            if (resizing != null) showClaimOutline(p, resizing);
+            String resizing = resizeClaims.get(ownerId);
+            if (resizing != null) for (Player viewer : viewers) showClaimOutline(viewer, resizing);
             return;
         }
 
@@ -315,30 +338,35 @@ public final class ClaimsManager implements Listener {
         if (world == null || !world.equals(p.getWorld())) return;
         double y = p.getLocation().getY() + 0.25;
 
-        drawEdge(p, world, minX, minZ, maxX, minZ, y);
-        drawEdge(p, world, maxX, minZ, maxX, maxZ, y);
-        drawEdge(p, world, maxX, maxZ, minX, maxZ, y);
-        drawEdge(p, world, minX, maxZ, minX, minZ, y);
+        // Envia os mesmos pontos de partícula ao dono e, se habilitado, aos jogadores próximos.
+        for (Player viewer : viewers) {
+            drawEdge(viewer, world, minX, minZ, maxX, minZ, y);
+            drawEdge(viewer, world, maxX, minZ, maxX, maxZ, y);
+            drawEdge(viewer, world, maxX, maxZ, minX, maxZ, y);
+            drawEdge(viewer, world, minX, maxZ, minX, minZ, y);
+        }
 
         // Limites verticais: a proteção vale do fundo do mundo até a altura máxima.
         double[][] corners = {{minX,minZ},{maxX,minZ},{maxX,maxZ},{minX,maxZ}};
-        String resizingId = resizeClaims.get(p.getUniqueId());
-        if (resizingId != null) showClaimOutline(p, resizingId);
+        String resizingId = resizeClaims.get(ownerId);
+        if (resizingId != null) for (Player viewer : viewers) showClaimOutline(viewer, resizingId);
         double bottom = Math.max(world.getMinHeight(), Math.min(255, Math.min(a != null ? a.getBlockY() : b.getBlockY(), b != null ? b.getBlockY() : a.getBlockY())));
         double top = Math.min(255, world.getMaxHeight() - 1);
-        for (double[] corner : corners) {
-            for (double py = bottom; py <= top; py += 8.0)
-                particle(p, world, corner[0], py, corner[1]);
-            particle(p, world, corner[0], top, corner[1]);
+        for (Player viewer : viewers) {
+            for (double[] corner : corners) {
+                for (double py = bottom; py <= top; py += 8.0)
+                    particle(viewer, world, corner[0], py, corner[1]);
+                particle(viewer, world, corner[0], top, corner[1]);
+            }
+            drawEdge(viewer, world, minX, minZ, maxX, minZ, bottom);
+            drawEdge(viewer, world, maxX, minZ, maxX, maxZ, bottom);
+            drawEdge(viewer, world, maxX, maxZ, minX, maxZ, bottom);
+            drawEdge(viewer, world, minX, maxZ, minX, minZ, bottom);
+            drawEdge(viewer, world, minX, minZ, maxX, minZ, top);
+            drawEdge(viewer, world, maxX, minZ, maxX, maxZ, top);
+            drawEdge(viewer, world, maxX, maxZ, minX, maxZ, top);
+            drawEdge(viewer, world, minX, maxZ, minX, minZ, top);
         }
-        drawEdge(p, world, minX, minZ, maxX, minZ, bottom);
-        drawEdge(p, world, maxX, minZ, maxX, maxZ, bottom);
-        drawEdge(p, world, maxX, maxZ, minX, maxZ, bottom);
-        drawEdge(p, world, minX, maxZ, minX, minZ, bottom);
-        drawEdge(p, world, minX, minZ, maxX, minZ, top);
-        drawEdge(p, world, maxX, minZ, maxX, maxZ, top);
-        drawEdge(p, world, maxX, maxZ, minX, maxZ, top);
-        drawEdge(p, world, minX, maxZ, minX, minZ, top);
 
         if (a != null && b == null) {
             p.sendActionBar(color("&aPonto 1 marcado &8• &fAgora clique com o direito no segundo canto"));
