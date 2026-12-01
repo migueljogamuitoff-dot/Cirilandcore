@@ -885,7 +885,7 @@ public final class ClaimsManager implements Listener {
         Material[] icons = {Material.IRON_INGOT, Material.GOLD_INGOT, Material.DIAMOND, Material.NETHERITE_INGOT};
         for (int i = 0; i < amounts.length; i++) {
             int amount = amounts[i];
-            double price = plugin.getConfig().getDouble("claims.expansion-prices." + amount, defaultExpansionPrice(amount));
+            double price = defaultExpansionPrice(amount);
             inv.setItem(slots[i], menuItem(icons[i], "&6+" + amount + " blocos",
                 "&7Limite atual: &f" + current,
                 "&7Novo limite: &f" + (current + amount),
@@ -899,10 +899,10 @@ public final class ClaimsManager implements Listener {
 
     private double defaultExpansionPrice(int amount) {
         return switch (amount) {
-            case 250 -> 500000;
-            case 500 -> 1000000;
-            case 750 -> 2000000;
-            case 1000 -> 3500000;
+            case 250 -> 2500;
+            case 500 -> 5000;
+            case 750 -> 8500;
+            case 1000 -> 12000;
             default -> 0;
         };
     }
