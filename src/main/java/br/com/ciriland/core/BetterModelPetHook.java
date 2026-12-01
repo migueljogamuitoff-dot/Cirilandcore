@@ -71,8 +71,9 @@ public final class BetterModelPetHook {
         try {
             String key = activeModelKeys.remove(entity.getUniqueId());
             if (key == null) key = modelName;
+            final String modelKey = key;
             BetterModel.registry(BukkitAdapter.adapt(entity))
-                .ifPresent(registry -> registry.remove(key));
+                .ifPresent(registry -> registry.remove(modelKey));
         } catch (Throwable throwable) {
             plugin.getLogger().fine("Não foi possível remover o modelo do pet: " + throwable.getMessage());
         }
