@@ -1227,6 +1227,7 @@ public final class PetManager implements Listener {
 
     private void follow(Player owner, Mob pet) {
         if (owner.getWorld() != pet.getWorld()) return;
+        if (pet.getTarget() instanceof Monster targetMob && targetMob.isValid() && !targetMob.isDead()) return;
         Location ownerLoc = owner.getLocation();
         Vector behind = ownerLoc.getDirection().setY(0);
         if (behind.lengthSquared() < 0.01) behind = new Vector(0, 0, 1);
