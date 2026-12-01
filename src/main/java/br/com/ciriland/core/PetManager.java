@@ -91,7 +91,8 @@ public final class PetManager implements Listener {
 
     private static final String MAIN = color("&8✦ &5THE WORLD SMP &8- &dCompanheiro");
     private static final String ACTIONS = color("&8✦ &5THE WORLD SMP &8- &dOrdens");
-    private static final String EQUIP = color("&8✦ &5THE WORLD SMP &8- &eEquipamento");
+    private static final String EQUIP = color("&8✦ &5THE WORLD SMP &8- &eInventário do Companheiro");
+    private static final String PET_RESOURCES = color("&8✦ &5THE WORLD SMP &8- &bEscolher Recursos");
     private static final String UPGRADES = color("&8✦ &5THE WORLD SMP &8- &bUpgrades");
     private static final String COSMETICS = color("&8✦ &5THE WORLD SMP &8- &dPersonalização");
     private static final String PET_STORE = color("&8✦ &5THE WORLD SMP &8- &aLoja de Pets");
@@ -193,8 +194,7 @@ public final class PetManager implements Listener {
             case "sentar", "senta", "sit" -> setMode(player, "SIT");
             case "dormir", "sleep" -> setMode(player, "SLEEP");
             case "explorar", "explore" -> setMode(player, "EXPLORE");
-            case "minerar", "mine" -> setMode(player, "MINING");
-            case "madeira", "coletar", "wood" -> setMode(player, "WOOD");
+            case "minerar", "mine", "madeira", "coletar", "wood" -> openResourceMenu(player);
             case "proteger", "guard" -> setMode(player, "GUARD");
             case "encantar", "enchant" -> openPetEnchant(player);
             default -> player.sendMessage(prefix() + color("&cUse /pet, /pet loja, /pet tipo, /pet tamanho ou /pet guardar."));
@@ -740,8 +740,8 @@ public final class PetManager implements Listener {
         inv.setItem(24, icon(Material.IRON_DOOR, "&6Proteger minha casa", List.of(
             "&7Marca este local como ponto de guarda",
             "&7Patrulha a área e afasta monstros comuns"), "HOME_GUARD"));
-        inv.setItem(15, icon(Material.DIAMOND_PICKAXE, "&bMinerar", List.of("&7Procura minérios próximos", "&7Usa a picareta equipada"), "MODE:MINING"));
-        inv.setItem(16, icon(Material.IRON_AXE, "&6Coletar madeira", List.of("&7Procura troncos próximos", "&7Usa o machado equipado"), "MODE:WOOD"));
+        inv.setItem(15, icon(Material.DIAMOND_PICKAXE, "&bMinerar / coletar", List.of("&7Escolha exatamente o recurso", "&7que seu companheiro vai buscar"), "RESOURCES"));
+        inv.setItem(16, icon(Material.IRON_AXE, "&6Coletar madeira", List.of("&7Escolha o tipo de tronco"), "RESOURCES"));
         inv.setItem(22, icon(Material.OAK_PLANKS, "&aConstruir abrigo", List.of("&7Gasta tábuas do seu inventário"), "BUILD"));
         inv.setItem(31, icon(Material.ELYTRA, "&dExplorar dimensão atual", List.of("&7Acompanha você durante o RTP",
             "&7Não entra em portais por conta própria"), "MODE:EXPLORE"));
@@ -750,21 +750,48 @@ public final class PetManager implements Listener {
         player.openInventory(inv);
     }
 
-    private void openEquipment(Player player) {
-        Inventory inv = Bukkit.createInventory(null, 27, EQUIP);
-        for (int i = 0; i < SLOTS.length; i++) {
-            ItemStack stored = data.getItemStack(path(player, "gear." + GEAR[i]));
-            inv.setItem(SLOTS[i], stored == null ? new ItemStack(Material.AIR) : stored.clone());
+    private void openResourceMenu(Player player) {
+        Inventory inv = Bukkit.createInventory(null, 54, PET_RESOURCES);
+        inv.setItem(4, icon(Material.COMPASS, "&b&lESCOLHA O RECURSO", List.of("&7O pet vai procurar o bloco selecionado"), "HEADER"));
+        String[][] choices = {
+            {"IRON_ORE","MINING","Minério de ferro"},{"DEEPSLATE_IRON_ORE","MINING","Ferro de ardósia"},
+            {"GOLD_ORE","MINING","Minério de ouro"},{"DIAMOND_ORE","MINING","Diamante"},
+            {"COAL_ORE","MINING","Carvão"},{"REDSTONE_ORE","MINING","Redstone"},
+            {"LAPIS_ORE","MINING","Lápis-lazúli"},{"COPPER_ORE","MINING","Cobre"},
+            {"STONE","MINING","Pedra"},{"COBBLESTONE","MINING","Pedregulho"},
+            {"DEEPSLATE","MINING","Ardósia"},{"OAK_LOG","WOOD","Carvalho"},
+            {"SPRUCE_LOG","WOOD","Pinheiro"},{"BIRCH_LOG","WOOD","Bétula"},
+            {"JUNGLE_LOG","WOOD","Selva"},{"ACACIA_LOG","WOOD","Acácia"},
+            {"DARK_OAK_LOG","WOOD","Carvalho escuro"},{"MANGROVE_LOG","WOOD","Mangue"},
+            {"CHERRY_LOG","WOOD","Cerejeira"},{"CRIMSON_STEM","WOOD","Caule carmesim"},
+            {"WARPED_STEM","WOOD","Caule distorcido"}
+        };
+        int slot=9;
+        for(String[] choice:choices){
+            Material material=Material.matchMaterial(choice[0]);
+            if(material!=null)inv.setItem(slot++,icon(material,"&e"+choice[2],List.of("&7Buscar esse recurso","&eClique para selecionar"),"RESOURCE:"+choice[1]+":"+choice[0]));
         }
-        inv.setItem(16, icon(Material.WIND_CHARGE, "&bCargas de vento",
-            List.of("&7Armazenadas: &f" + data.getInt(path(player, "wind"), 0),
-                "&7Clique em uma Carga de Vento do inventário para depositar."), "WIND"));
-        inv.setItem(22, icon(Material.BOOK, "&aEquipamento preservado",
-            List.of("&7Itens encantados são aceitos normalmente.",
-                "&7Encantamentos, nomes e atributos são mantidos.",
-                "&7A mão principal aceita qualquer item."), "INFO"));
-        inv.setItem(26, icon(Material.BARRIER, "&cFechar", List.of(), "CLOSE"));
-        player.openInventory(inv);
+        inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK_ACTIONS"));
+        inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
+        frame(inv);player.openInventory(inv);
+    }
+
+    private void openEquipment(Player player) {
+        Inventory inv=Bukkit.createInventory(null,54,EQUIP);
+        List<ItemStack> bag=petBag(player);
+        for(int i=0;i<Math.min(45,bag.size());i++)inv.setItem(i,bag.get(i).clone());
+        inv.setItem(49,icon(Material.BOOK,"&aInventário livre do pet",List.of("&7Vários itens ao mesmo tempo","&7Ferramentas escolhidas conforme a tarefa"),"INFO"));
+        inv.setItem(53,icon(Material.BARRIER,"&cSalvar e fechar",List.of(),"CLOSE"));
+        frame(inv);player.openInventory(inv);
+    }
+
+    private List<ItemStack> petBag(Player player) {
+        String bagPath=path(player,"gear.bag");
+        List<?> stored=data.getList(bagPath);
+        if(stored!=null){List<ItemStack> result=new ArrayList<>();for(Object value:stored)if(value instanceof ItemStack item&&!item.getType().isAir())result.add(item.clone());return result;}
+        List<ItemStack> migrated=new ArrayList<>();
+        for(String slot:GEAR){ItemStack item=data.getItemStack(path(player,"gear."+slot));if(item!=null&&!item.getType().isAir())migrated.add(item.clone());data.set(path(player,"gear."+slot),null);}
+        data.set(bagPath,migrated);save();return migrated;
     }
 
     private void openUpgrades(Player player) {
@@ -872,32 +899,16 @@ public final class PetManager implements Listener {
     public void onMenu(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = event.getView().getTitle();
-        if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP)
+        if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP) && !title.equals(PET_RESOURCES)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)
             && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE) && !title.equals(PET_ENCHANT)) return;
         int raw=event.getRawSlot();
-        if(title.equals(EQUIP)){
-            if(raw==22||raw==26){
-                event.setCancelled(true);
-                equipmentClick(player,event,raw,raw==22?"ENCHANT":"CLOSE");
-                return;
-            }
-            if(raw>=event.getView().getTopInventory().getSize()){
-                if(event.isShiftClick()){event.setCancelled(true);player.sendMessage(prefix()+color("&7Pegue o item com um clique e depois coloque no espaço do pet."));return;}
-                event.setCancelled(false);
-                Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,event.getView().getTopInventory());},1L);
-                return;
-            }
-            int gearIndex=indexOf(SLOTS,raw);
-            if(gearIndex>=0){
-                ItemStack cursor=event.getCursor();
-                if(cursor!=null&&!cursor.getType().isAir()&&gearIndex!=0&&gearSlot(cursor.getType())!=gearIndex){
-                    event.setCancelled(true);player.sendMessage(prefix()+color("&cEsse item não combina com este espaço."));return;
-                }
-                event.setCancelled(false);
-                Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,event.getView().getTopInventory());},1L);
-                return;
-            }
+        if (title.equals(EQUIP)) {
+            Inventory top=event.getView().getTopInventory();
+            if(raw==53){event.setCancelled(true);saveGear(player,top);player.closeInventory();return;}
+            if(raw==49){event.setCancelled(true);player.sendMessage(prefix()+color("&aO pet pode carregar vários itens e escolhe as ferramentas conforme a tarefa."));return;}
+            if(raw>=0&&raw<45){event.setCancelled(false);Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,top);},1L);return;}
+            if(raw>=top.getSize()){event.setCancelled(false);Bukkit.getScheduler().runTaskLater(plugin,()->{if(player.isOnline())saveGear(player,top);},1L);return;}
             event.setCancelled(true);return;
         }
         event.setCancelled(true);
@@ -918,6 +929,15 @@ public final class PetManager implements Listener {
             }
         }
         if (title.equals(PET_ENCHANT)) { petEnchantClick(player, event, raw); return; }
+        if (title.equals(PET_RESOURCES)) {
+            if(action.equals("BACK_ACTIONS")){openActions(player);return;}
+            if(action.startsWith("RESOURCE:")){
+                String[] parts=action.substring(9).split(":",2);
+                if(parts.length==2){data.set(path(player,"work-target"),parts[1]);setMode(player,parts[0]);openActions(player);return;}
+            }
+            if(action.equals("CLOSE"))player.closeInventory();
+            return;
+        }
         if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
@@ -957,6 +977,7 @@ public final class PetManager implements Listener {
         if (action.equals("CLOSE")) { player.closeInventory(); return; }
         if (action.equals("BACK")) { openMain(player); return; }
         if (action.equals("ACTIONS")) { openActions(player); return; }
+        if (action.equals("RESOURCES")) { openResourceMenu(player); return; }
         if (action.equals("EQUIP")) { openEquipment(player); return; }
         if (action.equals("UPGRADES")) { openUpgrades(player); return; }
         if (action.equals("COSMETICS")) { openCosmetics(player); return; }
@@ -1152,39 +1173,33 @@ public final class PetManager implements Listener {
             List.of("&7Armazenadas: &f" + count, "&7Usadas no voo de ataque com clava."), "WIND"));
     }
 
-    private void saveGear(Player player, Inventory inv) {
-        for (int i = 0; i < GEAR.length; i++) {
-            ItemStack item = inv.getItem(SLOTS[i]);
-            data.set(path(player, "gear." + GEAR[i]), item == null || item.getType().isAir() ? null : item.clone());
-        }
-        save();
-        Mob pet = getPet(player);
-        if (pet != null) applyGear(player, pet);
+    private void saveGear(Player player,Inventory inv){
+        List<ItemStack> bag=new ArrayList<>();
+        for(int i=0;i<45;i++){ItemStack item=inv.getItem(i);if(item!=null&&!item.getType().isAir())bag.add(item.clone());}
+        data.set(path(player,"gear.bag"),bag);save();Mob pet=getPet(player);if(pet!=null)applyGear(player,pet);
     }
-
-    private void refreshGear(Player player, Inventory inv) {
-        for (int i = 0; i < GEAR.length; i++) {
-            ItemStack stored = data.getItemStack(path(player, "gear." + GEAR[i]));
-            inv.setItem(SLOTS[i], stored == null ? new ItemStack(Material.AIR) : stored.clone());
-        }
-        updateWindButton(inv, data.getInt(path(player, "wind"), 0));
+    private void refreshGear(Player player,Inventory inv){
+        inv.clear();List<ItemStack> bag=petBag(player);for(int i=0;i<Math.min(45,bag.size());i++)inv.setItem(i,bag.get(i).clone());
     }
-
-    private void applyGear(Player owner, Mob pet) {
-        EntityEquipment equipment = pet.getEquipment();
-        if (equipment == null) return;
-        ItemStack[] gear = new ItemStack[GEAR.length];
-        for (int i = 0; i < GEAR.length; i++) gear[i] = data.getItemStack(path(owner, "gear." + GEAR[i]));
-        equipment.setItemInMainHand(gear[0] == null ? new ItemStack(Material.AIR) : gear[0]);
-        equipment.setHelmet(gear[1] == null ? new ItemStack(Material.AIR) : gear[1]);
-        equipment.setChestplate(gear[2] == null ? new ItemStack(Material.AIR) : gear[2]);
-        equipment.setLeggings(gear[3] == null ? new ItemStack(Material.AIR) : gear[3]);
-        equipment.setBoots(gear[4] == null ? new ItemStack(Material.AIR) : gear[4]);
-        equipment.setItemInMainHandDropChance(0);
-        equipment.setHelmetDropChance(0);
-        equipment.setChestplateDropChance(0);
-        equipment.setLeggingsDropChance(0);
-        equipment.setBootsDropChance(0);
+    private ItemStack findBagItem(Player owner,java.util.function.Predicate<Material> test){
+        for(ItemStack item:petBag(owner))if(test.test(item.getType()))return item.clone();return null;
+    }
+    private void applyGear(Player owner,Mob pet){
+        EntityEquipment equipment=pet.getEquipment();if(equipment==null)return;
+        ItemStack main=null,helmet=null,chest=null,legs=null,boots=null;
+        for(ItemStack item:petBag(owner)){String n=item.getType().name();
+            if(helmet==null&&n.endsWith("_HELMET"))helmet=item;
+            else if(chest==null&&(n.endsWith("_CHESTPLATE")||n.equals("ELYTRA")))chest=item;
+            else if(legs==null&&n.endsWith("_LEGGINGS"))legs=item;
+            else if(boots==null&&n.endsWith("_BOOTS"))boots=item;
+            else if(main==null&&(n.endsWith("_SWORD")||n.endsWith("_PICKAXE")||n.endsWith("_AXE")||n.equals("MACE")))main=item;
+        }
+        equipment.setItemInMainHand(main==null?new ItemStack(Material.AIR):main.clone());
+        equipment.setHelmet(helmet==null?new ItemStack(Material.AIR):helmet.clone());
+        equipment.setChestplate(chest==null?new ItemStack(Material.AIR):chest.clone());
+        equipment.setLeggings(legs==null?new ItemStack(Material.AIR):legs.clone());
+        equipment.setBoots(boots==null?new ItemStack(Material.AIR):boots.clone());
+        equipment.setItemInMainHandDropChance(0);equipment.setHelmetDropChance(0);equipment.setChestplateDropChance(0);equipment.setLeggingsDropChance(0);equipment.setBootsDropChance(0);
     }
 
     private void enchantGear(Player player) {
@@ -1343,6 +1358,11 @@ public final class PetManager implements Listener {
                 continue;
             }
             // Reforça o estado visível para corrigir entidades que herdaram invisibilidade.
+            if (pet instanceof Warden warden) {
+                pet.setAware(false);
+                pet.setTarget(null);
+                try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { }
+            }
             if (pet.isInvisible()) pet.setInvisible(false);
             if (pet.hasPotionEffect(PotionEffectType.INVISIBILITY))
                 pet.removePotionEffect(PotionEffectType.INVISIBILITY);
@@ -1713,13 +1733,13 @@ public final class PetManager implements Listener {
     private void work(Player owner, Mob pet, boolean mining, long now) {
         if (energy(owner) < 15) return;
         if (now < cooldowns.getOrDefault(owner.getUniqueId(), 0L)) return;
-        ItemStack tool = data.getItemStack(path(owner, "gear.weapon"));
+        ItemStack tool = findBagItem(owner, material -> mining ? material.name().endsWith("_PICKAXE") : material.name().endsWith("_AXE"));
         if (tool == null || tool.getType().isAir()
             || (mining && !tool.getType().name().endsWith("_PICKAXE"))
             || (!mining && !tool.getType().name().endsWith("_AXE"))) {
             return;
         }
-        Block target = findWorkBlock(owner.getLocation(), mining);
+        Block target = findWorkBlock(owner.getLocation(), mining, data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG"));
         if (target == null) {
             pet.getPathfinder().stopPathfinding();
             return;
@@ -1756,7 +1776,7 @@ public final class PetManager implements Listener {
         return best;
     }
 
-    private Block findWorkBlock(Location center, boolean mining) {
+    private Block findWorkBlock(Location center, boolean mining, String selected) {
         World world = center.getWorld();
         int radius = 12;
         Block best = null;
@@ -1764,9 +1784,9 @@ public final class PetManager implements Listener {
         for (int x = -radius; x <= radius; x++) for (int y = -4; y <= 4; y++) for (int z = -radius; z <= radius; z++) {
             Block block = world.getBlockAt(center.getBlockX()+x, center.getBlockY()+y, center.getBlockZ()+z);
             String n = block.getType().name();
-            boolean match = mining
-                ? n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS")
-                : n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE");
+            boolean match = n.equalsIgnoreCase(selected)
+                || (selected.equals("ORES") && (n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS")))
+                || (selected.equals("WOOD") && (n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE"));
             if (!match || !block.getType().isBlock()) continue;
             boolean exposed = block.getRelative(1,0,0).isPassable() || block.getRelative(-1,0,0).isPassable()
                 || block.getRelative(0,1,0).isPassable() || block.getRelative(0,-1,0).isPassable()
@@ -2182,6 +2202,12 @@ public final class PetManager implements Listener {
         Entity target=event.getTarget();
         Player owner=ownerOf(event.getEntity());
         boolean retaliation=target!=null&&owner!=null&&target.getUniqueId().equals(retaliationTargets.get(owner.getUniqueId()));
+        if (event.getEntity() instanceof Warden) {
+            event.setCancelled(true);
+            if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAware(false); wardenPet.setTarget(null); }
+            if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
+            return;
+        }
         if(target instanceof Player || (target!=null&&((!(target instanceof Monster)&&!retaliation)||isForbidden(target)||target.equals(owner)))){
             event.setCancelled(true);
             if(event.getEntity() instanceof Mob mob && mob.getTarget()==target)mob.setTarget(null);
