@@ -4,7 +4,7 @@ main: br.com.ciriland.core.CirilandCore
 api-version: '26.3'
 author: Ciriland
 description: Plugin principal do servidor Ciriland
-softdepend: [LuckPerms, DecentHolograms]
+softdepend: [LuckPerms]
 
 commands:
   spawn:
@@ -68,6 +68,8 @@ permissions:
     default: op
   ciriland.rank.mvp:
     default: op
+  ciriland.rank.dono:
+    default: false
   ciriland.kit.admin:
     default: op
   ciriland.kit.dono:
