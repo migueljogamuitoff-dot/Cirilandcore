@@ -17,6 +17,8 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 
@@ -26,10 +28,13 @@ public final class EconomyMarketKits implements Listener {
     private YamlConfiguration economy, market;
     private static final String SHOP = color("&8✦ &5Ciriland &8- &dLoja");
     private static final String MARKET = color("&8✦ &5Ciriland &8- &dMercado");
+    private static final String KIT_TITLE = color("&8✦ &5Ciriland &8- &dCentral de Kits");
+    private final NamespacedKey claimShovelKey;
     private static final String TAG = color("&0CIRILAND_");
 
     public EconomyMarketKits(CirilandCore plugin) {
         this.plugin = plugin;
+        this.claimShovelKey = new NamespacedKey(plugin, "claim_selection_tool");
         economyFile = new File(plugin.getDataFolder(), "economy.yml");
         marketFile = new File(plugin.getDataFolder(), "market.yml");
         economy = YamlConfiguration.loadConfiguration(economyFile);
@@ -201,11 +206,16 @@ public final class EconomyMarketKits implements Listener {
     public void click(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
         String title = e.getView().getTitle();
-        if (!title.equals(SHOP) && !title.equals(MARKET)) return;
+        if (!title.equals(SHOP) && !title.equals(MARKET) && !title.equals(KIT_TITLE)) return;
         e.setCancelled(true);
         ItemStack clicked = e.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
         String tag = clicked.getItemMeta().getLore().stream().filter(s -> s.startsWith(TAG)).findFirst().orElse("");
+        if (title.equals(KIT_TITLE) && tag.startsWith(TAG + "KIT:")) {
+            String kit = tag.substring((TAG + "KIT:").length());
+            giveKit(p, new String[]{kit});
+            return;
+        }
         if (title.equals(SHOP) && tag.startsWith(TAG + "SHOP:")) {
             String key = tag.substring((TAG + "SHOP:").length());
             String path = "shop.items." + key;
@@ -288,7 +298,7 @@ public final class EconomyMarketKits implements Listener {
         switch (kit) {
             case "inicial" -> { give(p, Material.STONE_SWORD, 1); give(p, Material.STONE_PICKAXE, 1); give(p, Material.STONE_AXE, 1); give(p, Material.BREAD, 16); }
             case "comida" -> { give(p, Material.COOKED_BEEF, 32); give(p, Material.GOLDEN_CARROT, 16); }
-            case "protecao" -> { ItemStack shovel = named(Material.GOLDEN_SHOVEL, "&6Pá de Proteção", List.of("&7Clique esquerdo: posição 1", "&7Clique direito: posição 2")); shovel = new ItemStack(Material.GOLDEN_SHOVEL); ItemMeta m=shovel.getItemMeta(); m.setDisplayName(color("&6Pá de Proteção")); m.setLore(List.of(color("&7Clique esquerdo: posição 1"),color("&7Clique direito: posição 2"))); shovel.setItemMeta(m); p.getInventory().addItem(shovel); }
+            case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
             case "vip" -> { give(p, Material.IRON_INGOT, 32); give(p, Material.GOLDEN_APPLE, 2); give(p, Material.DIAMOND, 4); }
             case "supervip" -> { give(p, Material.GOLD_INGOT, 32); give(p, Material.GOLDEN_APPLE, 4); give(p, Material.DIAMOND, 8); give(p, Material.ENDER_PEARL, 8); }
             case "mvp" -> { give(p, Material.DIAMOND, 16); give(p, Material.EXPERIENCE_BOTTLE, 32); give(p, Material.ENCHANTED_GOLDEN_APPLE, 1); }
@@ -298,6 +308,44 @@ public final class EconomyMarketKits implements Listener {
         economy.set(cooldownPath, now + cooldown);
         save(economy, economyFile);
         p.sendMessage(prefix() + "&aKit &f" + kit + " &arecebido!");
+    }
+
+    private void openKitMenu(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 27, KIT_TITLE);
+        inv.setItem(10, kitIcon(Material.CHEST, "inicial", "&aKit Inicial", "&7Ferramentas básicas e pão"));
+        inv.setItem(11, kitIcon(Material.COOKED_BEEF, "comida", "&6Kit Comida", "&7Alimentos para sua jornada"));
+        inv.setItem(12, kitIcon(Material.GOLDEN_SHOVEL, "protecao", "&bKit Proteção", "&7Pá especial para selecionar terrenos"));
+        inv.setItem(14, kitIcon(Material.IRON_INGOT, "vip", "&eKit VIP", "&7Recompensas VIP"));
+        inv.setItem(15, kitIcon(Material.GOLD_INGOT, "supervip", "&6Kit SuperVIP", "&7Recompensas SuperVIP"));
+        inv.setItem(16, kitIcon(Material.DIAMOND, "mvp", "&bKit MVP", "&7Recompensas MVP"));
+        inv.setItem(22, kitIcon(Material.NETHERITE_BLOCK, "admin", "&cKit Admin", "&7Acesso administrativo"));
+        inv.setItem(26, kitIcon(Material.BEACON, "dono", "&dKit Dono", "&7Kit exclusivo do dono"));
+        p.openInventory(inv);
+    }
+
+    private ItemStack kitIcon(Material material, String kit, String name, String description) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(color(name));
+        meta.setLore(List.of(color(description), color("&7Clique para resgatar"), TAG + "KIT:" + kit));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack createProtectionShovel() {
+        ItemStack shovel = new ItemStack(Material.GOLDEN_SHOVEL);
+        ItemMeta meta = shovel.getItemMeta();
+        meta.setDisplayName(color("&b&lPÁ DE PROTEÇÃO"));
+        meta.setLore(List.of(
+            color("&8CIRILAND • FERRAMENTA DE TERRENO"),
+            color("&7Clique esquerdo: &fmarcar Ponto 1"),
+            color("&7Clique direito: &fmarcar Ponto 2"),
+            color("&eDepois use &f/terreno criar"),
+            color("&8Pode renomear na bigorna sem perder a função")
+        ));
+        meta.getPersistentDataContainer().set(claimShovelKey, PersistentDataType.STRING, "ciriland_claim_tool_v1");
+        shovel.setItemMeta(meta);
+        return shovel;
     }
 
     private boolean canFit(Player p, ItemStack item) {
