@@ -66,7 +66,7 @@ commands:
   clan:
     description: Cria e gerencia clãs do servidor.
     usage: /clan [criar|convidar|aceitar|info|chat|sair]
-    aliases: [clans, clã, cla]
+    aliases: [clans, cla]
   pet:
     description: Chama e gerencia seu companheiro inteligente.
     usage: /pet [loja|tipo <especie>|tamanho <valor>|skin <nick>|guardar]
