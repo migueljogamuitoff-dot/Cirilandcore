@@ -12,6 +12,8 @@ repositories {
 
 dependencies {
     compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
+    // API opcional: o plugin BetterModel fornece as classes em runtime.
+    compileOnly 'io.github.toxicity188:bettermodel-bukkit-api:3.8.0'
 }
 
 java {
