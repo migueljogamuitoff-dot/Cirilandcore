@@ -34,6 +34,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private VirtualEnderChestManager virtualEnderChestManager;
     private SpawnerManager spawnerManager;
     private CombatManager combatManager;
+    private HomeManager homeManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -44,6 +45,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
         combatManager = new CombatManager(this);
+        homeManager = new HomeManager(this);
+        Bukkit.getPluginManager().registerEvents(homeManager, this);
         Bukkit.getPluginManager().registerEvents(combatManager, this);
         Bukkit.getPluginManager().registerEvents(new CirilandScoreboard(this), this);
         economyMarketKits = new EconomyMarketKits(this);
@@ -81,7 +84,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
-        if (sender instanceof Player player && virtualEnderChestManager != null
+        if (sender instanceof Player player && homeManager != null && (name.equals("home") || name.equals("sethome")))\n            return homeManager.command(player, usedLabel, args);\n        if (sender instanceof Player player && virtualEnderChestManager != null
             && (name.equals("enderchest") || usedLabel.equals("enderchest")
                 || usedLabel.equals("ec") || usedLabel.equals("echest")))
             return virtualEnderChestManager.command(player, args);
