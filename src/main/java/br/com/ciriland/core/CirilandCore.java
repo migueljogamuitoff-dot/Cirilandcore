@@ -70,6 +70,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         progressionManager = new ProgressionManager(this);
         petManager = new PetManager(this, claimsManager);
         clanManager = new ClanManager(this);
+        Bukkit.getPluginManager().registerEvents(clanManager, this);
         Bukkit.getPluginManager().registerEvents(progressionManager, this);
         Bukkit.getPluginManager().registerEvents(petManager, this);
         lobbyWorldGenerator = new LobbyWorldGenerator(this);
@@ -428,6 +429,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public CombatManager getCombatManager() { return combatManager; }
     public PetManager getPetManager() { return petManager; }
     public ClaimsManager getClaimsManager() { return claimsManager; }
+    public ClanManager getClanManager() { return clanManager; }
 
     public ProgressionManager getProgressionManager() {
         return progressionManager;
