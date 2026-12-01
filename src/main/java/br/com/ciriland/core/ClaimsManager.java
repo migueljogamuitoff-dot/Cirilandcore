@@ -47,9 +47,11 @@ public final class ClaimsManager implements Listener {
     }
 
     public boolean isProtectionShovel(ItemStack item) {
-        return item != null && item.getType() == Material.GOLDEN_SHOVEL
-            && item.hasItemMeta()
-            && item.getItemMeta().getPersistentDataContainer().has(shovelKey, PersistentDataType.STRING);
+        if (item == null || item.getType() != Material.GOLDEN_SHOVEL || !item.hasItemMeta()) return false;
+        var meta = item.getItemMeta();
+        if (meta.getPersistentDataContainer().has(shovelKey, PersistentDataType.STRING)) return true;
+        // Migra automaticamente a pá entregue pela versão anterior do plugin.
+        return meta.hasDisplayName() && meta.getDisplayName().equals(color("&6Pá de Proteção"));
     }
 
     public void markProtectionShovel(ItemStack item) {
@@ -91,6 +93,7 @@ public final class ClaimsManager implements Listener {
     public void select(PlayerInteractEvent e) {
         if (e.getHand() != EquipmentSlot.HAND || !isProtectionShovel(e.getItem())) return;
         Player p = e.getPlayer();
+        markProtectionShovel(e.getItem());
         if (e.getAction() != Action.LEFT_CLICK_BLOCK && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
         e.setCancelled(true);
         if (!isSurvival(p.getWorld())) {
@@ -323,5 +326,8 @@ public final class ClaimsManager implements Listener {
     private String msg(String text) {
         return ChatColor.translateAlternateColorCodes('&',
             plugin.getConfig().getString("messages.prefix","&8[&5Ciriland&8] &r")+text);
+    }
+    private static String color(String text) {
+        return ChatColor.translateAlternateColorCodes('&', text == null ? "" : text);
     }
 }
