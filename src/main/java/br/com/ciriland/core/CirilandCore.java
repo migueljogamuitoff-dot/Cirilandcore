@@ -87,7 +87,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
         if (sender instanceof Player player && enchantManager != null && name.equals("encantar")) return enchantManager.command(player);
-        if (sender instanceof Player player && homeManager != null && (name.equals("home") || name.equals("sethome")))\n            return homeManager.command(player, usedLabel, args);\n        if (sender instanceof Player player && virtualEnderChestManager != null
+        if (sender instanceof Player player && homeManager != null && (name.equals("home") || name.equals("sethome")))
+            return homeManager.command(player, usedLabel, args);
+        if (sender instanceof Player player && virtualEnderChestManager != null
             && (name.equals("enderchest") || usedLabel.equals("enderchest")
                 || usedLabel.equals("ec") || usedLabel.equals("echest")))
             return virtualEnderChestManager.command(player, args);
