@@ -111,10 +111,11 @@ public final class VirtualEnderChestManager implements Listener {
         }
 
         int raw = event.getRawSlot();
-        if (raw >= top.getSize() || event.isShiftClick()) {
+        if (event.isShiftClick()) {
             event.setCancelled(true);
             return;
         }
+        if (raw >= top.getSize()) return;
         if (raw >= 27) {
             event.setCancelled(true);
             if (raw == 27 && holder.page > 0) {
