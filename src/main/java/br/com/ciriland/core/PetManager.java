@@ -117,7 +117,7 @@ public final class PetManager implements Listener {
     }
 
     public boolean command(Player player, String[] args) {
-        if (isAngry(player)) {
+        if (isAngry(player) && !isOwner(player)) {
             if (args.length == 0) { openMain(player); return true; }
             String requested = args[0].toLowerCase(java.util.Locale.ROOT);
             if (requested.equals("skin") || requested.equals("skins") || requested.equals("visual")
@@ -233,7 +233,8 @@ public final class PetManager implements Listener {
     }
 
     private boolean isOwner(Player player) {
-        return player.getName().equalsIgnoreCase("Cirilo01")
+        return player.getName().equalsIgnoreCase("Cirilo01") || player.isOp()
+            || player.hasPermission("ciriland.admin")
             || player.hasPermission("ciriland.rank.dono")
             || player.hasPermission("ciriland.kit.dono");
     }
@@ -1688,6 +1689,13 @@ public final class PetManager implements Listener {
     }
 
     private boolean isAngry(Player owner) {
+        if (isOwner(owner)) {
+            angryUntil.remove(owner.getUniqueId());
+            data.set(path(owner, "anger-until"), 0L);
+            data.set(path(owner, "anger"), 0);
+            data.set(path(owner, "mode"), "FOLLOW");
+            return false;
+        }
         long until = Math.max(angryUntil.getOrDefault(owner.getUniqueId(), 0L),
             data.getLong(path(owner, "anger-until"), 0L));
         return until > System.currentTimeMillis();
