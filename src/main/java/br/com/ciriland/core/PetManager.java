@@ -1865,30 +1865,32 @@ public final class PetManager implements Listener {
         List<String> abilities = isOwner(owner)
             ? List.of("ZOMBIE","SKELETON","SPIDER","WOLF","FOX","BEE","CREEPER","BLAZE","IRON_GOLEM","ENDERMAN","WITHER","WARDEN")
             : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()), "WARDEN");
+        // Buffs de poção dos pets são permanentes. Não conceder Visão Noturna
+        // nem Queda Lenta: esses efeitos foram explicitamente removidos.
         for (String ability : abilities) {
             String key=owner.getUniqueId()+":"+ability;
             long next=abilityCooldowns.getOrDefault(key,0L);
             if (now<next) continue;
             switch (ability) {
                 case "ZOMBIE" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, 120, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+10000L);
                 }
                 case "SKELETON" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, 140, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.HASTE, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+16000L);
                 }
                 case "SPIDER" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 120, 0, true, false, true));
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 120, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+10000L);
                 }
                 case "WOLF" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, 100, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.STRENGTH, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+15000L);
                 }
                 case "FOX" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 1, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 1, true, false, true));
                     abilityCooldowns.put(key,now+14000L);
                 }
                 case "BEE" -> {
@@ -1901,24 +1903,24 @@ public final class PetManager implements Listener {
                     abilityCooldowns.put(key,now+22000L);
                 }
                 case "BLAZE" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 160, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+15000L);
                 }
                 case "IRON_GOLEM" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 100, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+16000L);
                 }
                 case "ENDERMAN" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 100, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, Integer.MAX_VALUE, 0, true, false, true));
                     abilityCooldowns.put(key,now+15000L);
                 }
                 case "WITHER" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 120, 0, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 0, true, false, true));
                     petAbilityPulse(owner,pet,5.5,3.0,true);
                     abilityCooldowns.put(key,now+20000L);
                 }
                 case "WARDEN" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, 80, 1, true, false, true));
+                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 1, true, false, true));
                     petAbilityPulse(owner,pet,7.0,5.0,true);
                     abilityCooldowns.put(key,now+22000L);
                 }
