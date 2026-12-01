@@ -1344,6 +1344,7 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
+            if (pet instanceof Warden warden) { pet.setAware(false); try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             if (currentMode.equals("FOLLOW") || currentMode.equals("GUARD")) {
@@ -1392,6 +1393,7 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
+            if (pet instanceof Warden warden) { pet.setAware(false); try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             double energy = energy(owner);
@@ -1766,7 +1768,9 @@ public final class PetManager implements Listener {
     @EventHandler(ignoreCancelled=true)
     public void collectPetHuntDrops(EntityDeathEvent event) {
         LivingEntity dead=event.getEntity();
-        if(!(dead.getKiller() instanceof Mob killer)||!isOwnedPet(killer))return;
+        if(!(dead.getLastDamageCause() instanceof EntityDamageByEntityEvent damage))return;
+        Entity source=damage.getDamager();
+        if(!(source instanceof Mob killer)||!isOwnedPet(killer))return;
         Player owner=ownerOf(killer);
         if(owner==null||!owner.isOnline())return;
         for(ItemStack drop:new ArrayList<>(event.getDrops()))give(owner,drop);
@@ -2248,7 +2252,9 @@ public final class PetManager implements Listener {
         Player owner=ownerOf(event.getEntity());
         boolean retaliation=target!=null&&owner!=null&&target.getUniqueId().equals(retaliationTargets.get(owner.getUniqueId()));
         if (event.getEntity() instanceof Warden) {
-            if (retaliation && target instanceof LivingEntity) return;
+            boolean selectedHuntTarget = owner != null && mode(owner).equals("HUNT") && target instanceof LivingEntity
+                && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
+            if ((retaliation && target instanceof LivingEntity) || selectedHuntTarget) return;
             event.setCancelled(true);
             if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAware(false); wardenPet.setTarget(null); }
             if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
