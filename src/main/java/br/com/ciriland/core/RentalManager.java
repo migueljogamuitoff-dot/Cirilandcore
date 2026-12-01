@@ -172,6 +172,8 @@ public final class RentalManager implements Listener {
             "&7Explore propriedades disponíveis para alugar", "OPEN_PROPERTIES"));
         inv.setItem(15, actionIcon(Material.WRITABLE_BOOK, "&d&lMEUS ANÚNCIOS",
             "&7Gerencie seus itens e propriedades", "OPEN_MINE"));
+        inv.setItem(20, actionIcon(Material.CLOCK, "&b&lMEUS ALUGUÉIS",
+            "&7Veja os prazos e devolva seus aluguéis", "OPEN_RENTALS"));
         inv.setItem(22, actionIcon(Material.BARRIER, "&cFechar", "&7Fechar o menu", "CLOSE"));
         frame(inv);
         inv.setItem(4, named(Material.CLOCK, "&d&lCENTRAL DE ALUGUEL",
@@ -179,6 +181,7 @@ public final class RentalManager implements Listener {
         inv.setItem(11, actionIcon(Material.DIAMOND_PICKAXE, "&e&lITENS PARA ALUGAR", "&7Ver itens disponíveis", "OPEN_ITEMS"));
         inv.setItem(13, actionIcon(Material.OAK_DOOR, "&a&lCASAS E TERRENOS", "&7Ver propriedades disponíveis", "OPEN_PROPERTIES"));
         inv.setItem(15, actionIcon(Material.WRITABLE_BOOK, "&d&lMEUS ANÚNCIOS", "&7Gerenciar meus anúncios", "OPEN_MINE"));
+        inv.setItem(20, actionIcon(Material.CLOCK, "&b&lMEUS ALUGUÉIS", "&7Ver prazos e devolver", "OPEN_RENTALS"));
         inv.setItem(22, actionIcon(Material.BARRIER, "&cFechar", "&7Fechar o menu", "CLOSE"));
         p.openInventory(inv);
     }
@@ -235,6 +238,53 @@ public final class RentalManager implements Listener {
         frame(inv);
         inv.setItem(49, actionIcon(Material.ARROW, "&eVoltar", "&7Menu principal", "BACK_MAIN"));
         p.openInventory(inv);
+    }
+
+    private void openActiveRentals(Player p) {
+        Inventory inv = Bukkit.createInventory(null, 54, MINE);
+        int slot = 0;
+        ConfigurationSection items = data.getConfigurationSection("active-items");
+        if (items != null) for (String id : items.getKeys(false)) {
+            String path = "active-items." + id;
+            if (!p.getUniqueId().toString().equals(data.getString(path + ".renter")) || slot >= 45) continue;
+            ItemStack item = data.getItemStack(path + ".item");
+            if (item == null) continue;
+            long remain = Math.max(0L, data.getLong(path + ".endsAt") - System.currentTimeMillis());
+            ItemStack display = named(item.getType(), "&e&lItem alugado",
+                List.of("&7Dono: &f" + data.getString(path + ".owner-name", "Jogador"),
+                    "&7Tempo restante: &f" + formatRemaining(remain),
+                    "&7ID: &f" + id.substring(0, 8), "&aClique para devolver agora"));
+            ItemMeta meta = display.getItemMeta();
+            meta.setLore(append(meta.getLore(), HIDDEN + "RETURN:" + id));
+            display.setItemMeta(meta);
+            inv.setItem(slot++, display);
+        }
+        ConfigurationSection properties = data.getConfigurationSection("active-properties");
+        if (properties != null) for (String id : properties.getKeys(false)) {
+            String path = "active-properties." + id;
+            if (!p.getUniqueId().toString().equals(data.getString(path + ".renter")) || slot >= 45) continue;
+            long remain = Math.max(0L, data.getLong(path + ".endsAt") - System.currentTimeMillis());
+            ItemStack display = named(Material.OAK_DOOR, "&a&lTerreno alugado",
+                List.of("&7Tempo restante: &f" + formatRemaining(remain),
+                    "&7ID: &f" + id.substring(0, 8), "&aClique para encerrar o acesso"));
+            ItemMeta meta = display.getItemMeta();
+            meta.setLore(append(meta.getLore(), HIDDEN + "RETURN:" + id));
+            display.setItemMeta(meta);
+            inv.setItem(slot++, display);
+        }
+        if (slot == 0) inv.setItem(22, named(Material.BARRIER, "&cNenhum aluguel ativo", List.of("&7Quando alugar algo, aparecerá aqui.")));
+        inv.setItem(49, actionIcon(Material.ARROW, "&eVoltar", "&7Menu principal", "BACK_MAIN"));
+        frame(inv);
+        inv.setItem(49, actionIcon(Material.ARROW, "&eVoltar", "&7Menu principal", "BACK_MAIN"));
+        p.openInventory(inv);
+    }
+
+    private String formatRemaining(long millis) {
+        long minutes = Math.max(0L, millis / 60000L);
+        long days = minutes / 1440L;
+        long hours = (minutes % 1440L) / 60L;
+        long mins = minutes % 60L;
+        return days > 0 ? days + "d " + hours + "h" : hours + "h " + mins + "min";
     }
 
     private void openMine(Player p) {
@@ -325,28 +375,30 @@ public final class RentalManager implements Listener {
                 renter.sendMessage(msg("&cFalha ao cobrar o aluguel."));
                 return;
             }
+            String ownerName = data.getString(path + ".owner-name", "Jogador");
+            double rate = data.getDouble(path + ".rate");
             data.set(path, null);
             String active = "active-items." + id;
             data.set(active + ".renter", renter.getUniqueId().toString());
             data.set(active + ".owner", owner.toString());
-            data.set(active + ".owner-name", data.getString(path + ".owner-name", ""));
+            data.set(active + ".owner-name", ownerName);
+            data.set(active + ".rate", rate);
             data.set(active + ".renter-name", renter.getName());
             data.set(active + ".item", item.clone());
             data.set(active + ".endsAt", endsAt);
             if (!save()) {
                 data.set(active, null);
-                restoreItemListing(id, item, owner);
+                restoreItemListing(id, item, owner, ownerName, rate);
                 economy.transferBalance(owner, renter.getUniqueId(), cost);
                 renter.sendMessage(msg("&cFalha ao registrar o aluguel. O pagamento foi devolvido."));
                 return;
             }
             renter.getInventory().addItem(markRented(item, id));
-            renter.sendMessage(msg("&aAluguel iniciado por &f" + DURATION_LABELS[durationIndex] + "&a. Devolução automática ao vencer."));
+            renter.sendMessage(msg("&aAluguel iniciado por &f" + DURATION_LABELS[durationIndex] + "&a. ID: &f" + id.substring(0, 8) + "&a. Devolução automática ao vencer."));
             Player onlineOwner = Bukkit.getPlayer(owner);
             if (onlineOwner != null) onlineOwner.sendMessage(msg("&aSeu item foi alugado por &f" + renter.getName() + "&a."));
         } else {
             String claimId = data.getString(path + ".claim", id);
-            if (claims.claimIdAt(renter.getLocation()) != null && false) return;
             boolean alreadyMember = claims.isClaimMember(renter.getUniqueId(), claimId);
             if (!claims.addRentalMember(claimId, renter.getUniqueId())) {
                 renter.sendMessage(msg("&cNão foi possível liberar o terreno para o aluguel."));
@@ -372,17 +424,9 @@ public final class RentalManager implements Listener {
                 renter.sendMessage(msg("&cFalha ao registrar o aluguel. O pagamento foi devolvido."));
                 return;
             }
-            renter.sendMessage(msg("&aTerreno alugado por &f" + DURATION_LABELS[durationIndex] + "&a. O acesso termina automaticamente."));
+            renter.sendMessage(msg("&aTerreno alugado por &f" + DURATION_LABELS[durationIndex] + "&a. ID: &f" + id.substring(0, 8) + "&a. O acesso termina automaticamente."));
         }
         renter.closeInventory();
-    }
-
-    private void restoreItemListing(String id, ItemStack item, UUID owner) {
-        String path = "item-listings." + id;
-        data.set(path + ".active", true);
-        data.set(path + ".owner", owner.toString());
-        data.set(path + ".rate", data.getDouble(path + ".rate", 1));
-        data.set(path + ".item", item);
     }
 
     private ItemStack markRented(ItemStack original, String id) {
@@ -642,6 +686,8 @@ public final class RentalManager implements Listener {
             .filter(line -> line.startsWith(HIDDEN)).map(line -> line.substring(HIDDEN.length())).findFirst().orElse("");
         if (action==null) return;
 
+        if (action.equals("OPEN_RENTALS")) { openActiveRentals(player); return; }
+        if (action.startsWith("RETURN:")) { returnRental(player, new String[]{"devolver", action.substring(7)}); return; }
         if (action.equals("OPEN_ITEMS")) { openItemListings(player); return; }
         if (action.equals("OPEN_PROPERTIES")) { openPropertyListings(player); return; }
         if (action.equals("OPEN_MINE")) { openMine(player); return; }
