@@ -777,7 +777,7 @@ public final class EconomyMarketKits implements Listener {
                 case "supervip" -> 1209600L;
                 default -> plugin.getConfig().getLong("kits.cooldown-seconds", 86400L);
             });
-        // O proprietário Cirilo01 não fica sujeito a cooldown em nenhum kit.
+        // As contas proprietárias Cirilo01 e Maedocirilo01 não têm cooldown de kits.
         if (ownerIdentity) cooldown = 0L;
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
