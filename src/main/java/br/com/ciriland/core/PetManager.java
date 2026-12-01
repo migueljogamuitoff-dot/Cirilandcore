@@ -58,6 +58,10 @@ public final class PetManager implements Listener {
     private final YamlConfiguration data;
     private final NamespacedKey petKey;
     private final NamespacedKey ownerKey;
+    private Object modelHook;
+    private java.lang.reflect.Method modelAttachMethod;
+    private java.lang.reflect.Method modelPlayMethod;
+    private java.lang.reflect.Method modelRemoveMethod;
     private final Map<UUID, Vindicator> active = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, List<Long>> ownerHits = new HashMap<>();
@@ -82,6 +86,7 @@ public final class PetManager implements Listener {
         this.data = YamlConfiguration.loadConfiguration(file);
         this.petKey = new NamespacedKey(plugin, "theworld_pet");
         this.ownerKey = new NamespacedKey(plugin, "theworld_pet_owner");
+        initModelHook();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
     }
 
@@ -146,6 +151,50 @@ public final class PetManager implements Listener {
         pet.getPersistentDataContainer().set(petKey, PersistentDataType.STRING, "theworld-pet-v1");
         pet.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, owner.getUniqueId().toString());
         updateName(owner, pet);
+        attachModel(pet);
+    }
+
+    private void initModelHook() {
+        if (!Bukkit.getPluginManager().isPluginEnabled("BetterModel")) {
+            plugin.getLogger().info("BetterModel não instalado; pet usará o visual vanilla até a instalação do modelo 3D.");
+            return;
+        }
+        try {
+            Class<?> type = Class.forName("br.com.ciriland.core.BetterModelPetHook");
+            modelHook = type.getConstructor(CirilandCore.class).newInstance(plugin);
+            modelAttachMethod = type.getMethod("attach", Entity.class);
+            modelPlayMethod = type.getMethod("play", Entity.class, String.class, boolean.class);
+            modelRemoveMethod = type.getMethod("remove", Entity.class);
+            plugin.getLogger().info("Integração BetterModel preparada. Modelo: "
+                + plugin.getConfig().getString("pets.model", "theworld_companion"));
+        } catch (ReflectiveOperationException | LinkageError ex) {
+            modelHook = null;
+            plugin.getLogger().warning("BetterModel está instalado, mas a API não pôde ser carregada: " + ex.getMessage());
+        }
+    }
+
+    private void attachModel(Entity entity) {
+        if (modelHook == null || modelAttachMethod == null) return;
+        try { modelAttachMethod.invoke(modelHook, entity); }
+        catch (ReflectiveOperationException ex) {
+            plugin.getLogger().warning("Falha ao anexar modelo 3D ao pet: " + ex.getMessage());
+        }
+    }
+
+    private void playModel(Entity entity, String animation, boolean once) {
+        if (modelHook == null || modelPlayMethod == null || entity == null) return;
+        try { modelPlayMethod.invoke(modelHook, entity, animation, once); }
+        catch (ReflectiveOperationException ex) {
+            plugin.getLogger().fine("Animação BetterModel falhou (" + animation + "): " + ex.getMessage());
+        }
+    }
+
+    private void removeModel(Entity entity) {
+        if (modelHook == null || modelRemoveMethod == null || entity == null) return;
+        try { modelRemoveMethod.invoke(modelHook, entity); }
+        catch (ReflectiveOperationException ex) {
+            plugin.getLogger().fine("Remoção do modelo BetterModel falhou: " + ex.getMessage());
+        }
     }
 
     private Vindicator getPet(Player owner) {
@@ -196,7 +245,10 @@ public final class PetManager implements Listener {
 
     private void recall(Player owner) {
         Vindicator pet = getPet(owner);
-        if (pet != null) pet.remove();
+        if (pet != null) {
+            removeModel(pet);
+            pet.remove();
+        }
         active.remove(owner.getUniqueId());
         data.set(path(owner, "entity"), null);
         save();
@@ -395,6 +447,11 @@ public final class PetManager implements Listener {
         if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)) return;
         event.setCancelled(true);
+        if (isAngry(player)) {
+            player.closeInventory();
+            player.sendMessage(prefix() + color("&cSeu companheiro está irritado e não vai obedecer agora."));
+            return;
+        }
         int raw = event.getRawSlot();
         if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
         ItemStack clicked = event.getCurrentItem();
@@ -691,13 +748,17 @@ public final class PetManager implements Listener {
         }
         if (distance < 2.2) {
             pet.setVelocity(new Vector(0, Math.max(0, pet.getVelocity().getY()), 0));
+            playModel(pet, "idle", false);
             return;
         }
         Vector direction = owner.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
         if (direction.lengthSquared() > 0.01) {
             direction.normalize().multiply(0.22 + Math.min(0.16, upgrade(owner, "explore") * 0.006));
             if (pet.isOnGround()) direction.setY(0.18);
-            if (!dangerAt(pet.getLocation().clone().add(direction))) pet.setVelocity(direction);
+            if (!dangerAt(pet.getLocation().clone().add(direction))) {
+                pet.setVelocity(direction);
+                playModel(pet, "walk", false);
+            }
         }
     }
 
@@ -707,8 +768,10 @@ public final class PetManager implements Listener {
         double angle = Math.random() * Math.PI * 2;
         Vector step = new Vector(Math.cos(angle) * 0.20, pet.isOnGround() ? 0.12 : 0, Math.sin(angle) * 0.20);
         Location destination = pet.getLocation().clone().add(step);
-        if (!dangerAt(destination) && destination.distanceSquared(owner.getLocation()) < 100) pet.setVelocity(step);
-        else emote(pet, "curious");
+        if (!dangerAt(destination) && destination.distanceSquared(owner.getLocation()) < 100) {
+            pet.setVelocity(step);
+            playModel(pet, "walk", false);
+        } else emote(pet, "curious");
     }
 
     private boolean dangerAt(Location location) {
@@ -716,15 +779,18 @@ public final class PetManager implements Listener {
         Material floor = location.getBlock().getRelative(0, -1, 0).getType();
         Material here = location.getBlock().getType();
         Material above = location.getBlock().getRelative(0, 1, 0).getType();
+        boolean swimming = here == Material.WATER || here == Material.BUBBLE_COLUMN
+            || above == Material.WATER || above == Material.BUBBLE_COLUMN;
         return isHazard(floor) || isHazard(here) || isHazard(above)
-            || floor == Material.AIR || floor == Material.CAVE_AIR || floor == Material.VOID_AIR;
+            || (!swimming && !floor.isSolid());
     }
 
     private boolean isHazard(Material material) {
         String n = material.name();
         return n.equals("LAVA") || n.equals("FIRE") || n.equals("SOUL_FIRE") || n.equals("MAGMA_BLOCK")
             || n.equals("CACTUS") || n.contains("CAMPFIRE") || n.equals("POWDER_SNOW")
-            || n.equals("SWEET_BERRY_BUSH") || n.equals("WITHER_ROSE") || n.equals("POINTED_DRIPSTONE");
+            || n.equals("SWEET_BERRY_BUSH") || n.equals("WITHER_ROSE") || n.equals("POINTED_DRIPSTONE")
+            || n.equals("FIRE") || n.equals("SOUL_FIRE") || n.equals("LAVA");
     }
 
     private void protectOwner(Player owner, Vindicator pet, long now) {
@@ -1012,6 +1078,19 @@ public final class PetManager implements Listener {
 
     private void emote(Vindicator pet, String emote) {
         if (pet == null || !pet.isValid()) return;
+        String animation = switch (emote) {
+            case "happy" -> "happy";
+            case "angry" -> "angry";
+            case "sleep", "tired" -> "sleep";
+            case "attack" -> "attack";
+            case "impact" -> "slam";
+            case "airborne" -> "jump";
+            case "work" -> "work";
+            case "curious" -> "idle";
+            case "sit" -> "sit";
+            default -> "idle";
+        };
+        playModel(pet, animation, !emote.equals("sleep") && !emote.equals("tired"));
         Location at = pet.getLocation().add(0, 1.7, 0);
         switch (emote) {
             case "happy" -> {
@@ -1079,6 +1158,19 @@ public final class PetManager implements Listener {
         if (damager instanceof Player player) return player;
         if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Player player) return player;
         return null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    public void preventPetPlayerDamage(EntityDamageByEntityEvent event) {
+        Entity damager = event.getDamager();
+        boolean petAttack = isPet(damager);
+        if (!petAttack && damager instanceof Projectile projectile
+            && projectile.getShooter() instanceof Entity shooter && isPet(shooter)) {
+            petAttack = true;
+        }
+        if (petAttack && event.getEntity() instanceof Player) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
