@@ -49,6 +49,10 @@ commands:
     description: Resgata um kit.
     usage: /kit [nome]
     aliases: [kits]
+  rankgive:
+    description: Doa os ranks VIP e SuperVIP para jogadores.
+    usage: /give <vip|supervip> <jogador>
+    aliases: [give, givekit]
   terreno:
     description: Cria e gerencia proteções no Survival.
     usage: /terreno [criar|deletar|info|convidar|aceitar|sair]
