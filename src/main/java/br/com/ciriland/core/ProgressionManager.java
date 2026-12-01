@@ -305,8 +305,8 @@ public final class ProgressionManager implements Listener {
     @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
-        // Proteção extra: nunca recompensa tentativa de quebrar dentro do terreno alheio.
-        if (plugin.getClaimsManager() != null && !plugin.getClaimsManager().canBuildAt(player, event.getBlock().getLocation())) return;
+        // Não concede XP, estatísticas ou tags ao quebrar blocos em terrenos de terceiros.
+        if (plugin.getClaimsManager() != null && !plugin.getClaimsManager().canEarnProgressAt(player, event.getBlock().getLocation())) return;
         Material m = event.getBlock().getType();
         String skill = null;
         long amount = 0;
