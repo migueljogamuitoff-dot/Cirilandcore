@@ -4,6 +4,7 @@ main: br.com.ciriland.core.CirilandCore
 api-version: '26.3'
 author: Ciriland
 description: Plugin principal do servidor Ciriland
+softdepend: [LuckPerms, DecentHolograms]
 
 commands:
   spawn:
@@ -20,7 +21,7 @@ commands:
     usage: /rtp
   ciriland:
     description: Administracao do CirilandCore.
-    usage: /ciriland <setspawn|reload|gerarlobbies|exportlobbies>
+    usage: /ciriland <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
 
   loja:
     description: Abre a loja do servidor.
@@ -70,6 +71,10 @@ permissions:
     default: op
   ciriland.kit.dono:
     default: false
+
+  ciriland.claims.bypass:
+    description: Ignora proteções de terrenos.
+    default: op
 
   ciriland.security.bypass:
     description: Ignora as verificacoes do anti-cheat e anti-dupe.
