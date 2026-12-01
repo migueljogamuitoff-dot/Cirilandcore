@@ -55,20 +55,20 @@ public final class SpawnerManager implements Listener {
         };
         for(String[] v:stones)addProfile(list,"STONE_"+v[0],"STONE",v[1],EntityType.IRON_GOLEM,v[2],1,4,22000);
         String[][] ores={
-            {"COAL","Carvão","COAL",25000},{"COPPER","Cobre","COPPER_INGOT",30000},{"IRON","Ferro","IRON_INGOT",45000},
-            {"LAPIS","Lápis-lazúli","LAPIS_LAZULI",55000},{"REDSTONE","Redstone","REDSTONE",60000},
-            {"GOLD","Ouro","GOLD_INGOT",85000},{"QUARTZ","Quartzo","QUARTZ",95000},
-            {"AMETHYST","Ametista","AMETHYST_SHARD",120000},{"EMERALD","Esmeralda","EMERALD",220000},
-            {"DIAMOND","Diamante","DIAMOND",450000},{"ANCIENT_DEBRIS","Detritos ancestrais","ANCIENT_DEBRIS",1200000},
-            {"NETHERITE","Netherita","NETHERITE_INGOT",3000000}
+            {"COAL","Carvão","COAL","25000"},{"COPPER","Cobre","COPPER_INGOT","30000"},{"IRON","Ferro","IRON_INGOT","45000"},
+            {"LAPIS","Lápis-lazúli","LAPIS_LAZULI","55000"},{"REDSTONE","Redstone","REDSTONE","60000"},
+            {"GOLD","Ouro","GOLD_INGOT","85000"},{"QUARTZ","Quartzo","QUARTZ","95000"},
+            {"AMETHYST","Ametista","AMETHYST_SHARD","120000"},{"EMERALD","Esmeralda","EMERALD","220000"},
+            {"DIAMOND","Diamante","DIAMOND","450000"},{"ANCIENT_DEBRIS","Detritos ancestrais","ANCIENT_DEBRIS","1200000"},
+            {"NETHERITE","Netherita","NETHERITE_INGOT","3000000"}
         };
         for(String[] o:ores)addProfile(list,"ORE_"+o[0],"MINERALS",o[1],EntityType.IRON_GOLEM,o[2],1,4,Double.parseDouble(o[3]));
         String[][] foods={
-            {"COW","Vaca / Carne bovina","COOKED_BEEF",11000},{"CHICKEN","Frango","COOKED_CHICKEN",13000},
-            {"PIG","Carne suína","COOKED_PORKCHOP",14000},{"SHEEP","Carneiro","COOKED_MUTTON",15000},
-            {"BREAD","Pão","BREAD",18000},{"APPLE","Maçã","APPLE",20000},
-            {"GOLDEN_APPLE","Maçã dourada","GOLDEN_APPLE",180000},
-            {"ENCHANTED_GOLDEN_APPLE","Maçã dourada encantada","ENCHANTED_GOLDEN_APPLE",2500000}
+            {"COW","Vaca / Carne bovina","COOKED_BEEF","11000"},{"CHICKEN","Frango","COOKED_CHICKEN","13000"},
+            {"PIG","Carne suína","COOKED_PORKCHOP","14000"},{"SHEEP","Carneiro","COOKED_MUTTON","15000"},
+            {"BREAD","Pão","BREAD","18000"},{"APPLE","Maçã","APPLE","20000"},
+            {"GOLDEN_APPLE","Maçã dourada","GOLDEN_APPLE","180000"},
+            {"ENCHANTED_GOLDEN_APPLE","Maçã dourada encantada","ENCHANTED_GOLDEN_APPLE","2500000"}
         };
         for(String[] f:foods)addProfile(list,"FOOD_"+f[0],"FOOD",f[1],EntityType.COW,f[2],1,4,Double.parseDouble(f[3]));
         return Collections.unmodifiableList(list);
