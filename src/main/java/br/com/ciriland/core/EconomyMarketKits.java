@@ -697,6 +697,12 @@ public final class EconomyMarketKits implements Listener {
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
+        // Corrige registros antigos gravados com recargas maiores que a configuração atual.
+        if (next > now && next - now > cooldown + 60L) {
+            next = 0L;
+            economy.set(cooldownPath, 0L);
+            save(economy, economyFile);
+        }
         if (now < next) {
             long remaining = next - now;
             p.sendMessage(prefix() + color("&cAguarde ") + (remaining / 3600) + "h " + ((remaining % 3600) / 60) + "m para pegar este kit novamente.");
@@ -710,6 +716,8 @@ public final class EconomyMarketKits implements Listener {
                 giveKitEnchanted(p, kit, Material.IRON_AXE, 1, "efficiency:1", "unbreaking:1");
                 giveKitItem(p, Material.BREAD, 24, kit);
                 giveKitItem(p, Material.COOKED_BEEF, 16, kit);
+                giveKitByMaterialName(p, kit, "WOODEN_SPEAR", 1, "sharpness:1", "unbreaking:1");
+                giveKitItem(p, Material.FIREWORK_ROCKET, 8, kit);
             }
             case "comida" -> { giveKitItem(p, Material.COOKED_BEEF, 32, kit); giveKitItem(p, Material.GOLDEN_CARROT, 16, kit); }
             case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
@@ -721,6 +729,8 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.GOLDEN_APPLE, 8, kit);
                 giveKitItem(p, Material.ENDER_PEARL, 8, kit);
                 giveKitItem(p, Material.TOTEM_OF_UNDYING, 1, kit);
+                giveKitByMaterialName(p, kit, "IRON_SPEAR", 1, "sharpness:2", "unbreaking:2");
+                giveKitItem(p, Material.FIREWORK_ROCKET, 16, kit);
             }
             case "supervip" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
@@ -733,6 +743,8 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.TOTEM_OF_UNDYING, 2, kit);
                 giveKitItem(p, Material.GOLDEN_APPLE, 16, kit);
                 giveKitItem(p, Material.ENDER_PEARL, 16, kit);
+                giveKitByMaterialName(p, kit, "DIAMOND_SPEAR", 1, "sharpness:4", "unbreaking:3", "mending:1");
+                giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);
             }
             case "dono" -> {
                 giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
@@ -753,6 +765,8 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.ENDER_PEARL, 32, kit);
                 giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
                 giveKitItem(p, Material.BEACON, 2, kit);
+                giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:7", "unbreaking:5", "mending:1", "fire_aspect:2");
+                giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);
             }
         }
         economy.set(cooldownPath, now + cooldown);
@@ -832,6 +846,14 @@ public final class EconomyMarketKits implements Listener {
             item.setItemMeta(meta);
         }
         give(p, item);
+    }
+
+    private void giveKitByMaterialName(Player p, String kit, String materialName, int amount, String... enchantments) {
+        try {
+            giveKitEnchanted(p, kit, Material.valueOf(materialName), amount, enchantments);
+        } catch (IllegalArgumentException ex) {
+            plugin.getLogger().warning("Material de lança não disponível nesta versão: " + materialName);
+        }
     }
 
     private void giveKitEnchanted(Player p, String kit, Material material, int amount, String... enchantments) {
