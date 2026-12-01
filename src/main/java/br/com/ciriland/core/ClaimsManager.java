@@ -59,7 +59,7 @@ public final class ClaimsManager implements Listener {
     private static final String DELETE_TITLE = color("&cConfirmar Remoção");
     private final Map<UUID, String> settingsView = new HashMap<>();
     private final Map<UUID, String> resizeClaims = new HashMap<>();
-    private final Map<UUID, String> renameClaims = new HashMap<>();
+    private final Map<UUID, String> renameClaims = new java.util.concurrent.ConcurrentHashMap<>();
 
     public void setWorkOrderManager(WorkOrderManager manager) {
         this.workOrders = manager;
@@ -175,7 +175,7 @@ public final class ClaimsManager implements Listener {
                     return;
                 }
                 Location a = pos1.get(id), b = pos2.get(id);
-                if (a == null && b == null) {
+                if (a == null && b == null && !resizeClaims.containsKey(id)) {
                     BukkitTask current = previewTasks.remove(id);
                     if (current != null) current.cancel();
                     return;
@@ -190,7 +190,11 @@ public final class ClaimsManager implements Listener {
         if (!isProtectionShovel(p.getInventory().getItemInMainHand())) return;
         Location a = pos1.get(p.getUniqueId());
         Location b = pos2.get(p.getUniqueId());
-        if (a == null && b == null) return;
+        if (a == null && b == null) {
+            String resizing = resizeClaims.get(p.getUniqueId());
+            if (resizing != null) showClaimOutline(p, resizing);
+            return;
+        }
 
         double minX, maxX, minZ, maxZ;
         if (a != null && b != null && a.getWorld() != null && a.getWorld().equals(b.getWorld())) {
@@ -241,6 +245,31 @@ public final class ClaimsManager implements Listener {
             long area = (long)(Math.abs(a.getBlockX() - b.getBlockX()) + 1)
                 * (Math.abs(a.getBlockZ() - b.getBlockZ()) + 1);
             p.sendActionBar(color("&dÁrea selecionada: &f" + area + " blocos &8• &e/terreno criar"));
+        }
+    }
+
+    private void showClaimOutline(Player player, String id) {
+        String path = "claims." + id;
+        World world = Bukkit.getWorld(data.getString(path + ".world", ""));
+        if (world == null || !world.equals(player.getWorld())) return;
+        double minX = data.getInt(path + ".minX");
+        double maxX = data.getInt(path + ".maxX") + 1.0;
+        double minZ = data.getInt(path + ".minZ");
+        double maxZ = data.getInt(path + ".maxZ") + 1.0;
+        double bottom = Math.max(world.getMinHeight(), data.getInt(path + ".minY", world.getMinHeight()));
+        double top = Math.min(255, world.getMaxHeight() - 1);
+        drawEdge(player, world, minX, minZ, maxX, minZ, bottom);
+        drawEdge(player, world, maxX, minZ, maxX, maxZ, bottom);
+        drawEdge(player, world, maxX, maxZ, minX, maxZ, bottom);
+        drawEdge(player, world, minX, maxZ, minX, minZ, bottom);
+        drawEdge(player, world, minX, minZ, maxX, minZ, top);
+        drawEdge(player, world, maxX, minZ, maxX, maxZ, top);
+        drawEdge(player, world, maxX, maxZ, minX, maxZ, top);
+        drawEdge(player, world, minX, maxZ, minX, minZ, top);
+        double[][] corners = {{minX,minZ},{maxX,minZ},{maxX,maxZ},{minX,maxZ}};
+        for (double[] corner : corners) {
+            for (double y = bottom; y <= top; y += 8.0) particle(player, world, corner[0], y, corner[1]);
+            particle(player, world, corner[0], top, corner[1]);
         }
     }
 
@@ -362,19 +391,26 @@ public final class ClaimsManager implements Listener {
     }
 
     private void invite(Player p, String[] args) {
-        if (args.length<2) { p.sendMessage(msg("&cUse /terreno convidar <jogador>.")); return; }
-        String id=findClaim(p.getLocation());
-        if (id==null || !p.getUniqueId().toString().equals(data.getString("claims."+id+".owner"))) {
+        if (args.length < 2) {
+            String id = findClaim(p.getLocation());
+            if (id == null || !isClaimOwner(p, id)) {
+                p.sendMessage(msg("&cFique no seu terreno para convidar alguém."));
+                return;
+            }
+            openInviteMenu(p, id);
+            return;
+        }
+        String id = findClaim(p.getLocation());
+        if (id == null || !isClaimOwner(p, id)) {
             p.sendMessage(msg("&cFique dentro do seu terreno para convidar."));
             return;
         }
-        Player target=Bukkit.getPlayerExact(args[1]);
-        if (target==null || target.equals(p)) { p.sendMessage(msg("&cJogador não encontrado ou inválido.")); return; }
-        data.set("invites."+target.getUniqueId()+"."+id, true);
-        if (save()) {
-            target.sendMessage(msg("&aVocê recebeu um convite para o terreno de &f"+p.getName()+"&a. Use &f/terreno aceitar&a."));
-            p.sendMessage(msg("&aConvite enviado para &f"+target.getName()+"."));
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null || target.equals(p)) {
+            p.sendMessage(msg("&cJogador não encontrado ou inválido."));
+            return;
         }
+        sendInvite(p, target, id);
     }
 
     private void accept(Player p) {
