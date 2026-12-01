@@ -325,7 +325,7 @@ public final class ClaimsManager implements Listener {
         if (save()) p.sendMessage(msg("&aVocê saiu do terreno."));
     }
 
-    private boolean canBuild(Player p, Location l) {
+    public boolean canBuildAt(Player p, Location l) {
         if (p.hasPermission("ciriland.claims.bypass")) return true;
         String id=findClaim(l);
         if (id==null) return true;
@@ -335,7 +335,7 @@ public final class ClaimsManager implements Listener {
 
     @EventHandler(ignoreCancelled=true)
     public void breakBlock(BlockBreakEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuild(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
+        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
     }
     @EventHandler(ignoreCancelled=true)
     public void placeBlock(BlockPlaceEvent e) {
@@ -378,7 +378,7 @@ public final class ClaimsManager implements Listener {
     @EventHandler(ignoreCancelled=true)
     public void damageEntity(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player p) || !isSurvival(e.getEntity().getWorld())) return;
-        if (!canBuild(p,e.getEntity().getLocation())) e.setCancelled(true);
+        if (!canBuildAt(p,e.getEntity().getLocation())) e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true)
     public void explosion(EntityExplodeEvent e) {
