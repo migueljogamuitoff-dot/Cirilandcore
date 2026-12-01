@@ -348,7 +348,7 @@ public final class ClanManager implements Listener {
         Material[] icons={Material.IRON_PICKAXE,Material.CHEST,Material.OAK_DOOR,Material.LEVER,Material.NAME_TAG};
         String[] labels={"Quebrar e colocar blocos","Usar baús e armazenamento","Usar portas e mecanismos","Interagir com objetos","Convidar jogadores"};
         for(int i=0;i<keys.length;i++) {
-            boolean enabled=data.getBoolean(path+"."+keys[i],!keys[i].equals("invite"));
+            boolean enabled=data.getBoolean(path+"."+keys[i],!keys[i].equals("invite")||role.equals("officer"));
             inv.setItem(10+i,menuItem(icons[i],(enabled?"&a✔ ":"&c✘ ")+labels[i],"&7Clique para alterar","perm:"+role+":"+keys[i]));
         }
         inv.setItem(22,menuItem(Material.ARROW,"&eVoltar","&7Configurações","back_settings"));
