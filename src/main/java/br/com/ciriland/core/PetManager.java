@@ -322,18 +322,31 @@ public final class PetManager implements Listener {
     }
 
     private double defaultScale(Player owner) {
-        if (isOwner(owner)) return data.getDouble(path(owner, "scale"), 0.20);
-        return 0.20;
+        if (isOwner(owner)) return data.getDouble(path(owner, "scale"), 1.0);
+        return 1.0;
+    }
+
+    private double configuredScale(Player owner) {
+        double value = defaultScale(owner);
+        if (isSuperVip(owner) && !isOwner(owner) && data.getString(path(owner, "pet-type"), "").equals("WARDEN"))
+            value = data.getDouble(path(owner, "scale"), 0.42);
+        double min = isOwner(owner) ? OWNER_MIN_SCALE : SUPERVIP_MIN_SCALE;
+        double max = isOwner(owner) ? OWNER_MAX_SCALE : SUPERVIP_MAX_SCALE;
+        return Math.max(min, Math.min(max, value));
     }
 
     private void applyScale(Player owner, Mob pet) {
-        var scale = pet.getAttribute(Attribute.SCALE);
-        if (scale == null) return;
-        double value = defaultScale(owner);
-        if (isSuperVip(owner) && !isOwner(owner) && data.getString(path(owner, "pet-type"), "").equals("WARDEN"))
-            value = Math.max(SUPERVIP_MIN_SCALE, Math.min(SUPERVIP_MAX_SCALE, data.getDouble(path(owner, "scale"), 0.42)));
-        value = Math.max(OWNER_MIN_SCALE, Math.min(OWNER_MAX_SCALE, value));
-        scale.setBaseValue(value);
+        var attribute = pet.getAttribute(Attribute.SCALE);
+        if (attribute == null) {
+            plugin.getLogger().warning("A entidade " + pet.getType() + " não disponibiliza o atributo SCALE; não foi possível redimensionar este pet.");
+            return;
+        }
+        double value = configuredScale(owner);
+        attribute.setBaseValue(value);
+        // O modelo BetterModel é renderizado separadamente e não acompanha o atributo SCALE.
+        // Para garantir que o tamanho seja visível, usamos o modelo vanilla quando a escala muda.
+        if (Math.abs(value - 1.0) > 0.0001) removeModel(pet);
+        else attachModel(owner, pet);
     }
 
     private void setPetScale(Player player, double value) {
@@ -506,9 +519,9 @@ public final class PetManager implements Listener {
         inv.setItem(4,icon(Material.SPYGLASS,"&b&lESCALA DO COMPANHEIRO",
             List.of(owner?"&7Faixa completa permitida pelo Minecraft: 0.0625x–16x":"&7Limite SuperVIP: 0.35x–1.5x",
                 "&7Escala atual: &f"+String.format(java.util.Locale.US,"%.2f",data.getDouble(path(player,"scale"),defaultScale(player)))+"x"),"HEADER"));
-        double[] sizes=owner?new double[]{0.10,0.15,0.20,0.25,0.30,0.35,0.5,0.75,1,1.5,2,4}
-            :new double[]{0.20,0.25,0.30,0.35,0.5,0.75,1};
-        int[] slots={10,11,12,13,14,15,16,19,20,21,22,23};
+        double[] sizes=owner?new double[]{0.0625,0.10,0.15,0.20,0.30,0.5,0.75,1,1.5,2,4,8,16}
+            :new double[]{0.35,0.42,0.5,0.75,1,1.25,1.5};
+        int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24};
         for(int i=0;i<sizes.length;i++){
             double value=sizes[i];
             inv.setItem(slots[i],icon(Material.SLIME_BLOCK,"&a"+value+"x",
@@ -538,7 +551,6 @@ public final class PetManager implements Listener {
         if (!data.contains(path(owner, "pet-type"))) data.set(path(owner, "pet-type"), pet.getType().name());
         applyScale(owner, pet);
         updateName(owner, pet);
-        attachModel(owner, pet);
     }
 
     private void initModelHook() {
@@ -1467,12 +1479,7 @@ public final class PetManager implements Listener {
                 continue;
             }
             // Reforça o estado visível para corrigir entidades que herdaram invisibilidade.
-            if (pet instanceof Warden warden) {
-                pet.setAware(true);
-                LivingEntity retaliation = retaliationTarget(owner, pet);
-                if (retaliation == null && pet.getTarget() != null) pet.setTarget(null);
-                try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { }
-            }
+            if (pet instanceof Warden warden) calmWarden(warden, owner);
             if (pet.isInvisible()) pet.setInvisible(false);
             // Pets com aparência de zumbi/esqueleto não queimam sob luz solar.
             if (sunSensitivePet(pet)) pet.setFireTicks(0);
@@ -2591,6 +2598,10 @@ public final class PetManager implements Listener {
         if (petSource != null && event.getEntity() instanceof Player) {
             event.setCancelled(true);
         }
+        // O Warden companheiro nunca pode causar dano a jogadores, nem por ataque sônico.
+        if (isOwnedPet(damager) && damager.getType() == EntityType.WARDEN && event.getEntity() instanceof Player) {
+            event.setCancelled(true);
+        }
     }
 
     private LivingEntity retaliationTarget(Player owner,Mob pet){
@@ -2643,13 +2654,16 @@ public final class PetManager implements Listener {
     }
 
     private void calmWarden(Warden warden, Player owner) {
-        // O Warden companheiro não fareja sons nem escolhe alvos sozinho.
-        warden.setAware(false);
-        warden.setTarget(null);
-        if (owner == null) return;
-        for (Player nearby : warden.getWorld().getPlayers()) if (nearby.getLocation().distanceSquared(warden.getLocation()) <= 4096) {
+        // Mantém a IA ativa para caminhar, mas zera continuamente a agressividade
+        // acumulada por vibrações/sons de qualquer jogador.
+        warden.setAI(true);
+        warden.setAware(true);
+        for (Player nearby : warden.getWorld().getPlayers()) {
             try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
         }
+        LivingEntity allowed = owner == null ? null : retaliationTarget(owner, warden);
+        if (allowed == null && warden.getTarget() != null) warden.setTarget(null);
+        else if (allowed != null && warden.getTarget() != allowed) warden.setTarget(allowed);
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
@@ -2663,7 +2677,7 @@ public final class PetManager implements Listener {
                 && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
             if ((retaliation && target instanceof LivingEntity) || selectedHuntTarget) return;
             event.setCancelled(true);
-            if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAware(false); wardenPet.setTarget(null); }
+            if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAI(true); wardenPet.setAware(true); wardenPet.setTarget(null); }
             if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
             return;
         }
@@ -2715,10 +2729,11 @@ public final class PetManager implements Listener {
     public void preventWardenDarkness(EntityPotionEffectEvent event){
         if(!(event.getEntity() instanceof Player player)||event.getNewEffect()==null
             ||event.getNewEffect().getType()!=PotionEffectType.DARKNESS)return;
-        for(Entity entity:player.getNearbyEntities(32,16,32)){
-            if(entity instanceof Mob mob&&isPet(mob)&&mob.getType()==EntityType.WARDEN
-                &&player.getUniqueId().toString().equals(ownerId(mob))){
-                event.setCancelled(true);player.removePotionEffect(PotionEffectType.DARKNESS);return;
+        for(Entity entity:player.getNearbyEntities(48,24,48)){
+            if(entity instanceof Mob mob&&isPet(mob)&&mob.getType()==EntityType.WARDEN){
+                event.setCancelled(true);
+                player.removePotionEffect(PotionEffectType.DARKNESS);
+                return;
             }
         }
     }
