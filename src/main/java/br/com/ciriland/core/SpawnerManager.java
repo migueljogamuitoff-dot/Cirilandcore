@@ -106,6 +106,12 @@ public final class SpawnerManager implements Listener {
     private boolean isBoss(EntityType t){for(EntityType b:BOSSES)if(t==b)return true;return false;}
     private boolean valid(EntityType t){return t!=null&&!isBoss(t)&&t.isAlive()&&t.isSpawnable()&&t.getEntityClass()!=null&&LivingEntity.class.isAssignableFrom(t.getEntityClass());}
     private String label(EntityType t){String[] words=t.name().toLowerCase(Locale.ROOT).split("_");StringBuilder b=new StringBuilder();for(String w:words){if(b.length()>0)b.append(' ');b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}return b.toString();}
+    private String label(String raw){
+        Profile p=profile(raw);if(p!=null)return p.label();
+        String[] words=raw.toLowerCase(Locale.ROOT).split("_");StringBuilder b=new StringBuilder();
+        for(String w:words){if(b.length()>0)b.append(' ');if(!w.isEmpty())b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}
+        return b.toString();
+    }
     private Profile profile(String id){for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(id))return p;return null;}
     private EntityType entityType(String id){Profile p=profile(id);if(p!=null)return p.entity();try{return EntityType.valueOf(id);}catch(Exception ignored){return EntityType.ZOMBIE;}}
     private double price(String id){Profile p=profile(id);if(p!=null)return p.price();try{int i=Arrays.asList(TYPES).indexOf(EntityType.valueOf(id));return Math.max(1800,Math.round(1800.0*Math.pow(1.12,Math.max(0,i))));}catch(Exception ignored){return 25000.0;}}
