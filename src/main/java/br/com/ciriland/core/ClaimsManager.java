@@ -96,6 +96,9 @@ public final class ClaimsManager implements Listener {
         switch (args[0].toLowerCase()) {
             case "criar" -> create(p);
             case "terrenos" -> openTerrains(p);
+            case "nome" -> renameClaim(p, args);
+            case "redimensionar" -> beginResize(p);
+            case "confirmar-redimensionar" -> confirmResize(p);
             case "deletar", "apagar" -> delete(p);
             case "info" -> info(p);
             case "convidar" -> invite(p, args);
@@ -271,7 +274,7 @@ public final class ClaimsManager implements Listener {
         data.set(path+".world",a.getWorld().getName());
         data.set(path+".minX",minX); data.set(path+".maxX",maxX);
         data.set(path+".minZ",minZ); data.set(path+".maxZ",maxZ);
-        data.set(path+".members", List.of());
+        data.set(path+".members", List.of());\n        data.set(path+".name", "Terreno " + (ownedClaims(p).size() + 1));\n        data.set(path+".max-area", maxArea);
         if (!save()) { data.set(path, null); p.sendMessage(msg("&cErro ao salvar o terreno. Tente novamente.")); return; }
         // Mantém os dois cantos selecionados: ao segurar a pá, o dono continua vendo o terreno.
         refreshPreview(p);
@@ -523,6 +526,42 @@ public final class ClaimsManager implements Listener {
         if (isSurvival(e.getLocation().getWorld())) e.blockList().removeIf(b -> { String id=findClaim(b.getLocation()); return id!=null && data.getBoolean("claims."+id+".disable-explosions",false); });
     }
 
+
+
+    private void renameClaim(Player p, String[] args) {
+        if(args.length<2){p.sendMessage(msg("&eUse /terrenos nome <nome> estando no terreno."));return;}
+        String id=findClaim(p.getLocation());
+        if(id==null||!isClaimOwner(p,id)){p.sendMessage(msg("&cFique no seu terreno para renomear."));return;}
+        String name=String.join(" ",java.util.Arrays.copyOfRange(args,1,args.length));
+        if(name.length()>32)name=name.substring(0,32);
+        data.set("claims."+id+".name",name);
+        if(save())p.sendMessage(msg("&aTerreno renomeado para &f"+name));
+    }
+    private void beginResize(Player p) {
+        String id=findClaim(p.getLocation());
+        if(id==null||!isClaimOwner(p,id)){p.sendMessage(msg("&cFique no seu terreno para redimensionar."));return;}
+        resizeClaims.put(p.getUniqueId(),id);
+        pos1.remove(p.getUniqueId());pos2.remove(p.getUniqueId());
+        p.sendMessage(msg("&eRedimensionamento: pá, esquerdo = novo P1; direito = novo P2; depois /terrenos confirmar-redimensionar."));
+    }
+    private void confirmResize(Player p) {
+        String id=resizeClaims.get(p.getUniqueId());
+        Location a=pos1.get(p.getUniqueId()),b=pos2.get(p.getUniqueId());
+        if(id==null||a==null||b==null||!isClaimOwner(p,id)){p.sendMessage(msg("&cAtive o redimensionamento e marque os dois cantos."));return;}
+        if(a.getWorld()==null||!a.getWorld().equals(b.getWorld())||!a.getWorld().getName().equals(data.getString("claims."+id+".world",""))){p.sendMessage(msg("&cSeleção em mundo inválido."));return;}
+        int minX=Math.min(a.getBlockX(),b.getBlockX()),maxX=Math.max(a.getBlockX(),b.getBlockX());
+        int minZ=Math.min(a.getBlockZ(),b.getBlockZ()),maxZ=Math.max(a.getBlockZ(),b.getBlockZ());
+        long area=(long)(maxX-minX+1)*(maxZ-minZ+1);
+        if(area>data.getInt("claims."+id+".max-area",plugin.getConfig().getInt("claims.max-area",1000))){p.sendMessage(msg("&cÁrea maior que sua expansão disponível."));return;}
+        var section=data.getConfigurationSection("claims");
+        if(section!=null)for(String other:section.getKeys(false)){
+            if(other.equals(id))continue;String path="claims."+other;
+            if(a.getWorld().getName().equals(data.getString(path+".world",""))&&overlap(minX,maxX,minZ,maxZ,data.getInt(path+".minX"),data.getInt(path+".maxX"),data.getInt(path+".minZ"),data.getInt(path+".maxZ"))){p.sendMessage(msg("&cA seleção cruza outro terreno."));return;}
+        }
+        String path="claims."+id;
+        data.set(path+".minX",minX);data.set(path+".maxX",maxX);data.set(path+".minZ",minZ);data.set(path+".maxZ",maxZ);
+        if(save()){resizeClaims.remove(p.getUniqueId());p.sendMessage(msg("&aTerreno redimensionado."));}
+    }
 
     private ItemStack menuItem(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
