@@ -180,13 +180,23 @@ public final class ClaimsManager implements Listener {
         drawEdge(p, world, maxX, maxZ, minX, maxZ, y);
         drawEdge(p, world, minX, maxZ, minX, minZ, y);
 
-        // Quatro pilares curtos destacam os cantos sem encher o servidor de partículas.
+        // Limites verticais: a proteção vale do fundo do mundo até a altura máxima.
         double[][] corners = {{minX,minZ},{maxX,minZ},{maxX,maxZ},{minX,maxZ}};
+        double bottom = world.getMinHeight();
+        double top = Math.min(255, world.getMaxHeight() - 1);
         for (double[] corner : corners) {
-            for (double dy = -1.0; dy <= 1.5; dy += 0.5) {
-                particle(p, world, corner[0], y + dy, corner[1]);
-            }
+            for (double py = bottom; py <= top; py += 8.0)
+                particle(p, world, corner[0], py, corner[1]);
+            particle(p, world, corner[0], top, corner[1]);
         }
+        drawEdge(p, world, minX, minZ, maxX, minZ, bottom);
+        drawEdge(p, world, maxX, minZ, maxX, maxZ, bottom);
+        drawEdge(p, world, maxX, maxZ, minX, maxZ, bottom);
+        drawEdge(p, world, minX, maxZ, minX, minZ, bottom);
+        drawEdge(p, world, minX, minZ, maxX, minZ, top);
+        drawEdge(p, world, maxX, minZ, maxX, maxZ, top);
+        drawEdge(p, world, maxX, maxZ, minX, maxZ, top);
+        drawEdge(p, world, minX, maxZ, minX, minZ, top);
 
         if (a != null && b == null) {
             p.sendActionBar(color("&aPonto 1 marcado &8• &fAgora clique com o direito no segundo canto"));
@@ -252,9 +262,8 @@ public final class ClaimsManager implements Listener {
         data.set(path+".minZ",minZ); data.set(path+".maxZ",maxZ);
         data.set(path+".members", List.of());
         if (!save()) { data.set(path, null); p.sendMessage(msg("&cErro ao salvar o terreno. Tente novamente.")); return; }
-        pos1.remove(p.getUniqueId()); pos2.remove(p.getUniqueId());
-        BukkitTask preview = previewTasks.remove(p.getUniqueId());
-        if (preview != null) preview.cancel();
+        // Mantém os dois cantos selecionados: ao segurar a pá, o dono continua vendo o terreno.
+        refreshPreview(p);
         p.sendMessage(msg("&a&lTERRENO CRIADO! &7Sua área está protegida."));
         p.sendMessage(msg("&7Tamanho: &f"+(maxX-minX+1)+" x "+(maxZ-minZ+1)+" &8| &7Área: &f"+area));
     }
