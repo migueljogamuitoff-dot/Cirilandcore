@@ -1117,7 +1117,8 @@ public final class ClaimsManager implements Listener {
         if (id == null || !data.getBoolean("claims." + id + ".disable-mobs", false)) return;
         boolean isPet = e.getEntity().getPersistentDataContainer().has(petKey, PersistentDataType.STRING);
         boolean spawnedBySpawner = e.getSpawnReason() == SpawnReason.SPAWNER;
-        if (e.getEntity() instanceof Monster && !isPet && !spawnedBySpawner) e.setCancelled(true);
+        boolean customPetSpawn = e.getSpawnReason() == SpawnReason.CUSTOM && e.getEntity() instanceof Monster;
+        if (e.getEntity() instanceof Monster && !isPet && !spawnedBySpawner && !customPetSpawn) e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true) public void onVisitorItemPickup(EntityPickupItemEvent e) {
         if(!(e.getEntity() instanceof Player p)||!isSurvival(p.getWorld()))return;
