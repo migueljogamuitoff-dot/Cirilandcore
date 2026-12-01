@@ -36,6 +36,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
@@ -208,7 +209,7 @@ public final class PetManager implements Listener {
     private void spawnPetAt(Player owner, Location spawn) {
         EntityType type = resolvePetType(data.getString(path(owner, "pet-type"), "ZOMBIE"));
         Entity spawned;
-        try { spawned = owner.getWorld().spawnEntity(spawn, type); }
+        try { spawned = owner.getWorld().spawnEntity(spawn, type, CreatureSpawnEvent.SpawnReason.CUSTOM); }
         catch (IllegalArgumentException | IllegalStateException ex) {
             owner.sendMessage(prefix() + color("&cNão foi possível criar esse tipo de pet: &f" + type.name()));
             return;
