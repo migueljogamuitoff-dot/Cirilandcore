@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -547,8 +549,30 @@ public final class ProgressionManager implements Listener {
     }
 
 
+    private Set<PotionEffectType> jobEffectTypes() {
+        Set<PotionEffectType> types=new HashSet<>(Set.of(PotionEffectType.HASTE,PotionEffectType.SPEED,PotionEffectType.LUCK));
+        for(String skill:SKILLS)for(Upgrade u:upgrades(skill))types.add(u.effect());
+        return types;
+    }
+
+    private void removeJobEffects(Player player) {
+        for(PotionEffectType type:jobEffectTypes())player.removePotionEffect(type);
+    }
+
+    public void onCombatStarted(Player player) {
+        if(player!=null)removeJobEffects(player);
+    }
+
+    public void onCombatEnded(Player player) {
+        if(player!=null&&player.isOnline())applySkillAbilities();
+    }
+
     private void applySkillAbilities() {
         for(Player player:Bukkit.getOnlinePlayers()){
+            if(plugin.getCombatManager()!=null&&plugin.getCombatManager().isInCombat(player)){
+                removeJobEffects(player);
+                continue;
+            }
             UUID id=player.getUniqueId();
             Map<PotionEffectType,Integer> effects=new HashMap<>();
             for(String skill:SKILLS)for(Upgrade u:upgrades(skill))
