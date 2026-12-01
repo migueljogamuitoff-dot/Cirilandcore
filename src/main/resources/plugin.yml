@@ -55,7 +55,8 @@ commands:
     aliases: [give, givekit]
   terreno:
     description: Cria e gerencia proteções no Survival.
-    usage: /terreno [criar|deletar|info|convidar|aceitar|sair]
+    usage: /terrenos
+    aliases: [terrenos]
   obra:
     description: Contrata jogadores para construir somente em uma área autorizada.
     usage: /obra [criar|confirmar|encerrar|sair|status]
