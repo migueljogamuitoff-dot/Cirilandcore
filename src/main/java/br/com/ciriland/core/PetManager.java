@@ -1299,6 +1299,7 @@ public final class PetManager implements Listener {
         equipment.setLeggings(legs==null?new ItemStack(Material.AIR):legs.clone());
         equipment.setBoots(boots==null?new ItemStack(Material.AIR):boots.clone());
         equipment.setItemInMainHandDropChance(0);equipment.setHelmetDropChance(0);equipment.setChestplateDropChance(0);equipment.setLeggingsDropChance(0);equipment.setBootsDropChance(0);
+        pet.setCanPickupItems(false);
     }
 
     private void enchantGear(Player player) {
@@ -1496,7 +1497,7 @@ public final class PetManager implements Listener {
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             double energy = energy(owner);
-            if (energy <= 8 && !currentMode.equals("SLEEP") && !currentMode.equals("SIT")) {
+            if (energy <= 2 && !currentMode.equals("SLEEP") && !currentMode.equals("SIT")) {
                 data.set(path(owner, "mode-before-rest"), currentMode);
                 data.set(path(owner, "mode"), "REST");
                 currentMode = "REST";
@@ -1530,12 +1531,12 @@ public final class PetManager implements Listener {
                 hunt(owner, pet, now);
             } else if (currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("SIT") || currentMode.equals("STAY")) {
                 pet.setVelocity(new Vector(0, Math.max(0, pet.getVelocity().getY()), 0));
-                recoverEnergy(owner, currentMode.equals("SLEEP") || currentMode.equals("REST") ? 3.5 : 1.5);
+                recoverEnergy(owner, currentMode.equals("SLEEP") || currentMode.equals("REST") ? 10.0 : 4.0);
             }
             updateName(owner, pet);
             applyAura(owner, pet);
             applyPetAbilities(owner, pet, now);
-            if (energy(owner) >= 95 && currentMode.equals("REST")) {
+            if (energy(owner) >= 90 && currentMode.equals("REST")) {
                 data.set(path(owner, "mode"), data.getString(path(owner, "mode-before-rest"), "FOLLOW"));
                 emote(pet, "happy");
             }
@@ -1590,7 +1591,7 @@ public final class PetManager implements Listener {
         if (pet.getLocation().getBlock().isLiquid() && !owner.getLocation().getBlock().isLiquid()) {
             Vector swim = owner.getLocation().toVector().subtract(pet.getLocation().toVector());
             if (swim.lengthSquared() > 0.01) pet.setVelocity(swim.normalize().multiply(0.22).setY(0.34));
-            pet.getPathfinder().moveTo(owner.getLocation(), 1.25);
+            movePetTo(pet, owner.getLocation(), 1.25);
             playModel(pet, "swim", false);
             return;
         }
@@ -1912,7 +1913,18 @@ public final class PetManager implements Listener {
         if (changed || now >= pathRefreshAt.getOrDefault(id, 0L)) {
             pet.getPathfinder().moveTo(destination, speed);
             pathGoals.put(id, destination.clone());
-            pathRefreshAt.put(id, now + 1800L);
+            pathRefreshAt.put(id, now + 2200L);
+        }
+        // Complementa o pathfinder com movimento físico suave, evitando que o pet fique parado/travado.
+        Vector delta = destination.toVector().subtract(pet.getLocation().toVector());
+        delta.setY(0);
+        if (delta.lengthSquared() > 1.8) {
+            Vector motion = delta.normalize().multiply(Math.max(0.18, Math.min(0.32, 0.22 * speed)));
+            Block front = pet.getLocation().clone().add(motion.clone().multiply(1.4)).getBlock();
+            Block above = front.getRelative(0, 1, 0);
+            if (!front.isPassable() && above.isPassable() && pet.isOnGround()) motion.setY(0.34);
+            else motion.setY(Math.max(0, pet.getVelocity().getY()));
+            pet.setVelocity(motion);
         }
     }
 
@@ -1942,7 +1954,7 @@ public final class PetManager implements Listener {
 
     private void work(Player owner, Mob pet, boolean mining, long now) {
         UUID id = owner.getUniqueId();
-        if (energy(owner) < 15 || now < cooldowns.getOrDefault(id, 0L)) return;
+        if (energy(owner) < 5 || now < cooldowns.getOrDefault(id, 0L)) return;
 
         ItemStack tool = findBagItem(owner, m -> mining ? m.name().endsWith("_PICKAXE") : m.name().endsWith("_AXE"));
         if (tool == null || tool.getType().isAir()) {
@@ -2032,6 +2044,7 @@ public final class PetManager implements Listener {
         }
 
         pet.getPathfinder().stopPathfinding();
+        pathGoals.remove(pet.getUniqueId()); pathRefreshAt.remove(pet.getUniqueId());
         BlockBreakEvent event = new BlockBreakEvent(target, owner);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
@@ -2058,7 +2071,7 @@ public final class PetManager implements Listener {
             :selected.contains("GOLD")||selected.contains("EMERALD")?5500L
             :selected.contains("IRON")||selected.contains("COPPER")?3200L:1800L;
         cooldowns.put(id,now+Math.max(700L,rarityDelay-upgrade(owner,mining?"mining":"wood")*100L-intelligence(owner)*120L));
-        drainEnergy(owner, 3.5);
+        drainEnergy(owner, 0.45);
         addPetXp(owner, 9 + intelligence(owner));
         emote(pet, "work");
     }
@@ -2293,10 +2306,13 @@ public final class PetManager implements Listener {
     private long xpNeed(int level) { return 100L + level * 40L + level * level * 5L; }
 
     private void drainEnergy(Player owner, double amount) {
-        data.set(path(owner, "energy"), Math.max(0, energy(owner) - amount));
+        // A energia é consumida gradualmente: uma expedição de 64 blocos comuns não deve parar no meio.
+        double efficiency = 1.0 - Math.min(0.35, upgrade(owner, "explore") * 0.035);
+        data.set(path(owner, "energy"), Math.max(0, energy(owner) - amount * efficiency));
     }
 
     private void recoverEnergy(Player owner, double amount) {
+        // Capacidade ampliada e recuperação eficiente ao descansar.
         data.set(path(owner, "energy"), Math.min(100, energy(owner) + amount));
     }
 
