@@ -40,6 +40,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.block.EntityBlockFormEvent;
@@ -771,6 +772,12 @@ public final class PetManager implements Listener {
             Material material=Material.matchMaterial(choice[0]);
             if(material!=null)inv.setItem(slot++,icon(material,"&e"+choice[2],List.of("&7Buscar esse recurso","&eClique para selecionar"),"RESOURCE:"+choice[1]+":"+choice[0]));
         }
+        inv.setItem(slot++,icon(Material.BEEF,"&6Vaca / carne bovina",List.of("&7Caça vacas e coleta os drops"),"RESOURCE:HUNT:COW"));
+        inv.setItem(slot++,icon(Material.PORKCHOP,"&6Porco / carne suína",List.of("&7Caça porcos e coleta os drops"),"RESOURCE:HUNT:PIG"));
+        inv.setItem(slot++,icon(Material.CHICKEN,"&6Frango",List.of("&7Caça galinhas e coleta os drops"),"RESOURCE:HUNT:CHICKEN"));
+        inv.setItem(slot++,icon(Material.MUTTON,"&6Ovelha",List.of("&7Caça ovelhas e coleta os drops"),"RESOURCE:HUNT:SHEEP"));
+        inv.setItem(slot++,icon(Material.ROTTEN_FLESH,"&cZumbi",List.of("&7Caça zumbis e coleta os drops"),"RESOURCE:HUNT:ZOMBIE"));
+        inv.setItem(slot++,icon(Material.BONE,"&fEsqueleto",List.of("&7Caça esqueletos e coleta os drops"),"RESOURCE:HUNT:SKELETON"));
         inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK_ACTIONS"));
         inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
         frame(inv);player.openInventory(inv);
@@ -1418,6 +1425,8 @@ public final class PetManager implements Listener {
                 work(owner, pet, true, now);
             } else if (currentMode.equals("WOOD")) {
                 work(owner, pet, false, now);
+            } else if (currentMode.equals("HUNT")) {
+                hunt(owner, pet, now);
             } else if (currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("SIT") || currentMode.equals("STAY")) {
                 pet.setVelocity(new Vector(0, Math.max(0, pet.getVelocity().getY()), 0));
                 recoverEnergy(owner, currentMode.equals("SLEEP") || currentMode.equals("REST") ? 3.5 : 1.5);
@@ -1732,6 +1741,39 @@ public final class PetManager implements Listener {
         slamTasks.put(owner.getUniqueId(), task);
     }
 
+    private void hunt(Player owner, Mob pet, long now) {
+        if (energy(owner) < 15) return;
+        String selected=data.getString(path(owner,"work-target"),"COW");
+        EntityType wanted;
+        try { wanted=EntityType.valueOf(selected); } catch (IllegalArgumentException ex) { return; }
+        LivingEntity target=null;double best=Double.MAX_VALUE;
+        for(Entity entity:owner.getWorld().getNearbyEntities(owner.getLocation(),24,10,24)){
+            if(!(entity instanceof LivingEntity living)||entity.equals(owner)||isForbidden(entity)
+                ||entity.getType()!=wanted||entity.isDead())continue;
+            double distance=entity.getLocation().distanceSquared(pet.getLocation());
+            if(distance<best){best=distance;target=living;}
+        }
+        if(target==null){pet.setTarget(null);pet.getPathfinder().moveTo(owner.getLocation(),1.0);playModel(pet,"walk",false);return;}
+        pet.setAI(true);pet.setAware(true);pet.setTarget(target);
+        if(best>6.25){pet.getPathfinder().moveTo(target.getLocation(),1.0);playModel(pet,"walk",false);return;}
+        if(now>=cooldowns.getOrDefault(owner.getUniqueId(),0L)){
+            attack(owner,pet,target,now);
+            cooldowns.put(owner.getUniqueId(),now+Math.max(1000L,2600L-upgrade(owner,"combat")*70L));
+            drainEnergy(owner,3.0);addPetXp(owner,7);
+        }
+    }
+
+    @EventHandler(ignoreCancelled=true)
+    public void collectPetHuntDrops(EntityDeathEvent event) {
+        LivingEntity dead=event.getEntity();
+        if(!(dead.getKiller() instanceof Mob killer)||!isOwnedPet(killer))return;
+        Player owner=ownerOf(killer);
+        if(owner==null||!owner.isOnline())return;
+        for(ItemStack drop:new ArrayList<>(event.getDrops()))give(owner,drop);
+        event.getDrops().clear();
+        event.setDroppedExp(0);
+    }
+
     private void work(Player owner, Mob pet, boolean mining, long now) {
         if (energy(owner) < 15) return;
         if (now < cooldowns.getOrDefault(owner.getUniqueId(), 0L)) return;
@@ -1743,7 +1785,8 @@ public final class PetManager implements Listener {
         }
         Block target = findWorkBlock(owner.getLocation(), mining, data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG"));
         if (target == null) {
-            pet.getPathfinder().stopPathfinding();
+            pet.getPathfinder().moveTo(owner.getLocation(), 1.0);
+            playModel(pet, "walk", false);
             return;
         }
         double distance = pet.getLocation().distanceSquared(target.getLocation().add(0.5, 0.5, 0.5));
@@ -2211,6 +2254,9 @@ public final class PetManager implements Listener {
             if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
             return;
         }
+        boolean selectedHuntTarget = owner != null && mode(owner).equals("HUNT") && target instanceof LivingEntity
+            && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
+        if (selectedHuntTarget) return;
         if(target instanceof Player || (target!=null&&((!(target instanceof Monster)&&!retaliation)||isForbidden(target)||target.equals(owner)))){
             event.setCancelled(true);
             if(event.getEntity() instanceof Mob mob && mob.getTarget()==target)mob.setTarget(null);
