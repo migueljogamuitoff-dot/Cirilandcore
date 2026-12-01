@@ -86,14 +86,14 @@ public final class PetManager implements Listener {
     }
 
     public boolean command(Player player, String[] args) {
+        if (isAngry(player)) {
+            player.sendMessage(prefix() + color("&cSeu companheiro está irritado e não vai obedecer agora."));
+            return true;
+        }
         if (args.length == 0) {
             Vindicator pet = getPet(player);
             if (pet == null) summon(player);
             else openMain(player);
-            return true;
-        }
-        if (isAngry(player)) {
-            player.sendMessage(prefix() + color("&cSeu companheiro está irritado e não vai obedecer agora."));
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -362,9 +362,14 @@ public final class PetManager implements Listener {
     @EventHandler
     public void onSneakLeftClick(PlayerAnimationEvent event) {
         Player player = event.getPlayer();
-        if (!player.isSneaking() || isAngry(player)) return;
+        if (isAngry(player)) return;
         Vindicator pet = findPetInSight(player);
-        if (pet != null) openCosmetics(player);
+        if (pet == null) return;
+        if (player.isSneaking()) {
+            openCosmetics(player);
+            return;
+        }
+        registerOwnerWarning(player, pet, false);
     }
 
     private Vindicator findPetInSight(Player player) {
@@ -739,7 +744,7 @@ public final class PetManager implements Listener {
     private boolean isForbidden(Entity entity) {
         return entity instanceof EnderDragon || entity instanceof Wither || entity instanceof Warden
             || entity.getType().name().contains("ELDER_GUARDIAN")
-            || entity.getType().name().contains("RAVAGER") && entity.getCustomName() != null
+            || entity.getType().name().contains("RAVAGER")
             || entity instanceof Player || isPet(entity);
     }
 
@@ -863,6 +868,12 @@ public final class PetManager implements Listener {
     }
 
     private void buildShelter(Player owner) {
+        String survivalWorld = plugin.getConfig().getString("worlds.survival", "world");
+        if (!owner.getWorld().getName().equalsIgnoreCase(survivalWorld)
+            || !plugin.getConfig().getBoolean("world-rules.survival.build", true)) {
+            owner.sendMessage(prefix() + color("&cO pet só pode construir no mundo Survival."));
+            return;
+        }
         if (mode(owner).equals("REST")) {
             owner.sendMessage(prefix() + color("&cO companheiro precisa descansar antes de construir."));
             return;
@@ -943,7 +954,7 @@ public final class PetManager implements Listener {
         data.set(path(owner, "energy"), Math.min(100, energy(owner) + amount));
     }
 
-    private void onOwnerHit(Player owner, Vindicator pet) {
+    private void registerOwnerWarning(Player owner, Vindicator pet, boolean directHit) {
         long now = System.currentTimeMillis();
         List<Long> hits = ownerHits.computeIfAbsent(owner.getUniqueId(), key -> new ArrayList<>());
         hits.removeIf(time -> now - time > 10000L);
@@ -956,8 +967,11 @@ public final class PetManager implements Listener {
             emote(pet, "angry");
             hits.clear();
             save();
+        } else if (directHit) {
+            owner.sendMessage(prefix() + color("&eEi! Seu companheiro sentiu esse golpe. Cuidado com ele."));
+            emote(pet, "sad");
         } else {
-            owner.sendMessage(prefix() + color("&eEi! Seu companheiro sentiu isso. Cuidado com os golpes."));
+            owner.sendMessage(prefix() + color("&eSeu golpe passou muito perto do companheiro. Ele percebeu."));
             emote(pet, "sad");
         }
     }
@@ -1031,6 +1045,7 @@ public final class PetManager implements Listener {
     public void protectPetDamage(EntityDamageEvent event) {
         if (!isPet(event.getEntity())) return;
         Vindicator pet = (Vindicator) event.getEntity();
+        if (event.isCancelled()) return;
         Player owner = ownerOf(pet);
         if (event instanceof EntityDamageByEntityEvent byEntity) {
             Player attacker = attackingPlayer(byEntity.getDamager());
@@ -1038,7 +1053,15 @@ public final class PetManager implements Listener {
                 event.setCancelled(true);
                 return;
             }
-            if (attacker != null && owner != null && attacker.equals(owner)) onOwnerHit(owner, pet);
+            if (attacker != null && owner != null && attacker.equals(owner)) {
+                if (attacker.isSneaking()) {
+                    event.setCancelled(true);
+                    openCosmetics(attacker);
+                    return;
+                }
+                if (event.isCancelled()) return;
+                registerOwnerWarning(owner, pet, true);
+            }
             if (isPet(byEntity.getDamager())) {
                 event.setCancelled(true);
                 return;
@@ -1078,7 +1101,9 @@ public final class PetManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void followOwnerTeleport(PlayerTeleportEvent event) {
-        if (event.getTo() == null || event.getFrom().getWorld() == event.getTo().getWorld()) return;
+        if (event.getTo() == null) return;
+        if (event.getFrom().getWorld() == event.getTo().getWorld()
+            && event.getFrom().distanceSquared(event.getTo()) < 144) return;
         Player owner = event.getPlayer();
         Vindicator pet = getPet(owner);
         if (pet == null) return;
