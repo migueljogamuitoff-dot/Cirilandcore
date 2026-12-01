@@ -25,6 +25,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class CirilandCore extends JavaPlugin implements Listener {
     private EconomyMarketKits economyMarketKits;
     private ClaimsManager claimsManager;
+    private WorkOrderManager workOrderManager;
     private LobbyWorldGenerator lobbyWorldGenerator;
     private ProgressionManager progressionManager;
     private PetManager petManager;
@@ -47,6 +48,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(auctionHouseManager, this);
         Bukkit.getPluginManager().registerEvents(virtualEnderChestManager, this);
         claimsManager = new ClaimsManager(this);
+        workOrderManager = new WorkOrderManager(this, claimsManager);
+        claimsManager.setWorkOrderManager(workOrderManager);
+        Bukkit.getPluginManager().registerEvents(workOrderManager, this);
         progressionManager = new ProgressionManager(this);
         petManager = new PetManager(this, claimsManager);
         Bukkit.getPluginManager().registerEvents(progressionManager, this);
@@ -81,6 +85,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         if (name.equals("terreno")) {
             if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
             return claimsManager.command(player, args);
+        }
+        if (name.equals("obra")) {
+            if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
+            return workOrderManager.command(player, args);
         }
         if (economyMarketKits != null && economyMarketKits.command(sender, command, label, args)) return true;
 
@@ -378,6 +386,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     public ProgressionManager getProgressionManager() {
         return progressionManager;
+    }
+
+    public WorkOrderManager getWorkOrderManager() {
+        return workOrderManager;
     }
 
     public double getBalance(Player player) {
