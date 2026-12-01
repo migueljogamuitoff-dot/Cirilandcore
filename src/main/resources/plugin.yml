@@ -75,6 +75,12 @@ commands:
     description: Abre o painel de tags do jogador.
     usage: /tags
     aliases: [tag]
+  home:
+    description: Abre suas homes ou teleporta para uma home pelo nome.
+    usage: /home [nome]
+  sethome:
+    description: Salva uma home na sua localização atual.
+    usage: /sethome <nome>
   enderchest:
     description: Abre o armazenamento virtual de acordo com seu rank.
     usage: /enderchest [pagina]
