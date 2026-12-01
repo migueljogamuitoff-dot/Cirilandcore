@@ -45,6 +45,7 @@ import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -989,6 +990,17 @@ public final class PetManager implements Listener {
             give(player,result);inv.setItem(11,new ItemStack(Material.AIR));
             if(book.getAmount()>1){book.setAmount(book.getAmount()-1);inv.setItem(15,book);}else inv.setItem(15,new ItemStack(Material.AIR));
             updatePetEnchantOutput(inv);player.sendMessage(prefix()+color("&aSeu pet encantou o item sem precisar de bigorna."));
+        }
+    }
+
+    @EventHandler
+    public void returnPetEnchantInputs(InventoryCloseEvent event) {
+        if (!PET_ENCHANT.equals(event.getView().getTitle()) || !(event.getPlayer() instanceof Player player)) return;
+        Inventory inv=event.getInventory();
+        for(int slot:new int[]{11,15}){
+            ItemStack item=inv.getItem(slot);
+            if(item!=null&&!item.getType().isAir())give(player,item.clone());
+            inv.setItem(slot,new ItemStack(Material.AIR));
         }
     }
 
