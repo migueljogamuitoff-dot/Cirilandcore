@@ -17,6 +17,7 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
@@ -91,6 +92,8 @@ public final class PetManager implements Listener {
     private final Map<UUID, Location> caveTargets = new HashMap<>();
     private final Map<UUID, Long> caveScanAt = new HashMap<>();
     private final Map<UUID, Long> workScanAt = new HashMap<>();
+    private final Map<UUID, Location> pathGoals = new HashMap<>();
+    private final Map<UUID, Long> pathRefreshAt = new HashMap<>();
     private final Map<String, Long> abilityCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> slamTasks = new HashMap<>();
 
@@ -1431,7 +1434,7 @@ public final class PetManager implements Listener {
             if (pet.getLocation().getBlock().isLiquid() && !owner.getLocation().getBlock().isLiquid()) {
                 Vector swim = owner.getLocation().toVector().subtract(pet.getLocation().toVector());
                 if (swim.lengthSquared() > 0.01) pet.setVelocity(swim.normalize().multiply(0.24).setY(0.36));
-                pet.getPathfinder().moveTo(owner.getLocation(), 1.25);
+                movePetTo(pet, owner.getLocation(), 1.25);
                 continue;
             }
             String currentMode = mode(owner);
@@ -1462,7 +1465,7 @@ public final class PetManager implements Listener {
             }
             // Reforça o estado visível para corrigir entidades que herdaram invisibilidade.
             if (pet instanceof Warden warden) {
-                pet.setAware(false);
+                pet.setAware(true);
                 LivingEntity retaliation = retaliationTarget(owner, pet);
                 if (retaliation == null && pet.getTarget() != null) pet.setTarget(null);
                 try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { }
@@ -1600,7 +1603,7 @@ public final class PetManager implements Listener {
 
         // O pathfinder desvia de paredes, escadas e obstáculos sem teletransportes constantes.
         if (!dangerAt(target)) {
-            pet.getPathfinder().moveTo(target, 1.15 + Math.min(0.25, upgrade(owner, "explore") * 0.01));
+            movePetTo(pet, target, 1.15 + Math.min(0.25, upgrade(owner, "explore") * 0.01));
             playModel(pet, "walk", false);
         }
     }
@@ -1610,7 +1613,7 @@ public final class PetManager implements Listener {
         if (now < wanderAt.getOrDefault(owner.getUniqueId(), 0L)) return;
         wanderAt.put(owner.getUniqueId(), now + 4500L);
         Location destination=randomWalkable(owner.getLocation(),4,7);
-        if(destination!=null){pet.getPathfinder().moveTo(destination,0.9);playModel(pet,"walk",false);}
+        if(destination!=null){movePetTo(pet,destination,0.9);playModel(pet,"walk",false);}
         else emote(pet,"curious");
     }
 
@@ -1620,7 +1623,7 @@ public final class PetManager implements Listener {
         if(now<wanderAt.getOrDefault(owner.getUniqueId(),0L))return;
         wanderAt.put(owner.getUniqueId(),now+6500L);
         Location destination=randomWalkable(owner.getLocation(),6,10);
-        if(destination!=null){pet.getPathfinder().moveTo(destination,1.05);playModel(pet,"walk",false);}
+        if(destination!=null){movePetTo(pet,destination,1.05);playModel(pet,"walk",false);}
         else follow(owner,pet);
     }
 
@@ -1864,21 +1867,13 @@ public final class PetManager implements Listener {
             double distance=entity.getLocation().distanceSquared(pet.getLocation());
             if(distance<best){best=distance;target=living;}
         }
-        if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();Location roam=randomWalkable(pet.getLocation(),6,12);if(roam!=null)pet.getPathfinder().moveTo(roam,0.95+intelligence(owner)*0.025);playModel(pet,"walk",false);return;}
+        if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();Location roam=randomWalkable(pet.getLocation(),6,12);if(roam!=null)movePetTo(pet,roam,0.95+intelligence(owner)*0.025);playModel(pet,"walk",false);return;}
         pet.setAI(true);pet.setAware(true);pet.setTarget(target);
         if(best>6.25){
             if(isOwner(owner)&&best>4096&&target.getChunk().isLoaded()&&!dangerAt(target.getLocation())){
                 pet.teleport(target.getLocation().clone().add(1,0,0));return;
             }
-            pet.getPathfinder().moveTo(target.getLocation(),1.10 + intelligence(owner) * 0.035);
-            Vector chase=target.getLocation().toVector().subtract(pet.getLocation().toVector()).setY(0);
-            if(chase.lengthSquared()>0.01){
-                chase.normalize().multiply(0.20 + intelligence(owner) * 0.012);
-                Block ahead=pet.getLocation().clone().add(chase).getBlock();
-                if(pet.isOnGround()&&!ahead.isPassable())chase.setY(0.32);
-                else chase.setY(Math.max(0,pet.getVelocity().getY()));
-                pet.setVelocity(chase);
-            }
+            movePetTo(pet, target.getLocation(), 1.10 + intelligence(owner) * 0.035);
             playModel(pet,"walk",false);return;
         }
         pet.getPathfinder().stopPathfinding();
@@ -1904,6 +1899,45 @@ public final class PetManager implements Listener {
         }
         event.getDrops().clear();
         event.setDroppedExp(0);
+    }
+
+    /** Mantém um único caminho ativo; não reinicia o pathfinder a cada meio segundo. */
+    private void movePetTo(Mob pet, Location destination, double speed) {
+        if (pet == null || destination == null || destination.getWorld() != pet.getWorld()) return;
+        UUID id = pet.getUniqueId();
+        Location previous = pathGoals.get(id);
+        long now = System.currentTimeMillis();
+        boolean changed = previous == null || previous.getWorld() != destination.getWorld()
+            || previous.distanceSquared(destination) > 2.25;
+        if (changed || now >= pathRefreshAt.getOrDefault(id, 0L)) {
+            pet.getPathfinder().moveTo(destination, speed);
+            pathGoals.put(id, destination.clone());
+            pathRefreshAt.put(id, now + 1800L);
+        }
+    }
+
+    /** Visão em cone curto: prioriza o bloco selecionado que está visível à frente do pet. */
+    private Block findVisibleWorkBlock(Mob pet, String selected, int maxDistance) {
+        Location eye = pet.getEyeLocation();
+        Vector direction = eye.getDirection().normalize();
+        World world = pet.getWorld();
+        for (double distance = 1.0; distance <= maxDistance; distance += 0.5) {
+            Location center = eye.clone().add(direction.clone().multiply(distance));
+            int bx = center.getBlockX(), by = center.getBlockY(), bz = center.getBlockZ();
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                Block candidate = world.getBlockAt(bx + dx, by + dy, bz + dz);
+                if (!isWorkTarget(candidate, selected)) continue;
+                Location point = candidate.getLocation().add(0.5, 0.5, 0.5);
+                Vector ray = point.toVector().subtract(eye.toVector());
+                double length = ray.length();
+                if (length < 0.1 || length > maxDistance + 1.5) continue;
+                var hit = world.rayTraceBlocks(eye, ray.normalize(), length + 0.15,
+                    FluidCollisionMode.NEVER, true);
+                if (hit != null && hit.getHitBlock() != null && hit.getHitBlock().equals(candidate))
+                    return candidate;
+            }
+        }
+        return null;
     }
 
     private void work(Player owner, Mob pet, boolean mining, long now) {
@@ -1936,8 +1970,9 @@ public final class PetManager implements Listener {
 
         // Procura ao redor do próprio pet, sem carregar chunks novos nem obrigar o dono a guiá-lo.
         if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
-            workScanAt.put(id, now + 1400L);
-            target = findWorkBlock(pet.getLocation(), selected, 12 + intelligence(owner) * 3);
+            workScanAt.put(id, now + 900L);
+            target = findVisibleWorkBlock(pet, selected, 8 + intelligence(owner));
+            if (target == null) target = findWorkBlock(pet.getLocation(), selected, 12 + intelligence(owner) * 3);
             if (target != null) workTargets.put(id, target.getLocation());
         }
 
@@ -1956,13 +1991,13 @@ public final class PetManager implements Listener {
                 }
             }
             if (cave != null && cave.getWorld() == pet.getWorld()) {
-                pet.getPathfinder().moveTo(cave, 0.95 + intelligence(owner) * 0.025);
+                movePetTo(pet, cave, 0.95 + intelligence(owner) * 0.025);
                 playModel(pet, "walk", false);
                 return;
             }
             // Se não houver caverna natural acessível nas proximidades, continua explorando a superfície.
             Location roam = randomWalkable(pet.getLocation(), 5, 10);
-            if (roam != null) pet.getPathfinder().moveTo(roam, 1.0 + intelligence(owner) * 0.035);
+            if (roam != null) movePetTo(pet, roam, 1.0 + intelligence(owner) * 0.035);
             playModel(pet, "walk", false);
             return;
         }
@@ -1973,7 +2008,7 @@ public final class PetManager implements Listener {
             workTargets.remove(id);
             workScanAt.put(id, now + 1200L);
             Location roam = randomWalkable(pet.getLocation(), 3, 7);
-            if (roam != null) pet.getPathfinder().moveTo(roam, 0.9 + intelligence(owner) * 0.025);
+            if (roam != null) movePetTo(pet, roam, 0.9 + intelligence(owner) * 0.025);
             return;
         }
 
@@ -1984,14 +2019,7 @@ public final class PetManager implements Listener {
                 &&!dangerAt(approach)&&claims.canBuildAt(owner,target.getLocation())){
                 pet.teleport(approach.clone().add(0,0.1,0));return;
             }
-            pet.getPathfinder().moveTo(approach, 1.10 + intelligence(owner) * 0.035);
-            Vector travel = approach.toVector().subtract(pet.getLocation().toVector()).setY(0);
-            if (travel.lengthSquared() > 0.01) {
-                travel.normalize().multiply(0.17 + intelligence(owner) * 0.010);
-                Block ahead = pet.getLocation().clone().add(travel).getBlock();
-                travel.setY(pet.isOnGround() && !ahead.isPassable() ? 0.32 : Math.max(0, pet.getVelocity().getY()));
-                pet.setVelocity(travel);
-            }
+            movePetTo(pet, approach, 1.10 + intelligence(owner) * 0.035);
             playModel(pet, "walk", false);
             return;
         }
@@ -2560,7 +2588,7 @@ public final class PetManager implements Listener {
     }
 
     private void calmWarden(Warden warden, Player owner) {
-        warden.setAware(false); warden.setTarget(null);
+        warden.setAware(true); warden.setTarget(null);
         if (owner == null) return;
         for (Player nearby : warden.getWorld().getPlayers()) if (nearby.getLocation().distanceSquared(warden.getLocation()) <= 4096) {
             try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
