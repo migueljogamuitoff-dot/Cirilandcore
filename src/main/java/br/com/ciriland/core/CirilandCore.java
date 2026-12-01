@@ -26,7 +26,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private EconomyMarketKits economyMarketKits;
     private ClaimsManager claimsManager;
     private LobbyWorldGenerator lobbyWorldGenerator;
-    private static final String RTP_TITLE = color("&8✦ &5Ciriland &8- &dEscolha seu destino");
+    private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
     @Override
