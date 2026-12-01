@@ -88,7 +88,7 @@ public final class ClanManager implements Listener {
 
     private void invite(Player p,String[] a) {
         String id=requireClan(p); if(id==null)return;
-        if(!leaderOrOfficer(id,p.getUniqueId())){msg(p,"&cSomente líder ou oficial pode convidar.");return;}
+        if(!canUseClanRole(p,"invite")){msg(p,"&cSeu cargo não tem permissão para convidar jogadores.");return;}
         if(a.length<2){msg(p,"&eUse /clan convidar <jogador online>.");return;}
         Player target=Bukkit.getPlayerExact(a[1]);
         if(target==null){msg(p,"&cO jogador precisa estar online.");return;}
@@ -320,6 +320,13 @@ public final class ClanManager implements Listener {
     }
     private boolean isOfficer(String id,UUID uuid) {
         return data.getStringList("clans."+id+".officers").contains(uuid.toString());
+    }
+    private boolean canUseClanRole(Player player,String permission) {
+        String id=clan(player.getUniqueId());
+        if(id==null)return false;
+        if(isLeader(id,player.getUniqueId()))return true;
+        String role=isOfficer(id,player.getUniqueId())?"officer":"member";
+        return data.getBoolean("clans."+id+".permissions."+role+"."+permission,role.equals("officer"));
     }
     private void openSettings(Player p) {
         String id=clan(p.getUniqueId());
