@@ -88,7 +88,7 @@ public final class SpawnerManager implements Listener {
         String raw=id.toUpperCase(Locale.ROOT);
         if(raw.equals("IRON_GOLEM")||raw.endsWith("_GOLEM"))return "IRON_GOLEM";
         if(Set.of("COW","CHICKEN","PIG","SHEEP","BREAD","APPLE","GOLDEN_APPLE","ENCHANTED_GOLDEN_APPLE","MOOSHROOM").contains(raw))return "COW";
-        return raw;
+        return "IRON_GOLEM";
     }
     private Profile profile(String id){String canonical=canonicalProfile(id);for(Profile p:PROFILES)if(p.id().equalsIgnoreCase(canonical))return p;return null;}
     private EntityType entityType(String id){Profile p=profile(id);if(p!=null)return p.entity();try{return EntityType.valueOf(id);}catch(Exception ignored){return EntityType.IRON_GOLEM;}}
@@ -111,6 +111,7 @@ public final class SpawnerManager implements Listener {
         inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
     private ItemStack spawnerItem(String type,int count){
+        type=canonicalProfile(type);
         ItemStack item=new ItemStack(Material.SPAWNER);ItemMeta meta=item.getItemMeta();
         meta.setDisplayName(color("&eSpawner de "+(profile(type)==null?label(entityType(type)):profile(type).label())+" &7X"+count));
         meta.setLore(List.of(color("&7Quantidade empilhada: &f"+count),color("&0TWSMP_SPAWNER_ITEM:"+type)));
@@ -419,8 +420,9 @@ public final class SpawnerManager implements Listener {
                 && (vanilla.getRequiredPlayerRange()!=0 || vanilla.getMinSpawnDelay()!=Short.MAX_VALUE)){
                 disableVanillaSpawner(vanilla);vanilla.update(true,false);
             }
-            String typeName=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
-            EntityType type=entityType(typeName);if(profile(typeName)==null&&!valid(type))continue;
+            String typeName=canonicalProfile(data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM")));
+            data.set("spawners."+id+".profile",typeName);data.set("spawners."+id+".type",typeName);
+            EntityType type=entityType(typeName);if(profile(typeName)==null)continue;
             List<LivingEntity> representatives=new ArrayList<>();
             for(Entity candidate:at.getWorld().getNearbyEntities(at.clone().add(.5,.5,.5),32,16,32)){
                 if(candidate instanceof LivingEntity living&&id.equals(
@@ -435,7 +437,7 @@ public final class SpawnerManager implements Listener {
                 else candidate.remove();
             }
             if(representative!=null){
-                int next=Math.min(256,stackedTotal);
+                int next=Math.min(256,Math.max(stackedTotal,data.getInt("spawners."+id+".spawner-count",1)));
                 tagMob(representative,id,next);
             }else{
                 int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
