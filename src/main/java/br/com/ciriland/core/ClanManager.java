@@ -187,10 +187,10 @@ public final class ClanManager implements Listener {
     }
     private String abbreviation(String id) { return abbreviation(id,true); }
 
-    /** Prefixo usado nas tags acima da cabeça e na lista de jogadores. */
-    public String getTagPrefix(Player player) {
+    /** Sufixo exibido depois do nome do jogador, conforme o formato pedido. */
+    public String getTagSuffix(Player player) {
         String id=clan(player.getUniqueId());
-        return id==null?"":ChatColor.DARK_PURPLE+"["+ChatColor.LIGHT_PURPLE+abbreviation(id)+ChatColor.DARK_PURPLE+"] ";
+        return id==null?"":ChatColor.DARK_PURPLE+" ["+ChatColor.LIGHT_PURPLE+abbreviation(id)+ChatColor.DARK_PURPLE+"]";
     }
 
     public void openMenu(Player p) {
