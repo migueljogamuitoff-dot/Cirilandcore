@@ -89,7 +89,7 @@ public final class SpawnerManager implements Listener {
         holoKey=new NamespacedKey(plugin,"twsmp_spawner_hologram");
         profileKey=new NamespacedKey(plugin,"twsmp_spawner_profile");
         itemCountKey=new NamespacedKey(plugin,"twsmp_spawner_item_count");
-        Bukkit.getScheduler().runTaskTimer(plugin,this::spawnTick,100L,200L);
+        Bukkit.getScheduler().runTaskTimer(plugin,this::spawnTick,40L,20L);
     }
     private static String color(String s){return ChatColor.translateAlternateColorCodes('&',s);}
     private String key(Location l){return l.getWorld().getName()+":"+l.getBlockX()+":"+l.getBlockY()+":"+l.getBlockZ();}
@@ -194,9 +194,15 @@ public final class SpawnerManager implements Listener {
         for(Block relative:List.of(b.getRelative(1,0,0),b.getRelative(-1,0,0),b.getRelative(0,1,0),b.getRelative(0,-1,0),b.getRelative(0,0,1),b.getRelative(0,0,-1))){
             if(!(relative.getState() instanceof CreatureSpawner other))continue;
             String candidate=other.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
-            if(candidate==null||!data.contains("spawners."+candidate))continue;
+            if(candidate==null||!data.contains("spawners."+candidate)){
+                String locationKey=key(relative.getLocation());
+                if(!data.contains("spawners."+locationKey))continue;
+                candidate=locationKey;
+                other.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,candidate);
+                other.update(true,false);
+            }
             String existing=data.getString("spawners."+candidate+".profile",data.getString("spawners."+candidate+".type",""));
-            if(type.equalsIgnoreCase(existing)){mergeId=candidate;break;}
+            if(type.equalsIgnoreCase(canonicalProfile(existing))){mergeId=candidate;break;}
         }
         if(mergeId!=null){
             int amount=Math.max(1,data.getInt("spawners."+mergeId+".spawner-count",1));
@@ -490,36 +496,31 @@ public final class SpawnerManager implements Listener {
             }
             String typeName=canonicalProfile(data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM")));
             data.set("spawners."+id+".profile",typeName);data.set("spawners."+id+".type",typeName);
-            EntityType type=entityType(typeName);if(profile(typeName)==null)continue;
-            List<LivingEntity> representatives=new ArrayList<>();
+            Profile selected=profile(typeName);if(selected==null)continue;
+            EntityType type=selected.category().equals("FOOD")?selected.entity():EntityType.IRON_GOLEM;
+            int desired=Math.min(64,Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
+            int existing=0;
             for(Entity candidate:at.getWorld().getNearbyEntities(at.clone().add(.5,.5,.5),32,16,32)){
-                if(candidate instanceof LivingEntity living&&id.equals(
-                    living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING)))
-                    representatives.add(living);
+                if(candidate instanceof LivingEntity living&&id.equals(living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING))){
+                    existing++;
+                    living.getPersistentDataContainer().set(stackKey,PersistentDataType.INTEGER,1);
+                    living.setCustomName(color("&e"+selected.label()+" &fX"+desired));
+                    living.setCustomNameVisible(true);
+                    if(living instanceof IronGolem golem){golem.setAI(false);golem.setRemoveWhenFarAway(false);}
+                }
             }
-            LivingEntity representative=null;int stackedTotal=0;
-            for(LivingEntity candidate:representatives){
-                stackedTotal=Math.max(stackedTotal,Math.max(1,candidate.getPersistentDataContainer()
-                    .getOrDefault(stackKey,PersistentDataType.INTEGER,1)));
-                if(representative==null)representative=candidate;
-                else candidate.remove();
-            }
-            if(representative!=null){
-                int next=Math.min(256,Math.max(stackedTotal,data.getInt("spawners."+id+".spawner-count",1)));
-                tagMob(representative,id,next);
-            }else{
-                int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
-                Location spawn=findSpawnLocation(at,type);
-                if(spawn==null)continue;
-                Entity entity;
-                try { entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER); }
-                catch(RuntimeException ex){plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());continue;}
-                if(entity instanceof LivingEntity living)
-                    tagMob(living,id,Math.max(1,pending>0?pending:data.getInt("spawners."+id+".spawner-count",1)));
-                else entity.remove();
-            }
+            if(existing>=desired)continue;
+            Location spawn=findSpawnLocation(at,type);if(spawn==null)continue;
+            Entity entity;
+            try{entity=at.getWorld().spawnEntity(spawn,type,CreatureSpawnEvent.SpawnReason.SPAWNER);}
+            catch(RuntimeException ex){plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());continue;}
+            if(entity instanceof LivingEntity living){
+                tagMob(living,id,1);
+                if(living instanceof IronGolem golem){golem.setAI(false);golem.setRemoveWhenFarAway(false);}
+                living.setCustomName(color("&e"+selected.label()+" &fX"+desired));
+                living.setCustomNameVisible(true);
+            }else entity.remove();
         }
         save();
     }
-
 }
