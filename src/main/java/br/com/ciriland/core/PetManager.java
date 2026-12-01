@@ -89,6 +89,7 @@ public final class PetManager implements Listener {
     private final Map<UUID, Long> restAt = new HashMap<>();
     private final Map<UUID, Location> workTargets = new HashMap<>();
     private final Map<UUID, Location> caveTargets = new HashMap<>();
+    private final Map<UUID, Long> caveScanAt = new HashMap<>();
     private final Map<UUID, Long> workScanAt = new HashMap<>();
     private final Map<String, Long> abilityCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> slamTasks = new HashMap<>();
@@ -1868,7 +1869,8 @@ public final class PetManager implements Listener {
             if (cave == null || cave.getWorld() != pet.getWorld()
                 || cave.distanceSquared(pet.getLocation()) < 9
                 || !isCaveWalkable(cave.getBlock())) {
-                if (now >= workScanAt.getOrDefault(id, 0L)) {
+                if (now >= caveScanAt.getOrDefault(id, 0L)) {
+                    caveScanAt.put(id, now + 6000L);
                     cave = findCaveToExplore(pet.getLocation(), 18 + intelligence(owner) * 2);
                     if (cave != null) caveTargets.put(id, cave.clone());
                     else caveTargets.remove(id);
