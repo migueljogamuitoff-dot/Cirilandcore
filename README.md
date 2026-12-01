@@ -55,6 +55,29 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 - /kit abre o painel visual. Os itens recebidos têm o nome do kit no próprio item. O dono Cirilo01 (comparação sem diferenciar maiúsculas/minúsculas) tem acesso ao Kit Dono sem depender de uma permissão LuckPerms e sem cooldown. O cooldown padrão dos demais kits é configurável em kits.cooldown-seconds.
 - Os lobbies principal, Nether e End são mundos distintos. /theworld regenerarlobbies cria novas versões e preserva os mundos antigos. Faça backup antes de regenerar.
 
+## Obras contratadas
+
+- /obra criar <jogador> entrega a Pá de Obra ao dono do terreno para marcar dois cantos com esquerdo/direito.
+- /obra confirmar registra a área dentro do terreno próprio e ativa o contratado.
+- Enquanto o contrato estiver ativo, o trabalhador só pode colocar/quebrar blocos dentro da área marcada; fora dela a proteção bloqueia as ações. Baús, barris, shulkers, entidades e combate ficam bloqueados para o contratado.
+- /obra status mostra os contratos ativos; /obra encerrar <jogador> (dono) ou /obra sair (contratado) revoga o acesso. Os contratos ficam em work-orders.yml.
+- A Pá de Obra e a Pá de Proteção têm identificadores diferentes e suas prévias de partículas aparecem ao segurar a ferramenta correspondente.
+
+## Aluguel
+
+- /aluguel abre o menu com itens, propriedades, anúncios próprios e aluguéis ativos.
+- /aluguel item <preçoPorHora> anuncia um equipamento durável que estiver na mão. Para evitar duplicação, o aluguel aceita equipamentos/ferramentas/armaduras e não materiais consumíveis ou blocos.
+- /aluguel terreno <preçoPorHora>, estando dentro do próprio terreno, anuncia a propriedade. O locatário recebe acesso ao terreno durante o prazo.
+- No menu, o locatário escolhe 15/30 minutos, 1/6/12 horas ou 1/3/7 dias. O valor é pago antecipadamente ao proprietário. O item alugado retorna ao dono quando o prazo vence; o acesso ao terreno é removido automaticamente.
+- /aluguel meus gerencia anúncios; a opção Meus Aluguéis mostra os prazos. /aluguel devolver <id> encerra uma locação antes do prazo, sem reembolso automático. Os dados ficam em rentals.yml.
+
+## Tags e voo por rank
+
+- /tags abre títulos por progressão: blocos quebrados, mobs/bosses derrotados, pesca, agricultura e nível geral. Ao atingir um requisito o jogador recebe aviso e pode equipar a tag no menu.
+- VIP, SuperVIP, Dono e Admin usam tags de rank acima do nome; o rótulo também mostra ping e a vida aparece abaixo do nome. Cirilo01 recebe [DONO] [ADMIN].
+- VIP, SuperVIP, Dono e Admin podem voar apenas no Survival, dentro do próprio terreno ou de um terreno compartilhado com eles. O voo é desligado ao sair da área ou entrar no Nether/End.
+- /loja separa os itens por categorias e ordena equipamentos por família/nível. Ovos, ovos de invocação, Beacon e Elytra permanecem fora da loja.
+
 ## Pets e progressão
 
 O sistema de pets oferece comandos de comportamento, equipamento, upgrades, combate controlado, mineração, madeira, construção simples, energia/fadiga e reação à agressão repetida do próprio dono. Os pets não selecionam jogadores ou chefes como alvos; o sistema limita o dano recebido e bloqueia dano de pet contra jogadores, com exceção da defesa não letal contra o próprio dono quando o pet está irritado.
@@ -82,6 +105,6 @@ Exemplos:
 
 ## Dados e segurança
 
-Saldos ficam em economy.yml; anúncios em market.yml; terrenos em claims.yml; pets em pets.yml; progressão em progression.yml; e os baús virtuais na pasta enderchests/. Faça backup de todos esses dados antes de atualizar.
+Saldos ficam em economy.yml; anúncios em market.yml; terrenos em claims.yml; pets em pets.yml; progressão em progression.yml; e os baús virtuais na pasta enderchests/. Aluguéis ficam em rentals.yml e obras em work-orders.yml. Faça backup de todos esses dados antes de atualizar.
 
 O anti-cheat incluído é básico e complementar. Recursos como eventos automáticos de Dragão, NPCs/caixas, pagamentos externos por webhook e uma GUI administrativa completa de terrenos não fazem parte desta compilação. A compilação bem-sucedida confirma que o código compila; testes dentro do servidor real ainda são necessários para validar comportamento, desempenho e compatibilidade com os plugins instalados.
