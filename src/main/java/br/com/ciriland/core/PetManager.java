@@ -87,6 +87,8 @@ public final class PetManager implements Listener {
     private final Map<UUID, Long> angryUntil = new HashMap<>();
     private final Map<UUID, Long> wanderAt = new HashMap<>();
     private final Map<UUID, Long> restAt = new HashMap<>();
+    private final Map<UUID, Location> workTargets = new HashMap<>();
+    private final Map<UUID, Long> workScanAt = new HashMap<>();
     private final Map<String, Long> abilityCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> slamTasks = new HashMap<>();
 
@@ -277,6 +279,14 @@ public final class PetManager implements Listener {
 
     private List<String> unlockedTypes(Player player) {
         return data.getStringList(path(player, "unlocked-pets"));
+    }
+
+    // Cada skin permanente melhora a inteligência; o catálogo inteiro é o limite.
+    private int intelligence(Player owner) {
+        int count = isOwner(owner) ? SHOP_PETS.length : unlockedTypes(owner).size();
+        if (isVip(owner) && !isOwner(owner)) count++;
+        if (isSuperVip(owner) && !isOwner(owner)) count++;
+        return Math.max(0, Math.min(SHOP_PETS.length, count));
     }
 
     private boolean hasPetEntitlement(Player player) {
@@ -764,8 +774,9 @@ public final class PetManager implements Listener {
             {"SPRUCE_LOG","WOOD","Pinheiro"},{"BIRCH_LOG","WOOD","Bétula"},
             {"JUNGLE_LOG","WOOD","Selva"},{"ACACIA_LOG","WOOD","Acácia"},
             {"DARK_OAK_LOG","WOOD","Carvalho escuro"},{"MANGROVE_LOG","WOOD","Mangue"},
-            {"CHERRY_LOG","WOOD","Cerejeira"},{"CRIMSON_STEM","WOOD","Caule carmesim"},
-            {"WARPED_STEM","WOOD","Caule distorcido"}
+            {"CHERRY_LOG","WOOD","Cerejeira"},{"PALE_OAK_LOG","WOOD","Carvalho pálido"},
+            {"CRIMSON_STEM","WOOD","Caule carmesim"},
+            {"WARPED_STEM","WOOD","Caule distorcido"},{"BAMBOO_BLOCK","WOOD","Bambu"}
         };
         int slot=9;
         for(String[] choice:choices){
@@ -1363,7 +1374,7 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
-            if (pet instanceof Warden warden) { pet.setAware(false); try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
+            if (pet instanceof Warden warden) calmWarden(warden, owner);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             if (currentMode.equals("FOLLOW") || currentMode.equals("GUARD")) {
@@ -1509,6 +1520,13 @@ public final class PetManager implements Listener {
         }
 
         pet.setGravity(true);
+        if (pet.getLocation().getBlock().isLiquid() && !owner.getLocation().getBlock().isLiquid()) {
+            Vector swim = owner.getLocation().toVector().subtract(pet.getLocation().toVector());
+            if (swim.lengthSquared() > 0.01) pet.setVelocity(swim.normalize().multiply(0.22).setY(0.34));
+            pet.getPathfinder().moveTo(owner.getLocation(), 1.25);
+            playModel(pet, "swim", false);
+            return;
+        }
         if (distance < 2.6) {
             pet.getPathfinder().stopPathfinding();
             pet.setVelocity(new Vector(0, Math.max(0, pet.getVelocity().getY()), 0));
@@ -1811,47 +1829,56 @@ public final class PetManager implements Listener {
     }
 
     private void work(Player owner, Mob pet, boolean mining, long now) {
-        if (energy(owner) < 15) return;
-        if (now < cooldowns.getOrDefault(owner.getUniqueId(), 0L)) return;
-        ItemStack tool = findBagItem(owner, material -> mining ? material.name().endsWith("_PICKAXE") : material.name().endsWith("_AXE"));
-        if (tool == null || tool.getType().isAir()
-            || (mining && !tool.getType().name().endsWith("_PICKAXE"))
-            || (!mining && !tool.getType().name().endsWith("_AXE"))) {
-            return;
+        UUID id = owner.getUniqueId();
+        if (energy(owner) < 15 || now < cooldowns.getOrDefault(id, 0L)) return;
+        ItemStack tool = findBagItem(owner, m -> mining ? m.name().endsWith("_PICKAXE") : m.name().endsWith("_AXE"));
+        if (tool == null || tool.getType().isAir()) return;
+        String selected = data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG");
+        Location saved = workTargets.get(id);
+        Block target = saved == null ? null : saved.getBlock();
+        if (target != null && !isWorkTarget(target, selected)) { workTargets.remove(id); target = null; }
+        // Busca a partir da posição do pet. Assim ele próprio sai para procurar o recurso.
+        if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
+            workScanAt.put(id, now + 2000L);
+            target = findWorkBlock(pet.getLocation(), selected, 12 + intelligence(owner) * 3);
+            if (target != null) workTargets.put(id, target.getLocation());
         }
-        Block target = findWorkBlock(owner.getLocation(), mining, data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG"));
         if (target == null) {
-            pet.getPathfinder().moveTo(owner.getLocation(), 1.0);
-            playModel(pet, "walk", false);
-            return;
+            Location roam = randomWalkable(pet.getLocation(), 5, 10);
+            if (roam != null) pet.getPathfinder().moveTo(roam, 0.95 + intelligence(owner) * 0.025);
+            playModel(pet, "walk", false); return;
         }
-        double distance = pet.getLocation().distanceSquared(target.getLocation().add(0.5, 0.5, 0.5));
-        if (distance > 6.25) {
+        if (pet.getLocation().distanceSquared(target.getLocation().add(0.5,0.5,0.5)) > 6.25) {
             Location approach = workApproach(target, pet.getLocation());
-            if (approach == null) approach = target.getLocation().clone().add(0.5, 0, 0.5);
-            pet.getPathfinder().moveTo(approach, 1.12);
+            if (approach == null) approach = target.getLocation().clone().add(0.5,0,0.5);
+            pet.getPathfinder().moveTo(approach, 1.05 + intelligence(owner) * 0.025);
             Vector travel = approach.toVector().subtract(pet.getLocation().toVector()).setY(0);
             if (travel.lengthSquared() > 0.01) {
-                travel.normalize().multiply(0.20);
+                travel.normalize().multiply(0.16 + intelligence(owner) * 0.009);
                 Block ahead = pet.getLocation().clone().add(travel).getBlock();
-                if (pet.isOnGround() && !ahead.isPassable()) travel.setY(0.30);
-                else travel.setY(Math.max(0, pet.getVelocity().getY()));
+                travel.setY(pet.isOnGround() && !ahead.isPassable() ? 0.30 : Math.max(0, pet.getVelocity().getY()));
                 pet.setVelocity(travel);
             }
-            playModel(pet, "walk", false);
-            return;
+            playModel(pet, "walk", false); return;
         }
         pet.getPathfinder().stopPathfinding();
         BlockBreakEvent event = new BlockBreakEvent(target, owner);
         Bukkit.getPluginManager().callEvent(event);
-        if (event.isCancelled()) return;
+        if (event.isCancelled()) { workTargets.remove(id); return; }
         List<ItemStack> drops = new ArrayList<>(target.getDrops(tool));
         target.setType(Material.AIR, false);
         for (ItemStack drop : drops) storePetItem(owner, drop);
-        cooldowns.put(owner.getUniqueId(), now + Math.max(1200L, 4500L - upgrade(owner, mining ? "mining" : "wood") * 120L));
-        drainEnergy(owner, 4.0);
-        addPetXp(owner, 8);
-        emote(pet, "work");
+        workTargets.remove(id); workScanAt.put(id, 0L);
+        cooldowns.put(id, now + Math.max(900L, 4500L - upgrade(owner, mining ? "mining" : "wood") * 120L - intelligence(owner) * 120L));
+        drainEnergy(owner, 4.0); addPetXp(owner, 8 + intelligence(owner)); emote(pet, "work");
+    }
+
+    private boolean isWorkTarget(Block block, String selected) {
+        if (block == null || block.getType().isAir()) return false;
+        String n = block.getType().name();
+        return n.equalsIgnoreCase(selected)
+            || (selected.equals("ORES") && (n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS")))
+            || (selected.equals("WOOD") && (n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE") || n.equals("BAMBOO_BLOCK")));
     }
 
     private Location workApproach(Block target, Location from) {
@@ -1866,24 +1893,21 @@ public final class PetManager implements Listener {
         return best;
     }
 
-    private Block findWorkBlock(Location center, boolean mining, String selected) {
+    private Block findWorkBlock(Location center, String selected, int radius) {
         World world = center.getWorld();
-        int radius = 12;
-        Block best = null;
-        double bestDistance = Double.MAX_VALUE;
-        for (int x = -radius; x <= radius; x++) for (int y = -4; y <= 4; y++) for (int z = -radius; z <= radius; z++) {
-            Block block = world.getBlockAt(center.getBlockX()+x, center.getBlockY()+y, center.getBlockZ()+z);
-            String n = block.getType().name();
-            boolean match = n.equalsIgnoreCase(selected)
-                || (selected.equals("ORES") && (n.endsWith("_ORE") || n.equals("ANCIENT_DEBRIS")))
-                || (selected.equals("WOOD") && (n.endsWith("_LOG") || n.endsWith("_STEM") || n.endsWith("_HYPHAE")));
-            if (!match || !block.getType().isBlock()) continue;
-            boolean exposed = block.getRelative(1,0,0).isPassable() || block.getRelative(-1,0,0).isPassable()
-                || block.getRelative(0,1,0).isPassable() || block.getRelative(0,-1,0).isPassable()
-                || block.getRelative(0,0,1).isPassable() || block.getRelative(0,0,-1).isPassable();
-            if (!exposed) continue;
-            double dist = block.getLocation().distanceSquared(center);
-            if (dist < bestDistance) { bestDistance = dist; best = block; }
+        Block best = null; double bestDistance = Double.MAX_VALUE;
+        int vertical = 6 + Math.min(8, Math.max(0, (radius - 12) / 3));
+        for (int x=-radius;x<=radius;x++) for(int y=-vertical;y<=vertical;y++) for(int z=-radius;z<=radius;z++) {
+            int by=center.getBlockY()+y;
+            if(by<world.getMinHeight()||by>=world.getMaxHeight())continue;
+            Block block=world.getBlockAt(center.getBlockX()+x,by,center.getBlockZ()+z);
+            if(!isWorkTarget(block,selected))continue;
+            boolean exposed=block.getRelative(1,0,0).isPassable()||block.getRelative(-1,0,0).isPassable()
+                ||block.getRelative(0,1,0).isPassable()||block.getRelative(0,-1,0).isPassable()
+                ||block.getRelative(0,0,1).isPassable()||block.getRelative(0,0,-1).isPassable();
+            if(!exposed)continue;
+            double dist=block.getLocation().distanceSquared(center);
+            if(dist<bestDistance){bestDistance=dist;best=block;}
         }
         return best;
     }
@@ -2296,6 +2320,14 @@ public final class PetManager implements Listener {
         if(owner==null||!owner.isOnline())return;
         Mob pet=getPet(owner);
         if(pet!=null)applyPetAbilities(owner,pet,System.currentTimeMillis());
+    }
+
+    private void calmWarden(Warden warden, Player owner) {
+        warden.setAware(false); warden.setTarget(null);
+        if (owner == null) return;
+        for (Player nearby : warden.getWorld().getPlayers()) if (nearby.getLocation().distanceSquared(warden.getLocation()) <= 4096) {
+            try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
+        }
     }
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
