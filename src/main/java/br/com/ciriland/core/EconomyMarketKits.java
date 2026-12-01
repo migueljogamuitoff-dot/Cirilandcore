@@ -413,8 +413,44 @@ public final class EconomyMarketKits implements Listener {
         return Math.max(1.0, Math.round(Math.max(1.0, buyPrice(material) * 0.55) * 100.0) / 100.0);
     }
 
+    private double kitTaggedUnitPrice(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta() || !stack.getItemMeta().hasDisplayName()) return -1.0;
+        String display = org.bukkit.ChatColor.stripColor(stack.getItemMeta().getDisplayName());
+        if (display == null) return -1.0;
+        String kit = display.toUpperCase(java.util.Locale.ROOT);
+        if (!kit.contains("[INICIANTE]") && !kit.contains("[VIP]") && !kit.contains("[SUPERVIP]")) return -1.0;
+        Material material = stack.getType();
+        boolean beginner = kit.contains("[INICIANTE]");
+        boolean vip = !beginner && kit.contains("[VIP]");
+        if (material.name().endsWith("_HELMET") || material.name().endsWith("_CHESTPLATE")
+            || material.name().endsWith("_LEGGINGS") || material.name().endsWith("_BOOTS"))
+            return beginner ? 300.0 : vip ? 3000.0 : 10000.0;
+        if (material.name().endsWith("_PICKAXE")) return beginner ? 300.0 : vip ? 3000.0 : 10000.0;
+        if (material.name().endsWith("_AXE")) return beginner ? 250.0 : vip ? 2500.0 : 7000.0;
+        if (material.name().endsWith("_SWORD")) return beginner ? 250.0 : vip ? 2500.0 : 9000.0;
+        if (material.name().endsWith("_SPEAR")) return beginner ? 200.0 : vip ? 1500.0 : 6000.0;
+        if (material == Material.BREAD) return beginner ? 5.0 : 25.0;
+        if (material == Material.COOKED_BEEF) return beginner ? 8.0 : 40.0;
+        if (material == Material.GOLDEN_APPLE) return vip ? 500.0 : 400.0;
+        if (material == Material.ENCHANTED_GOLDEN_APPLE) return 600.0;
+        if (material == Material.ENDER_PEARL) return vip ? 250.0 : 200.0;
+        if (material == Material.TOTEM_OF_UNDYING) return vip ? 2000.0 : 2000.0;
+        if (material == Material.SHULKER_BOX) return 3000.0;
+        if (material == Material.NETHERITE_BLOCK) return 1000.0;
+        if (material == Material.BEACON) return 2000.0;
+        if (material == Material.MACE) return 9000.0;
+        if (material == Material.TRIDENT) return vip ? 0.0 : 7000.0;
+        if (material == Material.BOW || material == Material.CROSSBOW) return 7000.0;
+        if (material == Material.ELYTRA) return 8000.0;
+        if (material == Material.FIREWORK_ROCKET) return beginner ? 5.0 : vip ? 100.0 : 50.0;
+        if (material == Material.WIND_CHARGE) return beginner ? 10.0 : vip ? 200.0 : 100.0;
+        return beginner ? 10.0 : vip ? 50.0 : 100.0;
+    }
+
     private double sellPrice(ItemStack stack) {
         if (stack == null || stack.getType().isAir()) return 0.0;
+        double kitUnit = kitTaggedUnitPrice(stack);
+        if (kitUnit >= 0.0) return Math.round(kitUnit * 100.0) / 100.0;
         double base = sellPrice(stack.getType());
         if (!stack.hasItemMeta() || stack.getEnchantments().isEmpty()) return base;
 
