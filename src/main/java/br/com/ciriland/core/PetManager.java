@@ -88,6 +88,7 @@ public final class PetManager implements Listener {
     private final Map<UUID, Long> wanderAt = new HashMap<>();
     private final Map<UUID, Long> restAt = new HashMap<>();
     private final Map<UUID, Location> workTargets = new HashMap<>();
+    private final Map<UUID, Location> caveTargets = new HashMap<>();
     private final Map<UUID, Long> workScanAt = new HashMap<>();
     private final Map<String, Long> abilityCooldowns = new HashMap<>();
     private final Map<UUID, BukkitTask> slamTasks = new HashMap<>();
@@ -1861,7 +1862,24 @@ public final class PetManager implements Listener {
         }
 
         if (target == null) {
-            // Sem recurso visível por perto: explora uma área curta e tenta novamente.
+            // Primeiro procura uma caverna natural próxima. O pet só entra por espaços já abertos:
+            // não quebra paredes nem cava túneis para chegar até ela.
+            Location cave = caveTargets.get(id);
+            if (cave == null || cave.getWorld() != pet.getWorld()
+                || cave.distanceSquared(pet.getLocation()) < 9
+                || !isCaveWalkable(cave.getBlock())) {
+                if (now >= workScanAt.getOrDefault(id, 0L)) {
+                    cave = findCaveToExplore(pet.getLocation(), 18 + intelligence(owner) * 2);
+                    if (cave != null) caveTargets.put(id, cave.clone());
+                    else caveTargets.remove(id);
+                }
+            }
+            if (cave != null && cave.getWorld() == pet.getWorld()) {
+                pet.getPathfinder().moveTo(cave, 0.95 + intelligence(owner) * 0.025);
+                playModel(pet, "walk", false);
+                return;
+            }
+            // Se não houver caverna natural acessível nas proximidades, continua explorando a superfície.
             Location roam = randomWalkable(pet.getLocation(), 5, 10);
             if (roam != null) pet.getPathfinder().moveTo(roam, 1.0 + intelligence(owner) * 0.035);
             playModel(pet, "walk", false);
@@ -1987,6 +2005,54 @@ public final class PetManager implements Listener {
                     if (distance < bestDistance) {
                         bestDistance = distance;
                         best = block;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean isCaveWalkable(Block feet) {
+        if (feet == null || !feet.getChunk().isLoaded()) return false;
+        Block head = feet.getRelative(0,1,0);
+        Block floor = feet.getRelative(0,-1,0);
+        if (!feet.isPassable() || !head.isPassable() || !floor.getType().isSolid()) return false;
+        if (dangerAt(feet.getLocation())) return false;
+        int open = 0;
+        for (int dx=-1; dx<=1; dx++) for (int dz=-1; dz<=1; dz++) {
+            if (feet.getRelative(dx,0,dz).isPassable()
+                && feet.getRelative(dx,1,dz).isPassable()) open++;
+        }
+        return open >= 5;
+    }
+
+    private Location findCaveToExplore(Location center, int radius) {
+        World world = center.getWorld();
+        Location best = null;
+        double bestScore = Double.MAX_VALUE;
+        int minY = Math.max(world.getMinHeight() + 2, center.getBlockY() - 28);
+        int maxY = Math.min(world.getMaxHeight() - 3, center.getBlockY() + 2);
+        for (int x=-radius; x<=radius; x++) {
+            for (int z=-radius; z<=radius; z++) {
+                int bx=center.getBlockX()+x, bz=center.getBlockZ()+z;
+                if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+                int surface = world.getHighestBlockYAt(bx,bz);
+                for (int y=minY; y<=Math.min(maxY,surface-3); y++) {
+                    Block feet=world.getBlockAt(bx,y,bz);
+                    if (!isCaveWalkable(feet)) continue;
+                    // Favorece cavernas com espaço para andar e paredes naturais, não buracos de um bloco.
+                    int solidSides=0;
+                    for (Block side : List.of(feet.getRelative(1,0,0),feet.getRelative(-1,0,0),
+                        feet.getRelative(0,0,1),feet.getRelative(0,0,-1))) {
+                        if (!side.isPassable()) solidSides++;
+                    }
+                    if (solidSides < 1) continue;
+                    double distance=feet.getLocation().distanceSquared(center);
+                    double depthBonus=Math.max(0,surface-y)*0.18;
+                    double score=distance-depthBonus;
+                    if (score<bestScore) {
+                        bestScore=score;
+                        best=feet.getLocation().add(0.5,0,0.5);
                     }
                 }
             }
