@@ -1271,7 +1271,7 @@ public final class PetManager implements Listener {
                 drainEnergy(owner, 0.22);
                 protectOwner(owner, pet, now);
             } else if (currentMode.equals("EXPLORE")) {
-                follow(owner, pet);
+                explore(owner, pet, now);
                 protectOwner(owner, pet, now);
                 drainEnergy(owner, 0.25);
             } else if (currentMode.equals("HOME_GUARD")) {
@@ -1318,6 +1318,12 @@ public final class PetManager implements Listener {
         }
 
         boolean ownerFlying = owner.isFlying() || owner.isGliding();
+        if (pet.getType() == EntityType.CAT && !ownerFlying) {
+            pet.setGravity(true);
+            Vector catFollow=target.toVector().subtract(pet.getLocation().toVector());
+            if(catFollow.lengthSquared()>1.0) pet.setVelocity(catFollow.normalize().multiply(0.24).setY(pet.isOnGround()?0.12:pet.getVelocity().getY()));
+            return;
+        }
         if (ownerFlying) {
             pet.setGravity(false);
             Vector flight = target.toVector().subtract(pet.getLocation().toVector());
@@ -1349,15 +1355,37 @@ public final class PetManager implements Listener {
     }
 
     private void wander(Player owner, Mob pet, long now) {
+        if (pet.getLocation().distanceSquared(owner.getLocation()) > 100) { follow(owner,pet); return; }
         if (now < wanderAt.getOrDefault(owner.getUniqueId(), 0L)) return;
-        wanderAt.put(owner.getUniqueId(), now + 5000L);
-        double angle = Math.random() * Math.PI * 2;
-        Vector step = new Vector(Math.cos(angle) * 0.20, pet.isOnGround() ? 0.12 : 0, Math.sin(angle) * 0.20);
-        Location destination = pet.getLocation().clone().add(step);
-        if (!dangerAt(destination) && destination.distanceSquared(owner.getLocation()) < 100) {
-            pet.setVelocity(step);
-            playModel(pet, "walk", false);
-        } else emote(pet, "curious");
+        wanderAt.put(owner.getUniqueId(), now + 4500L);
+        Location destination=randomWalkable(owner.getLocation(),4,7);
+        if(destination!=null){pet.getPathfinder().moveTo(destination,0.9);playModel(pet,"walk",false);}
+        else emote(pet,"curious");
+    }
+
+    private void explore(Player owner, Mob pet, long now) {
+        double distance=pet.getLocation().distanceSquared(owner.getLocation());
+        if(distance>144){follow(owner,pet);return;}
+        if(now<wanderAt.getOrDefault(owner.getUniqueId(),0L))return;
+        wanderAt.put(owner.getUniqueId(),now+6500L);
+        Location destination=randomWalkable(owner.getLocation(),6,10);
+        if(destination!=null){pet.getPathfinder().moveTo(destination,1.05);playModel(pet,"walk",false);}
+        else follow(owner,pet);
+    }
+
+    private Location randomWalkable(Location center,int minRadius,int maxRadius){
+        World world=center.getWorld();
+        for(int attempt=0;attempt<12;attempt++){
+            double angle=Math.random()*Math.PI*2;
+            int radius=minRadius+(int)(Math.random()*(maxRadius-minRadius+1));
+            int x=center.getBlockX()+(int)Math.round(Math.cos(angle)*radius);
+            int z=center.getBlockZ()+(int)Math.round(Math.sin(angle)*radius);
+            int y=world.getHighestBlockYAt(x,z)+1;
+            Block floor=world.getBlockAt(x,y-1,z),feet=world.getBlockAt(x,y,z),head=world.getBlockAt(x,y+1,z);
+            Location at=new Location(world,x+.5,y,z+.5);
+            if(floor.getType().isSolid()&&feet.isPassable()&&head.isPassable()&&!dangerAt(at))return at;
+        }
+        return null;
     }
 
     private boolean dangerAt(Location location) {
@@ -1564,7 +1592,8 @@ public final class PetManager implements Listener {
         }
         double distance = pet.getLocation().distanceSquared(target.getLocation().add(0.5, 0.5, 0.5));
         if (distance > 6.25) {
-            pet.getPathfinder().moveTo(target.getLocation().add(0.5, 0.5, 0.5), 1.0);
+            Location approach = workApproach(target, pet.getLocation());
+            if (approach != null) pet.getPathfinder().moveTo(approach, 1.0);
             playModel(pet, "walk", false);
             return;
         }
@@ -1579,6 +1608,18 @@ public final class PetManager implements Listener {
         drainEnergy(owner, 4.0);
         addPetXp(owner, 8);
         emote(pet, "work");
+    }
+
+    private Location workApproach(Block target, Location from) {
+        List<Block> around=List.of(target.getRelative(1,0,0),target.getRelative(-1,0,0),target.getRelative(0,0,1),target.getRelative(0,0,-1),target.getRelative(0,1,0));
+        Location best=null;double bestDistance=Double.MAX_VALUE;
+        for(Block block:around){
+            Block above=block.getRelative(0,1,0);
+            if(!block.isPassable()||!above.isPassable())continue;
+            double d=block.getLocation().distanceSquared(from);
+            if(d<bestDistance){bestDistance=d;best=block.getLocation().add(.5,0,.5);}
+        }
+        return best;
     }
 
     private Block findWorkBlock(Location center, boolean mining) {
