@@ -1361,7 +1361,8 @@ public final class PetManager implements Listener {
             // Reforça o estado visível para corrigir entidades que herdaram invisibilidade.
             if (pet instanceof Warden warden) {
                 pet.setAware(false);
-                pet.setTarget(null);
+                LivingEntity retaliation = retaliationTarget(owner, pet);
+                if (retaliation == null && pet.getTarget() != null) pet.setTarget(null);
                 try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { }
             }
             if (pet.isInvisible()) pet.setInvisible(false);
@@ -2204,6 +2205,7 @@ public final class PetManager implements Listener {
         Player owner=ownerOf(event.getEntity());
         boolean retaliation=target!=null&&owner!=null&&target.getUniqueId().equals(retaliationTargets.get(owner.getUniqueId()));
         if (event.getEntity() instanceof Warden) {
+            if (retaliation && target instanceof LivingEntity) return;
             event.setCancelled(true);
             if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAware(false); wardenPet.setTarget(null); }
             if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
