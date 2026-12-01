@@ -85,6 +85,9 @@ commands:
   sethome:
     description: Salva uma home na sua localização atual.
     usage: /sethome <nome>
+  encantar:
+    description: Encanta o item da mão para VIP, SuperVIP e Dono.
+    usage: /encantar
   enderchest:
     description: Abre o armazenamento virtual de acordo com seu rank.
     usage: /enderchest [pagina]
