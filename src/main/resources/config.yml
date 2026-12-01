@@ -70,7 +70,7 @@ world-rules:
     mobs: false
     build: false
   survival:
-    pvp: false
+    pvp: true
     mobs: true
     build: true
   nether:
@@ -114,21 +114,9 @@ shop:
       amount: 16
       price: 55
 # Valor por unidade ao usar /sell ou /vender. Itens sem preço não podem ser vendidos.
-sell-prices:
-  DIRT: 0.2
-  COBBLESTONE: 0.3
-  OAK_LOG: 1.5
-  SPRUCE_LOG: 1.5
-  BIRCH_LOG: 1.5
-  IRON_INGOT: 8
-  GOLD_INGOT: 12
-  DIAMOND: 35
-  EMERALD: 20
-  COAL: 2
-  WHEAT: 1
-  CARROT: 1
-  POTATO: 1
-  COOKED_BEEF: 2
+# Os preços padrão são definidos por raridade e categoria no catálogo da loja.
+# Personalizações podem ser feitas em shop-prices.<MATERIAL>.buy/sell.
+shop-prices: {}
 
 claims:
   min-area: 25
@@ -136,10 +124,10 @@ claims:
   max-claims-per-player: 2
   max-area-cap: 10000
   expansion-prices:
-    "250": 500000
-    "500": 1000000
-    "750": 2000000
-    "1000": 3500000
+    "250": 2500
+    "500": 5000
+    "750": 8500
+    "1000": 12000
 
 # Protecao basica contra hacks e duplicacao.
 # Os limites sao conservadores para reduzir falsos positivos por lag.
@@ -170,13 +158,13 @@ pets:
   # Valores em moedas do servidor para desbloquear cada espécie básica.
   # Os pets especiais mini Wither e mini Warden vêm dos ranks VIP e SuperVIP.
   prices:
-    ZOMBIE: 1500000
-    SKELETON: 2000000
-    SPIDER: 2500000
-    WOLF: 3000000
-    FOX: 4000000
-    BEE: 5000000
-    CREEPER: 7000000
-    BLAZE: 9000000
-    IRON_GOLEM: 12000000
-    ENDERMAN: 15000000
+    ZOMBIE: 2500
+    SKELETON: 3500
+    SPIDER: 4200
+    WOLF: 5000
+    FOX: 6500
+    BEE: 8000
+    CREEPER: 10000
+    BLAZE: 12500
+    IRON_GOLEM: 18000
+    ENDERMAN: 22000
