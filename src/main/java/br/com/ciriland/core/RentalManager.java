@@ -94,8 +94,9 @@ public final class RentalManager implements Listener {
         if (args.length < 2) { player.sendMessage(msg("&cUse /aluguel item <preçoPorHora>.")); return; }
         ItemStack hand = player.getInventory().getItemInMainHand();
         if (hand == null || hand.getType().isAir() || isRentalItem(hand)
+            || !isRentableItem(hand.getType())
             || (hand.hasItemMeta() && !hand.getItemMeta().getPersistentDataContainer().getKeys().isEmpty())) {
-            player.sendMessage(msg("&cSegure um item comum, sem marcas especiais ou aluguel ativo."));
+            player.sendMessage(msg("&cAlugue somente ferramentas, armas, armaduras e equipamentos duráveis sem marcas especiais."));
             return;
         }
         double rate = parseRate(player, args[1]);
@@ -442,6 +443,16 @@ public final class RentalManager implements Listener {
             copy.setItemMeta(meta);
         }
         return copy;
+    }
+
+    private boolean isRentableItem(Material material) {
+        String n = material.name();
+        return n.endsWith("_PICKAXE") || n.endsWith("_AXE") || n.endsWith("_SHOVEL")
+            || n.endsWith("_HOE") || n.endsWith("_SWORD") || n.endsWith("_HELMET")
+            || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS")
+            || n.equals("BOW") || n.equals("CROSSBOW") || n.equals("SHIELD")
+            || n.equals("ELYTRA") || n.equals("MACE") || n.equals("FISHING_ROD")
+            || n.equals("SHEARS") || n.equals("FLINT_AND_STEEL") || n.equals("SPYGLASS");
     }
 
     private boolean isRentalItem(ItemStack item) {
