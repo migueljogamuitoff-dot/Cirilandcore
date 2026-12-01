@@ -4,7 +4,7 @@ main: br.com.ciriland.core.CirilandCore
 api-version: '26.3'
 author: The World SMP
 description: Plugin principal do servidor The World SMP
-softdepend: [LuckPerms]
+softdepend: [LuckPerms, BetterModel]
 
 commands:
   spawn:
@@ -20,8 +20,9 @@ commands:
     description: Abre o menu de teleporte aleatorio.
     usage: /rtp
   ciriland:
-    description: Administracao do CirilandCore.
-    usage: /ciriland <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
+    description: Administração do The World SMP Core.
+    usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
+    aliases: [theworld, twsmp]
     aliases: [theworld, twsmp]
 
   loja:
