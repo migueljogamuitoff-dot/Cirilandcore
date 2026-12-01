@@ -35,6 +35,7 @@ public final class CirilandScoreboard implements Listener {
     private void update(Player player) {
         Scoreboard board = boards.computeIfAbsent(player.getUniqueId(), id -> createBoard());
         if (player.getScoreboard() != board) player.setScoreboard(board);
+        updateOverheadTags(board);
 
         String world = player.getWorld().getName();
         if (world.length() > 16) world = world.substring(0, 16);
@@ -57,6 +58,21 @@ public final class CirilandScoreboard implements Listener {
             if (team == null) team = board.registerNewTeam("line" + i);
             if (!team.hasEntry(entries[i])) team.addEntry(entries[i]);
             team.setPrefix(color(lines[i]));
+        }
+    }
+
+    private void updateOverheadTags(Scoreboard board) {
+        for (Player target : Bukkit.getOnlinePlayers()) {
+            String display = target.getDisplayName();
+            int nameIndex = display.lastIndexOf(target.getName());
+            String prefix = nameIndex > 0 ? display.substring(0, nameIndex) : "";
+            if (prefix.isEmpty()) continue;
+            String teamName = "tw" + target.getUniqueId().toString().replace("-", "").substring(0, 14);
+            Team team = board.getTeam(teamName);
+            if (team == null) team = board.registerNewTeam(teamName);
+            team.setPrefix(prefix);
+            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
+            if (!team.hasEntry(target.getName())) team.addEntry(target.getName());
         }
     }
 
