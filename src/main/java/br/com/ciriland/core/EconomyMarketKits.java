@@ -682,8 +682,16 @@ public final class EconomyMarketKits implements Listener {
         if (!ownerAccess && !hasStoredRank(p, kit) && !p.hasPermission(permission)) {
             p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return;
         }
-        long cooldown = plugin.getConfig().getLong("kits.cooldown-seconds", 86400);
-        if (ownerIdentity && kit.equals("dono")) cooldown = 0L;
+        long cooldown = plugin.getConfig().getLong("kits.cooldowns-seconds." + kit,
+            switch (kit) {
+                case "comida" -> 7200L;
+                case "protecao" -> 1800L;
+                case "vip" -> 604800L;
+                case "supervip" -> 1209600L;
+                default -> plugin.getConfig().getLong("kits.cooldown-seconds", 86400L);
+            });
+        // O proprietário Cirilo01 não fica sujeito a cooldown em nenhum kit.
+        if (ownerIdentity) cooldown = 0L;
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
