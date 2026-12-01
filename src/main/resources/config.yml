@@ -132,7 +132,7 @@ sell-prices:
 
 claims:
   min-area: 25
-  max-area: 10000
+  max-area: 1000
 
 # Protecao basica contra hacks e duplicacao.
 # Os limites sao conservadores para reduzir falsos positivos por lag.
