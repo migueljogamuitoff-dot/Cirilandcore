@@ -64,6 +64,7 @@ public final class PetManager implements Listener {
     private java.lang.reflect.Method modelRemoveMethod;
     private final Map<UUID, Vindicator> active = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
+    private final Map<UUID, Long> maceCooldowns = new HashMap<>();
     private final Map<UUID, List<Long>> ownerHits = new HashMap<>();
     private final Map<UUID, Long> angryUntil = new HashMap<>();
     private final Map<UUID, Long> wanderAt = new HashMap<>();
@@ -310,8 +311,11 @@ public final class PetManager implements Listener {
         inv.setItem(11, icon(Material.OAK_STAIRS, "&eFicar parado / sentar", List.of("&7Permanece no local"), "MODE:SIT"));
         inv.setItem(12, icon(Material.RED_BED, "&bDormir", List.of("&7Descansa e recupera energia"), "MODE:SLEEP"));
         inv.setItem(13, icon(Material.COMPASS, "&6Perambular", List.of("&7Explora a área sem se afastar demais"), "MODE:WANDER"));
-        inv.setItem(14, icon(Material.SHIELD, "&cProteger", List.of("&7Ataca monstros comuns perto de você",
-            "&7Ignora players, pets, chefes, Warden, Wither e Dragão"), "MODE:GUARD"));
+        inv.setItem(14, icon(Material.SHIELD, "&cProteger você", List.of("&7Defende você de monstros comuns",
+            "&7Ignora players, pets e todos os chefes"), "MODE:GUARD"));
+        inv.setItem(24, icon(Material.IRON_DOOR, "&6Proteger minha casa", List.of(
+            "&7Marca este local como ponto de guarda",
+            "&7Patrulha a área e afasta monstros comuns"), "HOME_GUARD"));
         inv.setItem(15, icon(Material.DIAMOND_PICKAXE, "&bMinerar", List.of("&7Procura minérios próximos", "&7Usa a picareta equipada"), "MODE:MINING"));
         inv.setItem(16, icon(Material.IRON_AXE, "&6Coletar madeira", List.of("&7Procura troncos próximos", "&7Usa o machado equipado"), "MODE:WOOD"));
         inv.setItem(22, icon(Material.OAK_PLANKS, "&aConstruir abrigo", List.of("&7Gasta tábuas do seu inventário"), "BUILD"));
@@ -469,6 +473,7 @@ public final class PetManager implements Listener {
         if (action.equals("COSMETICS")) { openCosmetics(player); return; }
         if (action.equals("RECALL")) { recall(player); player.closeInventory(); return; }
         if (action.equals("BUILD")) { player.closeInventory(); buildShelter(player); return; }
+        if (action.equals("HOME_GUARD")) { setHomeGuard(player); openActions(player); return; }
         if (action.startsWith("MODE:")) { setMode(player, action.substring(5)); openActions(player); return; }
         if (action.startsWith("UP:")) { buyUpgrade(player, action.substring(3)); openUpgrades(player); return; }
         if (action.startsWith("AURA:")) {
@@ -717,6 +722,9 @@ public final class PetManager implements Listener {
                 follow(owner, pet);
                 protectOwner(owner, pet, now);
                 drainEnergy(owner, 0.25);
+            } else if (currentMode.equals("HOME_GUARD")) {
+                protectHome(owner, pet, now);
+                drainEnergy(owner, 0.22);
             } else if (currentMode.equals("WANDER")) {
                 wander(owner, pet, now);
                 drainEnergy(owner, 0.12);
@@ -794,13 +802,63 @@ public final class PetManager implements Listener {
     }
 
     private void protectOwner(Player owner, Vindicator pet, long now) {
+        attackNearest(owner, pet, owner.getLocation(), 8.0, now);
+    }
+
+    private void setHomeGuard(Player owner) {
+        Location location = owner.getLocation();
+        data.set(path(owner, "home-guard.world"), location.getWorld().getName());
+        data.set(path(owner, "home-guard.x"), location.getX());
+        data.set(path(owner, "home-guard.y"), location.getY());
+        data.set(path(owner, "home-guard.z"), location.getZ());
+        data.set(path(owner, "mode"), "HOME_GUARD");
+        save();
+        Vindicator pet = getPet(owner);
+        if (pet != null) emote(pet, "curious");
+        owner.sendMessage(prefix() + color("&aLocal de guarda marcado! &7Seu pet vai patrulhar esta área."));
+    }
+
+    private Location homeGuardLocation(Player owner) {
+        String worldName = data.getString(path(owner, "home-guard.world"), "");
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) return owner.getLocation();
+        return new Location(world, data.getDouble(path(owner, "home-guard.x")),
+            data.getDouble(path(owner, "home-guard.y")), data.getDouble(path(owner, "home-guard.z")));
+    }
+
+    private void protectHome(Player owner, Vindicator pet, long now) {
+        Location center = homeGuardLocation(owner);
+        if (center.getWorld() != pet.getWorld()) {
+            pet.teleport(center.clone().add(1, 0, 1));
+            return;
+        }
+        if (pet.getLocation().distanceSquared(center) > 16) {
+            if (pet.getLocation().distanceSquared(center) > 324) {
+                pet.teleport(center.clone().add(1, 0, 1));
+            } else {
+                Vector direction = center.toVector().subtract(pet.getLocation().toVector()).setY(0);
+                if (direction.lengthSquared() > 0.01) {
+                    direction.normalize().multiply(0.22);
+                    if (pet.isOnGround()) direction.setY(0.14);
+                    if (!dangerAt(pet.getLocation().clone().add(direction))) pet.setVelocity(direction);
+                }
+            }
+        } else {
+            pet.setVelocity(new Vector(0, Math.max(0, pet.getVelocity().getY()), 0));
+            playModel(pet, "idle", false);
+        }
+        attackNearest(owner, pet, center, 9.0, now);
+    }
+
+    private void attackNearest(Player owner, Vindicator pet, Location center, double radius, long now) {
         if (now < cooldowns.getOrDefault(owner.getUniqueId(), 0L)) return;
         Monster target = null;
-        double best = Double.MAX_VALUE;
-        for (Entity entity : owner.getNearbyEntities(8, 5, 8)) {
+        double best = radius * radius;
+        for (Entity entity : center.getWorld().getNearbyEntities(center, radius, 6, radius)) {
             if (!(entity instanceof Monster monster) || isForbidden(monster) || isPet(monster)) continue;
-            double d = monster.getLocation().distanceSquared(owner.getLocation());
-            if (d < best) { best = d; target = monster; }
+            if (monster instanceof EnderDragon || monster instanceof Wither || monster instanceof Warden) continue;
+            double distance = monster.getLocation().distanceSquared(center);
+            if (distance < best) { best = distance; target = monster; }
         }
         if (target == null) return;
         cooldowns.put(owner.getUniqueId(), now + 1200L);
@@ -822,13 +880,29 @@ public final class PetManager implements Listener {
             maceSlam(owner, pet, target);
             return;
         }
+        double base = 3.5 + upgrade(owner, "combat") * 0.45;
+        if (weapon != null && !weapon.getType().isAir()) base += weaponBase(weapon.getType());
+
+        if (material.equals("BOW") || material.equals("CROSSBOW")) {
+            Vector aim = target.getEyeLocation().toVector().subtract(pet.getEyeLocation().toVector());
+            if (aim.lengthSquared() > 0.01) {
+                org.bukkit.entity.Arrow arrow = pet.getWorld().spawnArrow(pet.getEyeLocation(),
+                    aim.normalize().multiply(material.equals("CROSSBOW") ? 2.8 : 2.4),
+                    1.8f, 0.4f);
+                arrow.setShooter(pet);
+                arrow.setDamage(base + 2.0);
+                arrow.setPickupStatus(org.bukkit.entity.AbstractArrow.PickupStatus.DISALLOWED);
+                addPetXp(owner, 10);
+                drainEnergy(owner, 1.0);
+                emote(pet, "attack");
+                return;
+            }
+        }
         if (material.endsWith("_SPEAR")) {
             Vector charge = target.getLocation().toVector().subtract(pet.getLocation().toVector()).normalize().multiply(0.85);
             charge.setY(0.15);
             pet.setVelocity(charge);
         }
-        double base = 3.5 + upgrade(owner, "combat") * 0.45;
-        if (weapon != null && !weapon.getType().isAir()) base += weaponBase(weapon.getType());
         if (weapon != null && weapon.containsEnchantment(Enchantment.SHARPNESS)) {
             base += weapon.getEnchantmentLevel(Enchantment.SHARPNESS) * 0.45;
         }
@@ -854,9 +928,9 @@ public final class PetManager implements Listener {
 
     private void maceSlam(Player owner, Vindicator pet, Monster target) {
         if (!target.isValid() || target.isDead() || isForbidden(target)) return;
-        Long existing = cooldowns.get(owner.getUniqueId());
-        if (existing != null && existing > System.currentTimeMillis()) return;
-        cooldowns.put(owner.getUniqueId(), System.currentTimeMillis() + 3500L);
+        long currentTime = System.currentTimeMillis();
+        if (maceCooldowns.getOrDefault(owner.getUniqueId(), 0L) > currentTime) return;
+        maceCooldowns.put(owner.getUniqueId(), currentTime + 3500L);
         ItemStack chest = data.getItemStack(path(owner, "gear.chest"));
         boolean hasElytra = chest != null && chest.getType() == Material.ELYTRA;
         int charges = data.getInt(path(owner, "wind"), 0);
@@ -864,7 +938,7 @@ public final class PetManager implements Listener {
         if (poweredFlight) data.set(path(owner, "wind"), charges - 1);
 
         pet.setGravity(false);
-        pet.setVelocity(new Vector(0, poweredFlight ? 0.95 : 0.72, 0));
+        pet.setVelocity(new Vector(0, poweredFlight ? 1.05 : 1.10, 0));
         emote(pet, "airborne");
         save();
         BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -1163,14 +1237,20 @@ public final class PetManager implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void preventPetPlayerDamage(EntityDamageByEntityEvent event) {
         Entity damager = event.getDamager();
-        boolean petAttack = isPet(damager);
-        if (!petAttack && damager instanceof Projectile projectile
+        Entity petSource = isPet(damager) ? damager : null;
+        if (petSource == null && damager instanceof Projectile projectile
             && projectile.getShooter() instanceof Entity shooter && isPet(shooter)) {
-            petAttack = true;
+            petSource = shooter;
         }
-        if (petAttack && event.getEntity() instanceof Player) {
+        if (petSource == null || !(event.getEntity() instanceof Player victim)) return;
+
+        Player owner = ownerOf(petSource);
+        // A única exceção é a defesa irritada contra o próprio dono; nunca pode matar.
+        if (owner == null || !owner.equals(victim) || !isAngry(owner) || victim.getHealth() <= 1.0) {
             event.setCancelled(true);
+            return;
         }
+        event.setDamage(Math.min(event.getDamage(), Math.max(0.0, victim.getHealth() - 1.0)));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -1215,6 +1295,7 @@ public final class PetManager implements Listener {
         if (pet != null && pet.isValid()) pet.setVelocity(new Vector(0, 0, 0));
         ownerHits.remove(id);
         cooldowns.remove(id);
+        maceCooldowns.remove(id);
         wanderAt.remove(id);
         angryUntil.remove(id);
         BukkitTask task = slamTasks.remove(id);
