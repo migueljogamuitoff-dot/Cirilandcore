@@ -540,7 +540,22 @@ public final class RentalManager implements Listener {
                 try { renter = UUID.fromString(data.getString("active-items." + id + ".renter")); }
                 catch (Exception ex) { continue; }
                 Player online = Bukkit.getPlayer(renter);
-                finishItemRental(id, online);
+                if (online != null) {
+                    finishItemRental(id, online);
+                } else {
+                    String path = "active-items." + id;
+                    removePlacedRentalBlocks(id);
+                    if (!data.getBoolean(path + ".owner-returned", false)) {
+                        ItemStack original = data.getItemStack(path + ".item");
+                        UUID owner;
+                        try { owner = UUID.fromString(data.getString(path + ".owner", "")); }
+                        catch (IllegalArgumentException ex) { owner = null; }
+                        if (owner != null && original != null) deliverToOwner(owner, original);
+                        data.set(path + ".owner-returned", true);
+                    }
+                    data.set(path + ".expired", true);
+                    save();
+                }
             }
         }
         ConfigurationSection properties = data.getConfigurationSection("active-properties");
@@ -561,7 +576,8 @@ public final class RentalManager implements Listener {
         try { owner = UUID.fromString(data.getString(path + ".owner")); }
         catch (Exception ex) { data.set(path, null); save(); return; }
         data.set(path, null);
-        if (original != null) deliverToOwner(owner, original);
+        if (original != null && !data.getBoolean(path + ".owner-returned", false))
+            deliverToOwner(owner, original);
         save();
         if (renter != null) renter.sendMessage(msg("&eO aluguel expirou. O item foi removido e devolvido ao dono."));
     }
