@@ -703,7 +703,7 @@ public final class EconomyMarketKits implements Listener {
             economy.set(cooldownPath, 0L);
             save(economy, economyFile);
         }
-        if (now < next) {
+        if (!ownerIdentity && now < next) {
             long remaining = next - now;
             p.sendMessage(prefix() + color("&cAguarde ") + (remaining / 3600) + "h " + ((remaining % 3600) / 60) + "m para pegar este kit novamente.");
             return;
