@@ -724,6 +724,8 @@ public final class EconomyMarketKits implements Listener {
             case "inicial" -> "&8[&aINICIANTE&8] ";
             case "vip" -> "&8[&eVIP&8] ";
             case "supervip" -> "&8[&6SUPERVIP&8] ";
+            case "comida" -> "&8[&6COMIDA&8] ";
+            case "protecao" -> "&8[&bPROTEÇÃO&8] ";
             default -> "&8[&dDONO&8] ";
         };
     }
@@ -793,7 +795,7 @@ public final class EconomyMarketKits implements Listener {
     private ItemStack createProtectionShovel() {
         ItemStack shovel = new ItemStack(Material.GOLDEN_SHOVEL);
         ItemMeta meta = shovel.getItemMeta();
-        meta.setDisplayName(color("&b&lPÁ DE PROTEÇÃO"));
+        meta.setDisplayName(color("&8[&bPROTEÇÃO&8] &b&lPÁ DE PROTEÇÃO"));
         meta.setLore(List.of(
             color("&8THE WORLD SMP • FERRAMENTA DE TERRENO"),
             color("&7Clique esquerdo: &fmarcar Ponto 1"),
