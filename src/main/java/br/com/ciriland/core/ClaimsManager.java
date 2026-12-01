@@ -115,28 +115,12 @@ public final class ClaimsManager implements Listener {
                 else confirmDelete(p, claimId);
             }
             case "info" -> info(p);
-            case "selecao-publica" -> setPublicSelection(p, args);
             case "convidar" -> invite(p, args);
             case "aceitar" -> accept(p);
             case "sair" -> leave(p);
             default -> p.sendMessage(msg("&cUse /terreno para ver os comandos."));
         }
         return true;
-    }
-
-    private void setPublicSelection(Player p, String[] args) {
-        if (args.length < 2 || !(args[1].equalsIgnoreCase("on") || args[1].equalsIgnoreCase("off"))) {
-            p.sendMessage(msg("&eUse: &f/terreno selecao-publica on &eou &f/terreno selecao-publica off"));
-            return;
-        }
-        boolean enabled = args[1].equalsIgnoreCase("on");
-        data.set("settings.public-selection." + p.getUniqueId(), enabled);
-        try { data.save(file); }
-        catch (Exception ex) { plugin.getLogger().warning("Falha ao salvar configuração de seleção pública: " + ex.getMessage()); }
-        p.sendMessage(msg(enabled
-            ? "&aSua seleção de terreno agora fica visível para jogadores próximos."
-            : "&eSua seleção de terreno agora fica visível somente para você."));
-        refreshPreview(p);
     }
 
     private boolean isSurvival(World world) {
@@ -309,9 +293,10 @@ public final class ClaimsManager implements Listener {
         Location a = pos1.get(ownerId);
         Location b = pos2.get(ownerId);
         List<Player> viewers = new ArrayList<>();
-        boolean publicView = data.getBoolean("settings.public-selection." + ownerId, true);
+        // Sempre pública: qualquer jogador próximo que segure a pá de proteção vê a prévia.
         for (Player online : p.getWorld().getPlayers()) {
-            if (online.equals(p) || (publicView && online.getLocation().distanceSquared(p.getLocation()) <= 16384.0))
+            if (online.equals(p) || (isProtectionShovel(online.getInventory().getItemInMainHand())
+                && online.getLocation().distanceSquared(p.getLocation()) <= 16384.0))
                 viewers.add(online);
         }
         if (a == null && b == null) {
