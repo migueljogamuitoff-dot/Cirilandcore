@@ -364,6 +364,8 @@ public final class ProgressionManager implements Listener {
         if (key.equals("blocks-broken")) {
             // A tag Minerador é validada separadamente por blocos de mineração reais.
             notifyStatTag(player, "CONSTRUTOR", before, after, 500);
+        } else if (key.equals("mining-blocks")) {
+            notifyStatTag(player, "MINERADOR", before, after, 100);
         } else if (key.equals("mobs-killed")) {
             notifyStatTag(player, "CACADOR", before, after, 100);
             notifyStatTag(player, "EXTERMINADOR", before, after, 500);
@@ -665,6 +667,11 @@ public final class ProgressionManager implements Listener {
     }
 
     private void applyTag(Player player) {
+        String selected = activeTag(player.getUniqueId());
+        if (!tagUnlocked(player, selected)) {
+            data.set(path(player, "tag"), "NOVATO");
+            save();
+        }
         String text = getNameplatePrefix(player);
         player.setDisplayName(text + player.getName());
         player.setPlayerListName(text + player.getName());
