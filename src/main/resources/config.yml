@@ -163,13 +163,13 @@ pets:
   # Valores em moedas do servidor para desbloquear cada espécie básica.
   # Os pets especiais mini Wither e mini Warden vêm dos ranks VIP e SuperVIP.
   prices:
-    ZOMBIE: 150000
-    SKELETON: 220000
-    SPIDER: 200000
-    WOLF: 275000
-    FOX: 350000
-    BEE: 400000
-    CREEPER: 500000
-    BLAZE: 650000
-    IRON_GOLEM: 900000
-    ENDERMAN: 1200000
+    ZOMBIE: 1500000
+    SKELETON: 2000000
+    SPIDER: 2500000
+    WOLF: 3000000
+    FOX: 4000000
+    BEE: 5000000
+    CREEPER: 7000000
+    BLAZE: 9000000
+    IRON_GOLEM: 12000000
+    ENDERMAN: 15000000
