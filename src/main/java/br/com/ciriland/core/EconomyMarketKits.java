@@ -684,6 +684,7 @@ public final class EconomyMarketKits implements Listener {
         }
         long cooldown = plugin.getConfig().getLong("kits.cooldowns-seconds." + kit,
             switch (kit) {
+                case "iniciante" -> 3600L;
                 case "comida" -> 7200L;
                 case "protecao" -> 1800L;
                 case "vip" -> 604800L;
