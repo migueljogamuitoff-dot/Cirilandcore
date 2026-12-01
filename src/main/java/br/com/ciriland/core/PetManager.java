@@ -875,6 +875,7 @@ public final class PetManager implements Listener {
             }
         }
         int raw = event.getRawSlot();
+        if (title.equals(PET_ENCHANT)) { petEnchantClick(player, event, raw); return; }
         if (raw < 0 || raw >= event.getView().getTopInventory().getSize()) return;
         ItemStack clicked = event.getCurrentItem();
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
@@ -911,7 +912,6 @@ public final class PetManager implements Listener {
             return;
         }
         if (title.equals(EQUIP)) { equipmentClick(player, event, raw, action); return; }
-        if (title.equals(PET_ENCHANT)) { petEnchantClick(player, event, raw); return; }
         if (action.equals("CLOSE")) { player.closeInventory(); return; }
         if (action.equals("BACK")) { openMain(player); return; }
         if (action.equals("ACTIONS")) { openActions(player); return; }
@@ -955,6 +955,15 @@ public final class PetManager implements Listener {
 
     private void petEnchantClick(Player player, InventoryClickEvent event, int raw) {
         Inventory inv=event.getView().getTopInventory();
+        if(raw>=inv.getSize() && raw<event.getView().getTopInventory().getSize()+36){
+            ItemStack clicked=event.getCurrentItem();
+            if(clicked==null||clicked.getType().isAir())return;
+            int target=clicked.getType()==Material.ENCHANTED_BOOK?15:11;
+            ItemStack old=inv.getItem(target);
+            inv.setItem(target,clicked.clone());event.getClickedInventory().setItem(event.getSlot(),null);
+            if(old!=null&&!old.getType().isAir())give(player,old);
+            updatePetEnchantOutput(inv);return;
+        }
         if(raw==26){openMain(player);return;}
         if(raw==11||raw==15){
             ItemStack cursor=event.getCursor(),current=inv.getItem(raw);
