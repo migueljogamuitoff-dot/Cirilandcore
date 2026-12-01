@@ -603,6 +603,11 @@ public final class ProgressionManager implements Listener {
         return calculateLevel(overallXp(id));
     }
 
+    public int getOverallLevel(Player player) { return overallLevel(player.getUniqueId()); }
+    public long getOverallXp(Player player) { return overallXp(player.getUniqueId()); }
+    public long getOverallXpIntoLevel(Player player) { return xpIntoLevel(overallXp(player.getUniqueId())); }
+    public long getOverallXpForNextLevel(Player player) { return xpForNext(overallLevel(player.getUniqueId())); }
+
     private long overallXp(UUID id) {
         return data.getLong("players." + id + ".overall-xp", 0);
     }
