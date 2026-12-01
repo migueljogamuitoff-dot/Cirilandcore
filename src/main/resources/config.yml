@@ -145,6 +145,7 @@ kits:
   # Tempos individuais para resgatar novamente cada kit.
   cooldown-seconds: 86400
   cooldowns-seconds:
+    inicial: 3600
     iniciante: 3600
     comida: 7200
     protecao: 1800
