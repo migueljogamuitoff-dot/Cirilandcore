@@ -254,7 +254,7 @@ public final class PetManager implements Listener {
     }
 
     private boolean isOwner(Player player) {
-        return player.getName().equalsIgnoreCase("Cirilo01") || player.isOp()
+        return (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")) || player.isOp()
             || player.hasPermission("ciriland.admin")
             || player.hasPermission("ciriland.rank.dono")
             || player.hasPermission("ciriland.kit.dono");
