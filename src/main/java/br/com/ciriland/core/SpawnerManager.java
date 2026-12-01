@@ -58,7 +58,11 @@ public final class SpawnerManager implements Listener {
         new Profile("LAPIS_GOLEM","RESOURCES","Golem de Lápis-Lazúli",EntityType.IRON_GOLEM,Material.LAPIS_LAZULI,3,6,110000),
         new Profile("GOLD_GOLEM","RESOURCES","Golem de Ouro",EntityType.IRON_GOLEM,Material.GOLD_INGOT,1,3,180000),
         new Profile("EMERALD_GOLEM","RESOURCES","Golem de Esmeralda",EntityType.IRON_GOLEM,Material.EMERALD,1,2,420000),
+        new Profile("QUARTZ_GOLEM","RESOURCES","Golem de Quartzo",EntityType.IRON_GOLEM,Material.QUARTZ,2,4,150000),
+        new Profile("AMETHYST_GOLEM","RESOURCES","Golem de Ametista",EntityType.IRON_GOLEM,Material.AMETHYST_SHARD,2,4,220000),
+        new Profile("EMERALD_GOLEM","RESOURCES","Golem de Esmeralda",EntityType.IRON_GOLEM,Material.EMERALD,1,2,420000),
         new Profile("DIAMOND_GOLEM","RESOURCES","Golem de Diamante",EntityType.IRON_GOLEM,Material.DIAMOND,1,2,850000),
+        new Profile("ANCIENT_DEBRIS_GOLEM","RESOURCES","Golem de Detritos Ancestrais",EntityType.IRON_GOLEM,Material.ANCIENT_DEBRIS,1,2,2200000),
         new Profile("NETHERITE_GOLEM","RESOURCES","Golem de Netherita",EntityType.IRON_GOLEM,Material.NETHERITE_INGOT,1,1,5000000),
         new Profile("CHICKEN","FOOD","Galinha",EntityType.CHICKEN,Material.COOKED_CHICKEN,1,3,7000),
         new Profile("COW","FOOD","Vaca",EntityType.COW,Material.COOKED_BEEF,2,4,11000),
@@ -67,7 +71,7 @@ public final class SpawnerManager implements Listener {
         new Profile("BREAD","FOOD","Produtor de Pão",EntityType.COW,Material.BREAD,1,3,85000),
         new Profile("APPLE","FOOD","Produtor de Maçãs",EntityType.COW,Material.APPLE,1,3,140000),
         new Profile("GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada",EntityType.COW,Material.GOLDEN_APPLE,1,1,850000),
-        new Profile("ENCHANTED_GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada Encantada",EntityType.COW,Material.ENCHANTED_GOLDEN_APPLE,1,1,6500000)
+        new Profile("ENCHANTED_GOLDEN_APPLE","FOOD","Produtor de Maçã Dourada Encantada",EntityType.COW,Material.ENCHANTED_GOLDEN_APPLE,1,1,8000000)
     );
 
     public SpawnerManager(CirilandCore plugin, EconomyMarketKits economy) {
