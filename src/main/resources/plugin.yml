@@ -20,7 +20,7 @@ commands:
     description: Abre o menu de teleporte aleatorio.
     usage: /rtp
   ciriland:
-    description: Administração do The World SMP Core.
+    description: Administração do The World SMP.
     usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
     aliases: [theworld, twsmp]
 
@@ -92,7 +92,7 @@ commands:
 
 permissions:
   ciriland.admin:
-    description: Permite administrar o CirilandCore.
+    description: Permite administrar o The World SMP.
     default: op
 
   ciriland.kit.inicial:
