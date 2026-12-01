@@ -23,7 +23,6 @@ commands:
     description: Administração do The World SMP Core.
     usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
     aliases: [theworld, twsmp]
-    aliases: [theworld, twsmp]
 
   loja:
     description: Abre a loja do servidor.
@@ -43,8 +42,9 @@ commands:
     description: Mostra os jogadores mais ricos.
     usage: /baltop
   mercado:
-    description: Abre o mercado de jogadores.
-    usage: /mercado [vender <preco>|meus]
+    description: Abre o The World Market e os anuncios dos jogadores.
+    usage: /mercado [vender <preco>|meus|comprar]
+    aliases: [ah, auctionhouse]
   kit:
     description: Resgata um kit.
     usage: /kit [nome]
@@ -64,6 +64,10 @@ commands:
     description: Abre o painel de tags do jogador.
     usage: /tags
     aliases: [tag]
+  enderchest:
+    description: Abre o armazenamento virtual de acordo com seu rank.
+    usage: /enderchest [pagina]
+    aliases: [ec, echest]
 
 permissions:
   ciriland.admin:
@@ -99,3 +103,13 @@ permissions:
   ciriland.security.alerts:
     description: Recebe alertas de seguranca do servidor.
     default: op
+
+  theworld.enderchest.vip:
+    description: Acesso ao Ender Chest virtual VIP (10 páginas).
+    default: false
+  theworld.enderchest.supervip:
+    description: Acesso ao Ender Chest virtual SuperVIP (50 páginas).
+    default: false
+  theworld.enderchest.infinite:
+    description: Acesso ao Ender Chest virtual expandido.
+    default: false
