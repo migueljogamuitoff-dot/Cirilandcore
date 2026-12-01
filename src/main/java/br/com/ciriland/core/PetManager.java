@@ -946,7 +946,7 @@ public final class PetManager implements Listener {
         Inventory inv=Bukkit.createInventory(null,27,PET_ENCHANT);
         inv.setItem(11,new ItemStack(Material.AIR));
         inv.setItem(15,new ItemStack(Material.AIR));
-        inv.setItem(13,icon(Material.ANVIL,"&aResultado","&7Coloque o item e o livro encantado","OUTPUT"));
+        inv.setItem(13,icon(Material.ANVIL,"&aResultado",List.of("&7Coloque o item e o livro encantado"),"OUTPUT"));
         inv.setItem(22,icon(Material.ENCHANTED_BOOK,"&dAplicar encantamentos",List.of("&7Consome um livro encantado","&7O item recebe os encantamentos compatíveis"),"APPLY_PET_ENCHANT"));
         inv.setItem(26,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
         inv.setItem(4,icon(Material.BOOK,"&d&lENCANTAMENTO DO COMPANHEIRO",List.of("&7Slot esquerdo: item","&7Slot direito: livro encantado"),"HEADER"));
