@@ -64,12 +64,15 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        String name = command.getName().toLowerCase();
+        String name = command.getName().toLowerCase(java.util.Locale.ROOT);
+        String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
         if (sender instanceof Player player && virtualEnderChestManager != null
-            && (name.equals("enderchest") || name.equals("ec") || name.equals("echest")))
+            && (name.equals("enderchest") || usedLabel.equals("enderchest")
+                || usedLabel.equals("ec") || usedLabel.equals("echest")))
             return virtualEnderChestManager.command(player, args);
         if (sender instanceof Player player && auctionHouseManager != null
-            && (name.equals("mercado") || name.equals("ah") || name.equals("auctionhouse")))
+            && (name.equals("mercado") || usedLabel.equals("mercado")
+                || usedLabel.equals("ah") || usedLabel.equals("auctionhouse")))
             return auctionHouseManager.command(player, args);
         if (sender instanceof Player player && progressionManager != null
             && progressionManager.command(player, name)) return true;
