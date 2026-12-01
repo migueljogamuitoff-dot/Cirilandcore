@@ -89,6 +89,12 @@ public final class CombatManager implements Listener {
             plugin.getConfig().getString("messages.prefix", "&8[&5The World SMP&8] &r"));
     }
 
+    private void clearAllPotionEffects(Player player) {
+        if (player == null || !player.isOnline()) return;
+        for (org.bukkit.potion.PotionEffect effect : new ArrayList<>(player.getActivePotionEffects()))
+            player.removePotionEffect(effect.getType());
+    }
+
     private void startCombatEffects(Player player) {
         if(player==null||bypass(player))return;
         ProgressionManager progression=plugin.getProgressionManager();
@@ -107,6 +113,9 @@ public final class CombatManager implements Listener {
 
     private void tagPair(Player first,Player second) {
         if(first==null||second==null||first.equals(second))return;
+        // /effect clear para os dois lados: nenhum buff de pet ou poção permanece no PvP.
+        clearAllPotionEffects(first);
+        clearAllPotionEffects(second);
         long now=System.currentTimeMillis();
         UUID a=first.getUniqueId(),b=second.getUniqueId();
         Map<UUID,Fight> firstMap=fights.computeIfAbsent(a,k->new HashMap<>());
