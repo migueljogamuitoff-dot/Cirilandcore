@@ -107,7 +107,10 @@ public final class PetManager implements Listener {
             case "guardar", "recall" -> recall(player);
             case "equipar", "equip" -> openEquipment(player);
             case "upgrade", "melhorar" -> openUpgrades(player);
-            case "skin", "visual" -> openCosmetics(player);
+            case "skin", "visual" -> {
+                if (args.length >= 2) setPetSkin(player, args[1]);
+                else openCosmetics(player);
+            }
             case "nome", "name", "renomear" -> rename(player, args);
             case "seguir" -> setMode(player, "FOLLOW");
             case "parar" -> setMode(player, "STAY");
@@ -152,7 +155,7 @@ public final class PetManager implements Listener {
         pet.getPersistentDataContainer().set(petKey, PersistentDataType.STRING, "theworld-pet-v1");
         pet.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, owner.getUniqueId().toString());
         updateName(owner, pet);
-        attachModel(pet);
+        attachModel(owner, pet);
     }
 
     private void initModelHook() {
@@ -163,7 +166,7 @@ public final class PetManager implements Listener {
         try {
             Class<?> type = Class.forName("br.com.ciriland.core.BetterModelPetHook");
             modelHook = type.getConstructor(CirilandCore.class).newInstance(plugin);
-            modelAttachMethod = type.getMethod("attach", Entity.class);
+            modelAttachMethod = type.getMethod("attach", Entity.class, String.class);
             modelPlayMethod = type.getMethod("play", Entity.class, String.class, boolean.class);
             modelRemoveMethod = type.getMethod("remove", Entity.class);
             plugin.getLogger().info("Integração BetterModel preparada. Modelo: "
@@ -174,10 +177,12 @@ public final class PetManager implements Listener {
         }
     }
 
-    private void attachModel(Entity entity) {
+    private void attachModel(Player owner, Entity entity) {
         if (modelHook == null || modelAttachMethod == null) return;
-        try { modelAttachMethod.invoke(modelHook, entity); }
-        catch (ReflectiveOperationException ex) {
+        try {
+            String skin = data.getString(path(owner, "skin"), owner.getName());
+            modelAttachMethod.invoke(modelHook, entity, skin);
+        } catch (ReflectiveOperationException ex) {
             plugin.getLogger().warning("Falha ao anexar modelo 3D ao pet: " + ex.getMessage());
         }
     }
@@ -254,6 +259,21 @@ public final class PetManager implements Listener {
         data.set(path(owner, "entity"), null);
         save();
         owner.sendMessage(prefix() + color("&eSeu companheiro foi guardado."));
+    }
+
+    private void setPetSkin(Player player, String account) {
+        if (!account.matches("[A-Za-z0-9_]{3,16}")) {
+            player.sendMessage(prefix() + color("&cUse um nick Minecraft válido, com 3 a 16 caracteres."));
+            return;
+        }
+        data.set(path(player, "skin"), account);
+        save();
+        Vindicator pet = getPet(player);
+        if (pet != null) {
+            removeModel(pet);
+            attachModel(player, pet);
+        }
+        player.sendMessage(prefix() + color("&aSkin do companheiro definida para &f" + account + "&a."));
     }
 
     private void rename(Player player, String[] args) {
@@ -368,6 +388,8 @@ public final class PetManager implements Listener {
         inv.setItem(12, icon(Material.GOLD_INGOT, "&6Aura dourada", List.of("&7Partículas douradas"), "AURA:GOLD"));
         inv.setItem(14, icon(Material.PRISMARINE_CRYSTALS, "&bAura azul", List.of("&7Partículas azuis"), "AURA:BLUE"));
         inv.setItem(16, icon(Material.BARRIER, "&7Sem aura", List.of(), "AURA:NONE"));
+        inv.setItem(18, icon(Material.PLAYER_HEAD, "&eSkin do Minecraft",
+            List.of("&7Use /pet skin <nick>", "&7Procure skins em NameMC ou SkinMC"), "SKIN_COMMAND"));
         inv.setItem(22, icon(Material.NAME_TAG, "&eRenomear", List.of("&7Use /pet nome <nome>"), "RENAME"));
         player.openInventory(inv);
     }
@@ -480,6 +502,11 @@ public final class PetManager implements Listener {
             data.set(path(player, "aura"), action.substring(5));
             save();
             player.sendMessage(prefix() + color("&aVisual atualizado."));
+            player.closeInventory();
+            return;
+        }
+        if (action.equals("SKIN_COMMAND")) {
+            player.sendMessage(prefix() + color("&ePara trocar a aparência: &f/pet skin <nick Minecraft>"));
             player.closeInventory();
             return;
         }
