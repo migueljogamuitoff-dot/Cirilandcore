@@ -41,6 +41,9 @@ public final class CirilandScoreboard implements Listener {
         String world = player.getWorld().getName();
         if (world.length() > 16) world = world.substring(0, 16);
         String rank = rankOf(player);
+        int level = plugin.getProgressionManager() == null ? 1 : plugin.getProgressionManager().getOverallLevel(player);
+        long xpNow = plugin.getProgressionManager() == null ? 0 : plugin.getProgressionManager().getOverallXpIntoLevel(player);
+        long xpNext = plugin.getProgressionManager() == null ? 100 : plugin.getProgressionManager().getOverallXpForNextLevel(player);
         String[] lines = {
             "&8&m--------------------",
             "&d&l✦ THE WORLD SMP ✦",
@@ -48,12 +51,12 @@ public final class CirilandScoreboard implements Listener {
             "&8",
             "&b☻ &7Jogador: &f" + player.getName(),
             "&6♛ &7Rank: " + rank,
+            "&e✦ &7Nível: &a" + level + " &8| &f" + xpNow + "/" + xpNext + " XP",
             "&a$ &7Saldo: &f" + money.format(plugin.getBalance(player)),
             "&8&m--------------------",
             "&b● &7Online: &f" + Bukkit.getOnlinePlayers().size(),
             "&d⌂ &7Mundo: &f" + world,
-            "&5☠ &dWARDEN &8• &7ZUMBI",
-            "&8&m--------------------",
+            "&8",
             "&e⚒ &7/jobs &8• &d/pet",
             "&7Sua aventura começa aqui",
             "&8&m--------------------"
