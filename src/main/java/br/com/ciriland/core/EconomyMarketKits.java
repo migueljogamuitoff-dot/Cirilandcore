@@ -35,7 +35,7 @@ public final class EconomyMarketKits implements Listener {
     private final Map<UUID, String> shopCategoryByPlayer = new HashMap<>();
     private final Map<UUID, Integer> shopPageByPlayer = new HashMap<>();
     private static final String[] SHOP_CATEGORIES = {
-        "BLOCKS","ORES","DECORATION","TOOLS","COMBAT","FOOD","FARMING","REDSTONE","MOB_DROPS","OTHER"
+        "BUILDING","WOOD","STONE","NETHER","END","ORES","DECORATION","TOOLS","COMBAT","FOOD","FARMING","REDSTONE","MOB_DROPS","OTHER"
     };
     private static final String MARKET = color("&8✦ &5The World SMP &8- &dMercado");
     private static final String KIT_TITLE = color("&8✦ &5The World SMP &8- &dCentral de Kits");
@@ -137,16 +137,18 @@ public final class EconomyMarketKits implements Listener {
             "&7Escolha uma categoria para começar"
         )));
         Material[] icons = {
-            Material.BRICKS, Material.DIAMOND_ORE, Material.LANTERN, Material.DIAMOND_PICKAXE,
+            Material.BRICKS, Material.OAK_LOG, Material.STONE_BRICKS, Material.NETHERRACK,
+            Material.END_STONE, Material.DIAMOND_ORE, Material.LANTERN, Material.DIAMOND_PICKAXE,
             Material.NETHERITE_SWORD, Material.COOKED_BEEF, Material.WHEAT, Material.REDSTONE,
             Material.BONE, Material.CHEST
         };
         String[] labels = {
-            "&aBlocos", "&bMinérios e recursos", "&dDecoração", "&eFerramentas",
+            "&aConstrução", "&6Madeiras", "&7Pedras e minerais", "&cNether",
+            "&dEnd", "&bMinérios e metais", "&dDecoração", "&eFerramentas",
             "&cCombate e armaduras", "&6Comida", "&2Fazenda", "&cRedstone",
             "&5Drops de monstros", "&fOutros itens"
         };
-        int[] slots = {10,12,14,16,19,21,23,25,28,30};
+        int[] slots = {10,12,14,16,19,21,23,25,28,30,32,34,37,39};
         for (int i = 0; i < SHOP_CATEGORIES.length; i++) {
             String category = SHOP_CATEGORIES[i];
             int count = shopItems(category).size();
@@ -154,7 +156,7 @@ public final class EconomyMarketKits implements Listener {
                 "&8Organizados por categoria", TAG + "CATEGORY:" + category);
             inv.setItem(slots[i], named(icons[i], labels[i], lore));
         }
-        inv.setItem(32, named(Material.SPAWNER, "&6Spawners de Mobs", List.of(
+        inv.setItem(41, named(Material.SPAWNER, "&6Spawners de Mobs", List.of(
             "&7Do Zombie ao Iron Golem",
             "&7Todos os spawners sem bosses",
             "&eClique para abrir a loja",
@@ -261,11 +263,8 @@ public final class EconomyMarketKits implements Listener {
         if (material == null || material.isAir() || !material.isItem()) return false;
         String name = material.name();
         if (name.endsWith("_SPAWN_EGG") || name.equals("EGG") || name.equals("TURTLE_EGG")
-            || name.equals("ELYTRA") || name.equals("BEACON") || name.equals("DRAGON_EGG")
-            || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER") || name.equals("VAULT")
-            || name.equals("TOTEM_OF_UNDYING") || name.equals("ENCHANTED_GOLDEN_APPLE")
-            || name.equals("MACE") || name.equals("TRIDENT") || name.startsWith("NETHERITE_")
-            || name.equals("END_CRYSTAL") || name.equals("NETHER_STAR")) return false;
+            || name.equals("DRAGON_EGG") || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER")
+            || name.equals("VAULT") || name.equals("END_CRYSTAL")) return false;
         return switch (material) {
             case BEDROCK, BARRIER, COMMAND_BLOCK, CHAIN_COMMAND_BLOCK, REPEATING_COMMAND_BLOCK,
                  COMMAND_BLOCK_MINECART, STRUCTURE_BLOCK, STRUCTURE_VOID, JIGSAW, LIGHT,
@@ -302,14 +301,31 @@ public final class EconomyMarketKits implements Listener {
             || n.contains("BANNER") || n.contains("POT") || n.contains("HEAD") || n.contains("SKULL")
             || n.contains("PAINTING") || n.contains("FRAME") || n.contains("LANTERN") || n.contains("TORCH")
             || n.contains("BED") || n.contains("HANGING_SIGN")) return "DECORATION";
-        if (material.isBlock()) return "BLOCKS";
+        if (n.endsWith("_LOG") || n.endsWith("_WOOD") || n.endsWith("_PLANKS")
+            || n.endsWith("_LEAVES") || n.endsWith("_SAPLING") || n.endsWith("_HANGING_SIGN")
+            || n.endsWith("_BOAT") || n.endsWith("_CHEST_BOAT")) return "WOOD";
+        if (n.startsWith("NETHER_") || n.startsWith("CRIMSON_") || n.startsWith("WARPED_")
+            || n.contains("NETHERRACK") || n.contains("BASALT") || n.contains("BLACKSTONE")
+            || n.contains("GLOWSTONE") || n.contains("SOUL_")) return "NETHER";
+        if (n.startsWith("END_") || n.startsWith("PURPUR") || n.startsWith("CHORUS")
+            || n.contains("SHULKER")) return "END";
+        if (n.contains("STONE") || n.contains("COBBLE") || n.contains("DEEPSLATE")
+            || n.contains("GRANITE") || n.contains("DIORITE") || n.contains("ANDESITE")
+            || n.contains("TUFF") || n.contains("CALCITE") || n.contains("DRIPSTONE")
+            || n.contains("BRICKS") || n.contains("SANDSTONE") || n.contains("CONCRETE")
+            || n.contains("TERRACOTTA")) return "STONE";
+        if (material.isBlock()) return "BUILDING";
         return "OTHER";
     }
 
     private String categoryLabel(String category) {
         return switch (category) {
-            case "BLOCKS" -> "Blocos";
-            case "ORES" -> "Minérios e recursos";
+            case "BUILDING" -> "Construção";
+            case "WOOD" -> "Madeiras";
+            case "STONE" -> "Pedras e minerais";
+            case "NETHER" -> "Nether";
+            case "END" -> "End";
+            case "ORES" -> "Minérios e metais";
             case "DECORATION" -> "Decoração";
             case "TOOLS" -> "Ferramentas";
             case "COMBAT" -> "Combate e armaduras";
@@ -333,34 +349,61 @@ public final class EconomyMarketKits implements Listener {
 
     private double buyPrice(Material material) {
         String path = "shop-prices." + material.name() + ".buy";
-        if (plugin.getConfig().contains(path)) return Math.max(0.01, plugin.getConfig().getDouble(path));
+        if (plugin.getConfig().contains(path)) return Math.max(1.0, plugin.getConfig().getDouble(path));
         String n = material.name();
-        if (n.contains("NETHERITE")) return n.equals("NETHERITE_BLOCK") ? 6400 : 800;
-        if (n.equals("ELYTRA")) return 5000;
-        if (n.equals("ENCHANTED_GOLDEN_APPLE")) return 1200;
-        if (n.equals("DIAMOND") || n.equals("DIAMOND_BLOCK")) return n.equals("DIAMOND") ? 120 : 1080;
-        if (n.equals("EMERALD") || n.equals("EMERALD_BLOCK")) return n.equals("EMERALD") ? 70 : 630;
-        if (n.contains("ANCIENT_DEBRIS")) return 450;
-        if (n.contains("DIAMOND_ORE") || n.contains("EMERALD_ORE")) return 180;
-        if (n.contains("GOLD_INGOT")) return 35;
-        if (n.contains("IRON_INGOT")) return 18;
-        if (n.contains("COPPER_INGOT")) return 9;
-        if (categoryFor(material).equals("ORES")) return 12;
-        if (material.isEdible()) return n.contains("GOLDEN") ? 28 : 4;
-        if (categoryFor(material).equals("COMBAT")) return 45;
-        if (categoryFor(material).equals("TOOLS")) return 30;
-        if (n.endsWith("_LOG") || n.endsWith("_WOOD")) return 8;
-        if (n.equals("DIRT") || n.equals("COBBLESTONE") || n.equals("GRAVEL") || n.equals("SAND")) return 1;
-        if (material.isBlock()) return 3;
-        return 6;
+        if (n.equals("BEACON")) return 12000;
+        if (n.equals("ELYTRA")) return 18000;
+        if (n.equals("TOTEM_OF_UNDYING")) return 8000;
+        if (n.equals("ENCHANTED_GOLDEN_APPLE")) return 4500;
+        if (n.equals("NETHER_STAR")) return 7500;
+        if (n.equals("NETHERITE_BLOCK")) return 25000;
+        if (n.equals("NETHERITE_INGOT")) return 3200;
+        if (n.equals("NETHERITE_SCRAP") || n.equals("ANCIENT_DEBRIS")) return 900;
+        if (n.startsWith("NETHERITE_")) return 6500;
+        if (n.equals("DIAMOND_BLOCK")) return 1800;
+        if (n.equals("DIAMOND") || n.contains("DIAMOND_ORE")) return n.equals("DIAMOND") ? 220 : 260;
+        if (n.equals("EMERALD_BLOCK")) return 1100;
+        if (n.equals("EMERALD") || n.contains("EMERALD_ORE")) return n.equals("EMERALD") ? 130 : 170;
+        if (n.equals("SHULKER_SHELL")) return 1400;
+        if (n.equals("SHULKER_BOX")) return 2200;
+        if (n.equals("GOLD_INGOT") || n.equals("RAW_GOLD")) return 42;
+        if (n.equals("IRON_INGOT") || n.equals("RAW_IRON")) return 28;
+        if (n.equals("COPPER_INGOT") || n.equals("RAW_COPPER")) return 14;
+        if (n.equals("GOLD_BLOCK")) return 360;
+        if (n.equals("IRON_BLOCK")) return 240;
+        if (n.equals("COAL")) return 9;
+        if (n.equals("REDSTONE")) return 12;
+        if (n.equals("LAPIS_LAZULI")) return 18;
+        if (n.equals("QUARTZ")) return 16;
+        if (categoryFor(material).equals("ORES")) return 20;
+        if (material.isEdible()) return n.contains("GOLDEN") ? 35 : 7;
+        if (categoryFor(material).equals("COMBAT") || categoryFor(material).equals("TOOLS")) {
+            if (n.startsWith("NETHERITE_") || n.equals("MACE") || n.equals("TRIDENT")) return 6500;
+            if (n.startsWith("DIAMOND_")) return 950;
+            if (n.startsWith("IRON_")) return 220;
+            if (n.startsWith("GOLDEN_")) return 150;
+            if (n.startsWith("STONE_")) return 65;
+            if (n.startsWith("WOODEN_")) return 35;
+            return 90;
+        }
+        if (n.endsWith("_LOG") || n.endsWith("_WOOD") || n.endsWith("_STEM") || n.endsWith("_HYPHAE")) return 14;
+        if (n.endsWith("_PLANKS")) return 6;
+        if (n.equals("DIRT") || n.equals("COARSE_DIRT") || n.equals("ROOTED_DIRT")) return 2;
+        if (n.equals("COBBLESTONE") || n.equals("COBBLED_DEEPSLATE")) return 3;
+        if (n.equals("GRAVEL") || n.equals("SAND")) return 4;
+        if (n.equals("STONE") || n.equals("DEEPSLATE")) return 5;
+        if (n.contains("BRICKS") || n.contains("GLASS") || n.contains("CONCRETE")) return 12;
+        if (categoryFor(material).equals("DECORATION")) return 18;
+        if (material.isBlock()) return 8;
+        return 12;
     }
 
     private double sellPrice(Material material) {
         String path = "shop-prices." + material.name() + ".sell";
         if (plugin.getConfig().contains(path)) return Math.max(0, plugin.getConfig().getDouble(path));
-        String legacyPath = "sell-prices." + material.name();
-        if (plugin.getConfig().contains(legacyPath)) return Math.max(0, plugin.getConfig().getDouble(legacyPath));
-        return Math.round(buyPrice(material) * 0.25 * 100.0) / 100.0;
+        // Valores antigos de sell-prices eram muito baixos e quebravam a economia.
+        // A partir desta versão, a venda padrão é 30% do preço oficial de compra.
+        return Math.round(buyPrice(material) * 0.30 * 100.0) / 100.0;
     }
 
     private String money(double value) {
