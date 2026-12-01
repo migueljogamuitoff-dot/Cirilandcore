@@ -130,7 +130,7 @@ public final class ProgressionManager implements Listener {
             {"MESTRE","Mestre","&d","25","level","ENCHANTED_BOOK"},
             {"LENDA","Lenda","&6","40","level","NETHER_STAR"},
             {"IMORTAL","Imortal","&c","60","level","TOTEM_OF_UNDYING"},
-            {"MINERADOR","Minerador","&e","100","blocks","IRON_PICKAXE"},
+            {"MINERADOR","Minerador","&e","100","mining","IRON_PICKAXE"},
             {"CONSTRUTOR","Construtor","&b","500","blocks","BRICKS"},
             {"CACADOR","Caçador","&2","100","mobs","BOW"},
             {"EXTERMINADOR","Exterminador","&c","500","mobs","NETHERITE_SWORD"},
@@ -174,7 +174,7 @@ public final class ProgressionManager implements Listener {
             case "MESTRE" -> overallLevel(id) >= 25;
             case "LENDA" -> overallLevel(id) >= 40;
             case "IMORTAL" -> overallLevel(id) >= 60;
-            case "MINERADOR" -> stat(id, "blocks-broken") >= 100;
+            case "MINERADOR" -> stat(id, "mining-blocks") >= 100;
             case "CONSTRUTOR" -> stat(id, "blocks-broken") >= 500;
             case "CACADOR" -> stat(id, "mobs-killed") >= 100;
             case "EXTERMINADOR" -> stat(id, "mobs-killed") >= 500;
@@ -194,7 +194,7 @@ public final class ProgressionManager implements Listener {
             case "MESTRE" -> "nível geral 25";
             case "LENDA" -> "nível geral 40";
             case "IMORTAL" -> "nível geral 60";
-            case "MINERADOR" -> "quebrar 100 blocos";
+            case "MINERADOR" -> "minerar 100 blocos de pedra ou minério";
             case "CONSTRUTOR" -> "quebrar 500 blocos";
             case "CACADOR" -> "matar 100 mobs";
             case "EXTERMINADOR" -> "matar 500 mobs";
@@ -228,7 +228,7 @@ public final class ProgressionManager implements Listener {
     public String getNameplatePrefix(Player player) {
         String stored = plugin.getEconomyMarketKits() == null ? "" :
             plugin.getEconomyMarketKits().storedRank(player);
-        if (player.getName().equalsIgnoreCase("Cirilo01")) return color("&d&l[DONO] &c&l[ADMIN] ");
+        if (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")) return color("&d&l[DONO] &c&l[ADMIN] ");
         if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
             return color("&c&l[ADMIN] ");
         if (player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
@@ -301,9 +301,11 @@ public final class ProgressionManager implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
     public void onBlockBreak(BlockBreakEvent event) {
         Player player = event.getPlayer();
+        // Proteção extra: nunca recompensa tentativa de quebrar dentro do terreno alheio.
+        if (plugin.getClaimsManager() != null && !plugin.getClaimsManager().canBuildAt(player, event.getBlock().getLocation())) return;
         Material m = event.getBlock().getType();
         String skill = null;
         long amount = 0;
@@ -311,6 +313,7 @@ public final class ProgressionManager implements Listener {
         else if (isLog(m)) { skill = "WOODCUTTING"; amount = 6; }
         else if (isCrop(m)) { skill = "FARMING"; amount = 3; }
         incrementStat(player, "blocks-broken", 1);
+        if (isMiningBlock(m)) incrementStat(player, "mining-blocks", 1);
         if (isCrop(m)) incrementStat(player, "crops-harvested", 1);
         if (skill != null) award(player, skill, amount);
     }
@@ -358,7 +361,7 @@ public final class ProgressionManager implements Listener {
         data.set(path, after);
         save();
         if (key.equals("blocks-broken")) {
-            notifyStatTag(player, "MINERADOR", before, after, 100);
+            // A tag Minerador é validada separadamente por blocos de mineração reais.
             notifyStatTag(player, "CONSTRUTOR", before, after, 500);
         } else if (key.equals("mobs-killed")) {
             notifyStatTag(player, "CACADOR", before, after, 100);
@@ -626,6 +629,17 @@ public final class ProgressionManager implements Listener {
 
     private long xpForNext(int level) {
         return 75L + (long)level * 35L + (long)level * level * 5L;
+    }
+
+    private boolean isMiningBlock(Material m) {
+        if (isOre(m)) return true;
+        String n = m.name();
+        return n.equals("STONE") || n.equals("DEEPSLATE") || n.equals("COBBLESTONE")
+            || n.equals("COBBLED_DEEPSLATE") || n.equals("TUFF") || n.equals("CALCITE")
+            || n.equals("GRANITE") || n.equals("DIORITE") || n.equals("ANDESITE")
+            || n.equals("BLACKSTONE") || n.equals("BASALT") || n.equals("SMOOTH_BASALT")
+            || n.equals("NETHERRACK") || n.equals("END_STONE") || n.equals("TUFF_BRICKS")
+            || n.equals("DRIPSTONE_BLOCK") || n.equals("OBSIDIAN") || n.equals("CRYING_OBSIDIAN");
     }
 
     private boolean isOre(Material m) {
