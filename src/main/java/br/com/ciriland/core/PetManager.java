@@ -938,7 +938,7 @@ public final class PetManager implements Listener {
     public void onMenu(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = event.getView().getTitle();
-        if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP) && !title.equals(PET_RESOURCES)
+        if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP) && !title.equals(PET_RESOURCES) && !title.equals(PET_QUANTITY)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)
             && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE) && !title.equals(PET_ENCHANT)) return;
         int raw=event.getRawSlot();
@@ -1905,8 +1905,7 @@ public final class PetManager implements Listener {
 
         String selected = data.getString(path(owner, "work-target"), mining ? "IRON_ORE" : "OAK_LOG");
         int requested=data.getInt(path(owner,"work-amount"),64);
-        int collected=countCollected(owner,selected);
-        data.set(path(owner,"work-collected"),collected);
+        int collected=data.getInt(path(owner,"work-collected"),0);
         if(requested>=0&&collected>=requested){
             data.set(path(owner,"mode"),"FOLLOW");workTargets.remove(id);caveTargets.remove(id);save();
             owner.sendMessage(prefix()+color("&aExpedição concluída! &7Coletados: &e"+collected+" &7de &f"+selected+"&7."));return;
@@ -2010,6 +2009,7 @@ public final class PetManager implements Listener {
         // Remove apenas o bloco autorizado e guarda todos os drops na mochila do companheiro.
         target.setType(Material.AIR, false);
         for (ItemStack drop : drops) storePetItem(owner, drop);
+        data.set(path(owner,"work-collected"),collected+1);
 
         workTargets.remove(id);
         workScanAt.put(id, 0L);
