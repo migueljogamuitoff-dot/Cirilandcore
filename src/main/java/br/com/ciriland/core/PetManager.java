@@ -1904,17 +1904,22 @@ public final class PetManager implements Listener {
         World world = center.getWorld();
         Block best = null; double bestDistance = Double.MAX_VALUE;
         int vertical = 6 + Math.min(8, Math.max(0, (radius - 12) / 3));
-        for (int x=-radius;x<=radius;x++) for(int y=-vertical;y<=vertical;y++) for(int z=-radius;z<=radius;z++) {
-            int by=center.getBlockY()+y;
-            if(by<world.getMinHeight()||by>=world.getMaxHeight())continue;
-            Block block=world.getBlockAt(center.getBlockX()+x,by,center.getBlockZ()+z);
-            if(!isWorkTarget(block,selected))continue;
-            boolean exposed=block.getRelative(1,0,0).isPassable()||block.getRelative(-1,0,0).isPassable()
-                ||block.getRelative(0,1,0).isPassable()||block.getRelative(0,-1,0).isPassable()
-                ||block.getRelative(0,0,1).isPassable()||block.getRelative(0,0,-1).isPassable();
-            if(!exposed)continue;
-            double dist=block.getLocation().distanceSquared(center);
-            if(dist<bestDistance){bestDistance=dist;best=block;}
+        for (int x=-radius;x<=radius;x++) for(int z=-radius;z<=radius;z++) {
+            int bx=center.getBlockX()+x, bz=center.getBlockZ()+z;
+            // Nunca carrega chunks à força só para o pet procurar minério.
+            if (!world.isChunkLoaded(bx >> 4, bz >> 4)) continue;
+            for(int y=-vertical;y<=vertical;y++) {
+                int by=center.getBlockY()+y;
+                if(by<world.getMinHeight()||by>=world.getMaxHeight())continue;
+                Block block=world.getBlockAt(bx,by,bz);
+                if(!isWorkTarget(block,selected))continue;
+                boolean exposed=block.getRelative(1,0,0).isPassable()||block.getRelative(-1,0,0).isPassable()
+                    ||block.getRelative(0,1,0).isPassable()||block.getRelative(0,-1,0).isPassable()
+                    ||block.getRelative(0,0,1).isPassable()||block.getRelative(0,0,-1).isPassable();
+                if(!exposed)continue;
+                double dist=block.getLocation().distanceSquared(center);
+                if(dist<bestDistance){bestDistance=dist;best=block;}
+            }
         }
         return best;
     }
