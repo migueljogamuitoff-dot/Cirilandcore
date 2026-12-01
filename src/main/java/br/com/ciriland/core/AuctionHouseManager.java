@@ -31,6 +31,7 @@ public final class AuctionHouseManager implements Listener {
     private final File marketFile;
     private final YamlConfiguration market;
     private final NamespacedKey protectedToolKey;
+    private final NamespacedKey rentalItemKey;
 
     private static final String MAIN = color("&8✦ &5THE WORLD SMP &8- &dMercado");
     private static final String CATEGORIES = color("&8✦ &5THE WORLD SMP &8- &dComprar");
@@ -51,6 +52,7 @@ public final class AuctionHouseManager implements Listener {
         if (!plugin.getDataFolder().exists()) plugin.getDataFolder().mkdirs();
         this.market = YamlConfiguration.loadConfiguration(marketFile);
         this.protectedToolKey = new NamespacedKey(plugin, "claim_selection_tool");
+        this.rentalItemKey = new NamespacedKey(plugin, "rental_item_id");
         expireListings();
         Bukkit.getScheduler().runTaskTimer(plugin, this::expireListings, 1200L, 1200L);
     }
@@ -210,6 +212,11 @@ public final class AuctionHouseManager implements Listener {
         if (hand.hasItemMeta() && hand.getItemMeta().getPersistentDataContainer()
             .has(protectedToolKey, PersistentDataType.STRING)) {
             player.sendMessage(prefix() + color("&cA pá de proteção não pode ser anunciada."));
+            return;
+        }
+        if (hand.hasItemMeta() && hand.getItemMeta().getPersistentDataContainer()
+            .has(rentalItemKey, PersistentDataType.STRING)) {
+            player.sendMessage(prefix() + color("&cItens alugados não podem ser revendidos no mercado."));
             return;
         }
         int limit = listingLimit(player);
