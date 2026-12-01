@@ -78,6 +78,7 @@ public final class PetManager implements Listener {
     private java.lang.reflect.Method modelPlayMethod;
     private java.lang.reflect.Method modelRemoveMethod;
     private final Map<UUID, Mob> active = new HashMap<>();
+    private final Map<UUID, UUID> retaliationTargets = new HashMap<>();
     private final Map<UUID, Long> cooldowns = new HashMap<>();
     private final Map<UUID, Long> maceCooldowns = new HashMap<>();
     private final Map<UUID, Long> sonicCooldowns = new HashMap<>();
@@ -1295,12 +1296,23 @@ public final class PetManager implements Listener {
     }
 
     private void followMovementTick() {
+        long now=System.currentTimeMillis();
         for (Map.Entry<UUID, Mob> entry : active.entrySet()) {
             Player owner = Bukkit.getPlayer(entry.getKey());
             Mob pet = entry.getValue();
             if (owner == null || !owner.isOnline() || pet == null || !pet.isValid() || pet.isDead()) continue;
             if (isAngry(owner)) {
                 follow(owner, pet);
+                continue;
+            }
+            LivingEntity retaliation=retaliationTarget(owner,pet);
+            if(retaliation!=null){
+                pet.setAI(true);pet.setAware(true);
+                if(pet.getTarget()!=retaliation)pet.setTarget(retaliation);
+                if(now>=cooldowns.getOrDefault(owner.getUniqueId(),0L)){
+                    attack(owner,pet,retaliation,now);
+                    cooldowns.put(owner.getUniqueId(),now+1200L);
+                }
                 continue;
             }
             String currentMode = mode(owner);
@@ -1399,6 +1411,8 @@ public final class PetManager implements Listener {
 
     private void follow(Player owner, Mob pet) {
         if (owner.getWorld() != pet.getWorld()) return;
+        LivingEntity retaliation=retaliationTarget(owner,pet);
+        if(retaliation!=null&&pet.getTarget()==retaliation)return;
         if(pet.getTarget()!=null && (pet.getTarget().equals(owner)||isPet(pet.getTarget())))pet.setTarget(null);
         if (pet.getTarget() instanceof Monster targetMob && targetMob.isValid() && !targetMob.isDead()) return;
         Location ownerLoc = owner.getLocation();
@@ -1581,11 +1595,11 @@ public final class PetManager implements Listener {
             || entity instanceof Player || isPet(entity);
     }
 
-    private void attack(Player owner, Mob pet, Monster target, long now) {
+    private void attack(Player owner, Mob pet, LivingEntity target, long now) {
         if (isForbidden(target) || !target.isValid() || target.isDead()) return;
         ItemStack weapon = data.getItemStack(path(owner, "gear.weapon"));
         String material = weapon == null ? "" : weapon.getType().name();
-        if (sonicBoom(owner,pet,target,now)) return;
+        if (target instanceof Monster monster && sonicBoom(owner,pet,monster,now)) return;
         if (material.equals("MACE")) {
             maceSlam(owner, pet, target);
             return;
@@ -1654,7 +1668,7 @@ public final class PetManager implements Listener {
         return 2.5;
     }
 
-    private void maceSlam(Player owner, Mob pet, Monster target) {
+    private void maceSlam(Player owner, Mob pet, LivingEntity target) {
         if (!target.isValid() || target.isDead() || isForbidden(target)) return;
         long currentTime = System.currentTimeMillis();
         if (maceCooldowns.getOrDefault(owner.getUniqueId(), 0L) > currentTime) return;
@@ -1861,7 +1875,7 @@ public final class PetManager implements Listener {
     private void applyPetAbilities(Player owner, Mob pet, long now) {
         if (owner.getWorld() != pet.getWorld() || owner.getLocation().distanceSquared(pet.getLocation()) > 256) return;
         CombatManager combat = plugin.getCombatManager();
-        if (combat != null && combat.isInCombat(owner)) return;
+        if (combat != null && combat.isInCombat(owner)) { for(PotionEffectType type:petBuffTypes())owner.removePotionEffect(type); return; }
         List<String> abilities = isOwner(owner)
             ? List.of("ZOMBIE","SKELETON","SPIDER","WOLF","FOX","BEE","CREEPER","BLAZE","IRON_GOLEM","ENDERMAN","WITHER","WARDEN")
             : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()), "WARDEN");
@@ -2083,12 +2097,62 @@ public final class PetManager implements Listener {
         }
     }
 
+    private LivingEntity retaliationTarget(Player owner,Mob pet){
+        UUID targetId=retaliationTargets.get(owner.getUniqueId());
+        if(targetId==null)return null;
+        Entity entity=Bukkit.getEntity(targetId);
+        if(!(entity instanceof LivingEntity living)||!living.isValid()||living.isDead()
+            ||living.getWorld()!=owner.getWorld()||living.getLocation().distanceSquared(owner.getLocation())>2304
+            ||living instanceof Player||isForbidden(living)){
+            retaliationTargets.remove(owner.getUniqueId());
+            if(pet.getTarget()==entity)pet.setTarget(null);
+            return null;
+        }
+        return living;
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void defendOwnerFromMobs(EntityDamageByEntityEvent event){
+        if(!(event.getEntity() instanceof Player owner))return;
+        Entity source=event.getDamager();
+        if(source instanceof Projectile projectile&&projectile.getShooter() instanceof Entity shooter)source=shooter;
+        if(!(source instanceof LivingEntity attacker)||source instanceof Player||source.equals(owner)
+            ||isOwnedPet(source)||isForbidden(source))return;
+        Mob pet=getPet(owner);
+        if(pet==null||!pet.isValid()||pet.isDead()||pet.getWorld()!=owner.getWorld())return;
+        retaliationTargets.put(owner.getUniqueId(),attacker.getUniqueId());
+        pet.setAI(true);pet.setAware(true);pet.setTarget(attacker);
+        long now=System.currentTimeMillis();
+        attack(owner,pet,attacker,now);
+        cooldowns.put(owner.getUniqueId(),now+1200L);
+    }
+
+    private java.util.Set<PotionEffectType> petBuffTypes(){
+        return java.util.Set.of(PotionEffectType.REGENERATION,PotionEffectType.HASTE,PotionEffectType.SPEED,
+            PotionEffectType.JUMP_BOOST,PotionEffectType.STRENGTH,PotionEffectType.FIRE_RESISTANCE,
+            PotionEffectType.RESISTANCE);
+    }
+
+    public void onCombatStarted(Player owner){
+        if(owner==null)return;
+        for(PotionEffectType type:petBuffTypes())owner.removePotionEffect(type);
+        String prefix=owner.getUniqueId()+":";
+        abilityCooldowns.keySet().removeIf(key->key.startsWith(prefix));
+    }
+
+    public void onCombatEnded(Player owner){
+        if(owner==null||!owner.isOnline())return;
+        Mob pet=getPet(owner);
+        if(pet!=null)applyPetAbilities(owner,pet,System.currentTimeMillis());
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void noPetTargets(EntityTargetEvent event) {
         if (!isOwnedPet(event.getEntity())) return;
         Entity target=event.getTarget();
         Player owner=ownerOf(event.getEntity());
-        if(target instanceof Player || (target!=null&&(!(target instanceof Monster)||isForbidden(target)||target.equals(owner)))){
+        boolean retaliation=target!=null&&owner!=null&&target.getUniqueId().equals(retaliationTargets.get(owner.getUniqueId()));
+        if(target instanceof Player || (target!=null&&((!(target instanceof Monster)&&!retaliation)||isForbidden(target)||target.equals(owner)))){
             event.setCancelled(true);
             if(event.getEntity() instanceof Mob mob && mob.getTarget()==target)mob.setTarget(null);
         }
@@ -2175,6 +2239,7 @@ public final class PetManager implements Listener {
         Mob pet = active.get(id);
         if (pet != null && pet.isValid()) pet.setVelocity(new Vector(0, 0, 0));
         ownerHits.remove(id);
+        retaliationTargets.remove(id);
         cooldowns.remove(id);
         maceCooldowns.remove(id);
         sonicCooldowns.remove(id);
