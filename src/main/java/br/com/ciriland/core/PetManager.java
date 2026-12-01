@@ -1203,6 +1203,9 @@ public final class PetManager implements Listener {
         save();
         Mob pet = getPet(player);
         if (pet != null) {
+            boolean stationary = mode.equals("SIT") || mode.equals("SLEEP") || mode.equals("STAY");
+            boolean activeAi = !stationary && pet.getType() != EntityType.CAT;
+            pet.setAI(activeAi); pet.setAware(activeAi); pet.setVelocity(new Vector(0,0,0));
             updateName(player, pet);
             emote(pet, mode.equals("SLEEP") ? "sleep" : mode.equals("SIT") ? "sit" : mode.equals("WANDER") ? "curious" : "happy");
         }
@@ -1228,6 +1231,9 @@ public final class PetManager implements Listener {
                 continue;
             }
             String currentMode = mode(owner);
+            boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
+            boolean activeAi = !stationary && pet.getType() != EntityType.CAT;
+            pet.setAI(activeAi); pet.setAware(activeAi);
             if (currentMode.equals("FOLLOW") || currentMode.equals("GUARD") || currentMode.equals("EXPLORE")) {
                 follow(owner, pet);
             }
@@ -1265,6 +1271,10 @@ public final class PetManager implements Listener {
             }
 
             String currentMode = mode(owner);
+            boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
+            boolean activeAi = !stationary && pet.getType() != EntityType.CAT;
+            pet.setAI(activeAi); pet.setAware(activeAi);
+            if (pet.getType() == EntityType.WARDEN) owner.removePotionEffect(PotionEffectType.DARKNESS);
             double energy = energy(owner);
             if (energy <= 8 && !currentMode.equals("SLEEP") && !currentMode.equals("SIT")) {
                 data.set(path(owner, "mode-before-rest"), currentMode);
