@@ -2086,7 +2086,7 @@ public final class PetManager implements Listener {
         if (!isOwnedPet(event.getEntity())) return;
         Entity target=event.getTarget();
         Player owner=ownerOf(event.getEntity());
-        if(target instanceof Player || (target!=null&&(!(target instanceof Monster)||isForbidden(target)||target.equals(owner))){
+        if(target instanceof Player || (target!=null&&(!(target instanceof Monster)||isForbidden(target)||target.equals(owner)))){
             event.setCancelled(true);
             if(event.getEntity() instanceof Mob mob && mob.getTarget()==target)mob.setTarget(null);
         }
