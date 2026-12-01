@@ -666,6 +666,7 @@ public final class EconomyMarketKits implements Listener {
         if (args.length == 0) { openKitMenu(p); return; }
         String kit = args[0].toLowerCase(java.util.Locale.ROOT);
         if (kit.equals("meu")) kit = "dono";
+        if (kit.equals("iniciante")) kit = "inicial";
         String permission = switch (kit) {
             case "inicial", "comida", "protecao" -> "ciriland.kit." + kit;
             case "vip" -> "ciriland.rank.vip";
@@ -684,7 +685,7 @@ public final class EconomyMarketKits implements Listener {
         }
         long cooldown = plugin.getConfig().getLong("kits.cooldowns-seconds." + kit,
             switch (kit) {
-                case "iniciante" -> 3600L;
+                case "inicial", "iniciante" -> 3600L;
                 case "comida" -> 7200L;
                 case "protecao" -> 1800L;
                 case "vip" -> 604800L;
