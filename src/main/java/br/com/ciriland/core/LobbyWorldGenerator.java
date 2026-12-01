@@ -131,6 +131,27 @@ public final class LobbyWorldGenerator implements Listener {
                     plugin.getLogger().severe("Falha ao exportar " + name + ": " + ex.getMessage());
                 }
             }
+            // Pacote único para hosts que só permitem baixar um arquivo de mundo.
+            Path ultimateZip = exportDir.resolve("Lobby-Ultimate.zip");
+            try (ZipOutputStream out = new ZipOutputStream(new BufferedOutputStream(Files.newOutputStream(ultimateZip)))) {
+                for (int i = 0; i < roots.size(); i++) {
+                    Path root = roots.get(i);
+                    String name = names.get(i);
+                    try (java.util.stream.Stream<Path> stream = Files.walk(root)) {
+                        for (Path file : stream.filter(Files::isRegularFile).toList()) {
+                            if (file.getFileName().toString().equalsIgnoreCase("session.lock")) continue;
+                            String relative = root.relativize(file).toString().replace('\\\\', '/');
+                            out.putNextEntry(new ZipEntry(name + "/" + relative));
+                            Files.copy(file, out);
+                            out.closeEntry();
+                        }
+                    }
+                }
+                results.add("§aLobby-Ultimate.zip exportado com os três mundos separados.");
+            } catch (IOException ex) {
+                results.add("§cFalha ao criar Lobby-Ultimate.zip: " + ex.getMessage());
+                plugin.getLogger().severe("Falha ao exportar pacote Ultimate: " + ex.getMessage());
+            }
             Bukkit.getScheduler().runTask(plugin, () -> results.forEach(sender::sendMessage));
         });
     }
