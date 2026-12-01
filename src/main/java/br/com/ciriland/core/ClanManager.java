@@ -178,12 +178,12 @@ public final class ClanManager implements Listener {
     private void help(Player p){msg(p,"&d/clan criar <nome> &7| &d/clan convidar <jogador> &7| &d/clan aceitar");msg(p,"&d/clan info [clã] &7| &d/clan lista &7| &d/clan chat <mensagem>");msg(p,"&d/clan promover <jogador> &7| &d/clan expulsar <jogador> &7| &d/clan sair &7| &d/clan lider <jogador> &7| &d/clan dissolver");}
 
     /** Abreviação fixa de três caracteres para a TAG do clã. */
-    private String abbreviation(String name) {
+    private String makeAbbreviation(String name) {
         String clean=name.replaceAll("[^A-Za-z0-9]","").toUpperCase(Locale.ROOT);
         return clean.length()>=3?clean.substring(0,3):String.format("%-3s",clean).replace(' ','X');
     }
     private String abbreviation(String id, boolean ignored) {
-        return data.getString("clans."+id+".abbreviation",abbreviation(name(id)));
+        return data.getString("clans."+id+".abbreviation",makeAbbreviation(name(id)));
     }
     private String abbreviation(String id) { return abbreviation(id,true); }
 
