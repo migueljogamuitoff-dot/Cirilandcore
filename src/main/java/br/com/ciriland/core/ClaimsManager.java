@@ -44,6 +44,7 @@ import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerToggleFlightEvent;
@@ -223,13 +224,37 @@ public final class ClaimsManager implements Listener {
         Player p = event.getPlayer();
         ItemStack next = p.getInventory().getItem(event.getNewSlot());
         if (!isProtectionShovel(next)) {
-            BukkitTask task = previewTasks.remove(p.getUniqueId());
-            if (task != null) task.cancel();
+            cancelPreview(p.getUniqueId());
             return;
         }
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline() && isProtectionShovel(p.getInventory().getItemInMainHand())) refreshPreview(p);
         }, 1L);
+    }
+
+    @EventHandler
+    public void onProtectionShovelSwap(PlayerSwapHandItemsEvent event) {
+        Player player = event.getPlayer();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline()) return;
+            if (isProtectionShovel(player.getInventory().getItemInMainHand())) refreshPreview(player);
+            else cancelPreview(player.getUniqueId());
+        }, 1L);
+    }
+
+    @EventHandler
+    public void onProtectionShovelInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (!isProtectionShovel(event.getCurrentItem()) && !isProtectionShovel(event.getCursor())) return;
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (!player.isOnline()) return;
+            if (isProtectionShovel(player.getInventory().getItemInMainHand())) refreshPreview(player);
+        }, 1L);
+    }
+
+    private void cancelPreview(UUID id) {
+        BukkitTask task = previewTasks.remove(id);
+        if (task != null) task.cancel();
     }
 
     private void refreshPreview(Player player) {
