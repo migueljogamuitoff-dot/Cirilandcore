@@ -493,6 +493,17 @@ public final class ClaimsManager implements Listener {
         return null;
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void restrictNaturalMobsInsideClaims(CreatureSpawnEvent event) {
+        if (findClaim(event.getLocation()) == null) return;
+        EntityType type = event.getEntityType();
+        boolean allowedSpawnerMob = event.getSpawnReason() == SpawnReason.SPAWNER
+            && (type == EntityType.IRON_GOLEM || type == EntityType.COW);
+        // CUSTOM é reservado aqui para os pets criados pelo próprio Core.
+        boolean petOrCoreEntity = event.getSpawnReason() == SpawnReason.CUSTOM;
+        if (!allowedSpawnerMob && !petOrCoreEntity) event.setCancelled(true);
+    }
+
     private void invite(Player p, String[] args) {
         if (args.length < 2) {
             String id = findClaim(p.getLocation());
