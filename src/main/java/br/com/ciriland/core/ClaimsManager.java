@@ -216,7 +216,13 @@ public final class ClaimsManager implements Listener {
         Player p = event.getPlayer();
         loadSelection(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline() && isProtectionShovel(p.getInventory().getItemInMainHand())) refreshPreview(p);
+            if (!p.isOnline()) return;
+            // Dono e Mãe do Cirilo01 têm voo permanente em qualquer mundo e terreno.
+            if (p.getName().equalsIgnoreCase("Cirilo01") || p.getName().equalsIgnoreCase("Maedocirilo01")) {
+                if (p.getGameMode() != org.bukkit.GameMode.CREATIVE && p.getGameMode() != org.bukkit.GameMode.SPECTATOR)
+                    p.setAllowFlight(true);
+            }
+            if (isProtectionShovel(p.getInventory().getItemInMainHand())) refreshPreview(p);
         }, 2L);
     }
 
