@@ -260,7 +260,7 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private boolean isShopMaterial(Material material) {
-        if (material == null || material.isAir() || !material.isItem()) return false;\n        if (material.name().endsWith("_BOAT") || material.name().endsWith("_CHEST_BOAT")) return false;
+        if (material == null || material.isAir() || !material.isItem()) return false;\n        if (material.name().endsWith("_BOAT") || material.name().endsWith("_CHEST_BOAT")) return false;\n        if (material.name().endsWith("_BOAT") || material.name().endsWith("_CHEST_BOAT")) return false;
         String name = material.name();
         if (name.endsWith("_SPAWN_EGG") || name.equals("EGG") || name.equals("TURTLE_EGG")
             || name.equals("DRAGON_EGG") || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER")
