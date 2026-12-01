@@ -232,7 +232,13 @@ public final class SpawnerManager implements Listener {
         if(e.getAction()!=Action.RIGHT_CLICK_BLOCK||e.getClickedBlock()==null)return;
         if(!(e.getClickedBlock().getState() instanceof CreatureSpawner sp))return;
         String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
-        if(id==null||!data.contains("spawners."+id))return;
+        if(id==null || !data.contains("spawners."+id)) {
+            String fallback=key(e.getClickedBlock().getLocation());
+            if(!data.contains("spawners."+fallback))return;
+            id=fallback;
+            sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);
+            sp.update(true,false);
+        }
         e.setCancelled(true);openMenu(e.getPlayer(),id);
     }
     private void openMenu(Player p,String id){
