@@ -9,6 +9,14 @@ import org.bukkit.WorldCreator;
 import org.bukkit.WorldType;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Villager;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.persistence.PersistentDataType;
 import java.io.BufferedOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -24,11 +32,15 @@ import org.bukkit.block.data.type.Stairs;
  * Gera três mundos independentes de lobby quando eles ainda não existem.
  * Nunca limpa nem sobrescreve um mundo já existente.
  */
-public final class LobbyWorldGenerator {
+public final class LobbyWorldGenerator implements Listener {
     private final CirilandCore plugin;
+
+    private final NamespacedKey rtpNpcKey;
 
     public LobbyWorldGenerator(CirilandCore plugin) {
         this.plugin = plugin;
+        this.rtpNpcKey = new NamespacedKey(plugin, "lobby_rtp_npc");
+        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     public int generateMissing() {
@@ -148,6 +160,7 @@ public final class LobbyWorldGenerator {
         else buildEnd(world);
         Location spawn = new Location(world, 0.5, style == 1 ? 76 : (style == 2 ? 74 : 75), 18.5, 180f, 12f);
         world.setSpawnLocation(spawn);
+        spawnRtpNpc(world, style);
         plugin.getConfig().set("spawns." + key + ".set", true);
         plugin.getConfig().set("spawns." + key + ".x", spawn.getX());
         plugin.getConfig().set("spawns." + key + ".y", spawn.getY());
@@ -157,6 +170,33 @@ public final class LobbyWorldGenerator {
         plugin.saveConfig();
         plugin.getLogger().info("Lobby " + name + " gerado com sucesso.");
         return 1;
+    }
+
+
+    private void spawnRtpNpc(World world, int style) {
+        double y = style == 1 ? 67.0 : (style == 2 ? 65.0 : 66.0);
+        Location location = new Location(world, 0.5, y, 0.5, 0f, 0f);
+        Villager npc = world.spawn(location, Villager.class);
+        npc.setAI(false);
+        npc.setInvulnerable(true);
+        npc.setSilent(true);
+        npc.setCollidable(false);
+        npc.setPersistent(true);
+        npc.setCanPickupItems(false);
+        npc.setProfession(Villager.Profession.CARTOGRAPHER);
+        npc.setCustomName("§d§lRTP §7• §fEscolha seu mundo");
+        npc.setCustomNameVisible(true);
+        npc.getPersistentDataContainer().set(rtpNpcKey, PersistentDataType.BYTE, (byte) 1);
+    }
+
+    @EventHandler
+    public void onRtpNpcClick(PlayerInteractEntityEvent event) {
+        Entity clicked = event.getRightClicked();
+        if (!clicked.getPersistentDataContainer().has(rtpNpcKey, PersistentDataType.BYTE)) return;
+        event.setCancelled(true);
+        if (event.getPlayer() instanceof Player player) {
+            plugin.openRtpMenuFromLobby(player);
+        }
     }
 
     private void buildMain(World w) {
