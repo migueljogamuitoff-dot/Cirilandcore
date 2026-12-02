@@ -1052,11 +1052,17 @@ public final class EconomyMarketKits implements Listener {
             return;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("TAG")) {
-            if (!args[1].equalsIgnoreCase("CONTENT_CREATOR") && !args[1].equalsIgnoreCase("CONTENTCREATOR")) {
-                sender.sendMessage(prefix() + color("&cTag especial inválida. Use /give TAG CONTENT_CREATOR <jogador>."));
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target == null) {
+                sender.sendMessage(prefix() + color("&cO criador precisa estar online para receber a tag."));
                 return;
             }
-            sender.sendMessage(prefix() + color("&cUse /give TAG CONTENT_CREATOR <jogador>."));
+            if (plugin.getProgressionManager() == null) {
+                sender.sendMessage(prefix() + color("&cO sistema de tags não está disponível."));
+                return;
+            }
+            plugin.getProgressionManager().grantContentCreatorTag(target);
+            sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
             return;
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("TAG")) {
