@@ -109,7 +109,6 @@ public final class PetManager implements Listener {
     private static final String PET_STORE = color("&8✦ &5THE WORLD SMP &8- &aLoja de Pets");
     private static final String PET_SKINS = color("&8✦ &5THE WORLD SMP &8- &dSkins e Habilidades");
     private static final String PET_FORMS = color("&8✦ &5THE WORLD SMP &8- &dFormas do Dono");
-    private static final String PET_SIZE = color("&8✦ &5THE WORLD SMP &8- &bTamanho do Pet");
     private static final String PET_ENCHANT = color("&8✦ &5THE WORLD SMP &8- &dEncantar com o Pet");
     private static final String HIDDEN = color("&0TWSMP_PET:");
     private static final int[] SLOTS = {10, 12, 13, 14, 15};
@@ -123,10 +122,6 @@ public final class PetManager implements Listener {
         "ZOMBIE", "SKELETON", "SPIDER", "WOLF", "FOX",
         "BEE", "CREEPER", "BLAZE", "IRON_GOLEM", "ENDERMAN"
     };
-    private static final double OWNER_MIN_SCALE = 0.0625;
-    private static final double OWNER_MAX_SCALE = 16.0;
-    private static final double SUPERVIP_MIN_SCALE = 0.35;
-    private static final double SUPERVIP_MAX_SCALE = 1.5;
 
     public PetManager(CirilandCore plugin, ClaimsManager claims) {
         this.plugin = plugin;
@@ -185,12 +180,6 @@ public final class PetManager implements Listener {
                 if (args.length >= 2) setPetType(player, args[1].toUpperCase(java.util.Locale.ROOT));
                 else if (isOwner(player)) openOwnerForms(player);
                 else openPetStore(player);
-            }
-            case "tamanho", "escala" -> {
-                if (args.length >= 2) {
-                    try { setPetScale(player, Double.parseDouble(args[1])); }
-                    catch (NumberFormatException ex) { player.sendMessage(prefix() + color("&cUse /pet tamanho <valor>, como 0.5 ou 2.")); }
-                } else openSizeMenu(player);
             }
             case "skin", "skins", "visual" -> {
                 if (args.length >= 2 && isOwner(player) && isKnownForm(args[1].toUpperCase(java.util.Locale.ROOT)))
@@ -254,7 +243,6 @@ public final class PetManager implements Listener {
         if (!data.contains(path(owner, "name"))) data.set(path(owner, "name"), "Companheiro");
         if (!data.contains(path(owner, "mode"))) data.set(path(owner, "mode"), "FOLLOW");
         if (!data.contains(path(owner, "energy"))) data.set(path(owner, "energy"), 100.0);
-        applyScale(owner, pet);
         save();
         applyGear(owner, pet);
         emote(pet, "happy");
@@ -318,76 +306,6 @@ public final class PetManager implements Listener {
             if (isKnownForm(type.name())) return type;
         } catch (IllegalArgumentException ignored) { }
         return EntityType.ZOMBIE;
-    }
-
-    private double defaultScale(Player owner) {
-        if (isOwner(owner)) return data.getDouble(path(owner, "scale"), 1.0);
-        return 1.0;
-    }
-
-    private double configuredScale(Player owner) {
-        double value = defaultScale(owner);
-        double min = isOwner(owner) ? OWNER_MIN_SCALE : SUPERVIP_MIN_SCALE;
-        double max = isOwner(owner) ? OWNER_MAX_SCALE : SUPERVIP_MAX_SCALE;
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private void applyScale(Player owner, Mob pet) {
-        var attribute = pet.getAttribute(Attribute.SCALE);
-        if (attribute == null) {
-            plugin.getLogger().warning("A entidade " + pet.getType() + " não disponibiliza o atributo SCALE; não foi possível redimensionar este pet.");
-            return;
-        }
-        double value = configuredScale(owner);
-        attribute.setBaseValue(value);
-        // O modelo BetterModel é renderizado separadamente e não acompanha o atributo SCALE.
-        // Para garantir que o tamanho seja visível, usamos o modelo vanilla quando a escala muda.
-        if (Math.abs(value - 1.0) > 0.0001) removeModel(pet);
-        else attachModel(owner, pet);
-    }
-
-    private void setPetScale(Player player, double value) {
-        if (!Double.isFinite(value)) return;
-        boolean owner = isOwner(player);
-        if (!owner) {
-            player.sendMessage(prefix() + color("&cAjuste de tamanho é exclusivo do dono."));
-            return;
-        }
-        double min = OWNER_MIN_SCALE;
-        double max = OWNER_MAX_SCALE;
-        if (value < min || value > max) {
-            player.sendMessage(prefix() + color("&cTamanho permitido: &f" + min + " até " + max + (owner ? " &7(limite nativo do Minecraft)." : " &7(limite SuperVIP).")));
-            return;
-        }
-        data.set(path(player, "scale"), value);
-        save();
-        Mob old = getPet(player);
-        if (old != null && old.isValid()) {
-            Location at = old.getLocation().clone();
-            EntityType type = old.getType();
-            removeModel(old);
-            old.remove();
-            active.remove(player.getUniqueId());
-            data.set(path(player, "entity"), null);
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!player.isOnline()) return;
-                try {
-                    Entity entity = player.getWorld().spawnEntity(at, type, CreatureSpawnEvent.SpawnReason.CUSTOM);
-                    if (!(entity instanceof Mob replacement)) { entity.remove(); return; }
-                    registerPet(player, replacement);
-                    active.put(player.getUniqueId(), replacement);
-                    data.set(path(player, "entity"), replacement.getUniqueId().toString());
-                    applyScale(player, replacement);
-                    applyGear(player, replacement);
-                    updateName(player, replacement);
-                    save();
-                } catch (RuntimeException ex) {
-                    plugin.getLogger().warning("Falha ao recriar pet para aplicar escala: " + ex.getMessage());
-                    player.sendMessage(prefix() + color("&cNão foi possível atualizar o tamanho. Chame o pet novamente."));
-                }
-            });
-        }
-        player.sendMessage(prefix() + color("&aTamanho do pet atualizado para &f" + value + "x&a. O modelo foi recriado."));
     }
 
     private void openPetStore(Player player) {
@@ -495,7 +413,6 @@ public final class PetManager implements Listener {
             data.set(path(player,"entity"),null);
         }
         data.set(path(player,"pet-type"),type);
-        if (!isOwner(player)) data.set(path(player,"scale"),null);
         save();
         spawnPetAt(player,location);
     }
@@ -505,7 +422,7 @@ public final class PetManager implements Listener {
         Inventory inv=Bukkit.createInventory(null,54,PET_FORMS);
         inv.setItem(4,icon(Material.NETHER_STAR,"&d&lFORMAS DO DONO",
             List.of("&7Escolha qualquer espécie listada", "&7Você mantém TODAS as habilidades extras",
-                "&7Tamanho ajustável: "+OWNER_MIN_SCALE+"x até "+OWNER_MAX_SCALE+"x"),"HEADER"));
+                "&7Com Wither Boss preservado e sem sistema de escala"),"HEADER"));
         Material[] icons={Material.ZOMBIE_HEAD,Material.SKELETON_SKULL,Material.CREEPER_HEAD,Material.SPIDER_EYE,
             Material.BONE,Material.SWEET_BERRIES,Material.HONEYCOMB,Material.BLAZE_ROD,Material.ENDER_PEARL,
             Material.IRON_BLOCK,Material.CAT_SPAWN_EGG,Material.PORKCHOP,Material.BEEF,Material.ALLAY_SPAWN_EGG,
@@ -519,28 +436,6 @@ public final class PetManager implements Listener {
                 "FORM:"+type));
         }
         inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
-        frame(inv);
-        player.openInventory(inv);
-    }
-
-    private void openSizeMenu(Player player) {
-        boolean owner=isOwner(player);
-        if (!owner) {
-            player.sendMessage(prefix()+color("&cSomente o dono pode ajustar o tamanho."));
-            return;
-        }
-        Inventory inv=Bukkit.createInventory(null,45,PET_SIZE);
-        inv.setItem(4,icon(Material.SPYGLASS,"&b&lESCALA DO COMPANHEIRO",
-            List.of("&7Faixa permitida: 0.0625x–16x",
-                "&7Escala atual: &f"+String.format(java.util.Locale.US,"%.2f",data.getDouble(path(player,"scale"),defaultScale(player)))+"x"),"HEADER"));
-        double[] sizes=new double[]{0.0625,0.10,0.15,0.20,0.30,0.5,0.75,1,1.5,2,4,8,16};
-        int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24};
-        for(int i=0;i<sizes.length;i++){
-            double value=sizes[i];
-            inv.setItem(slots[i],icon(Material.SLIME_BLOCK,"&a"+value+"x",
-                List.of("&7Aplicar esta escala","&eClique para confirmar"),"SIZE:"+value));
-        }
-        inv.setItem(40,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
         frame(inv);
         player.openInventory(inv);
     }
@@ -562,7 +457,6 @@ public final class PetManager implements Listener {
         pet.getPersistentDataContainer().set(petKey, PersistentDataType.STRING, "theworld-pet-v1");
         pet.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, owner.getUniqueId().toString());
         if (!data.contains(path(owner, "pet-type"))) data.set(path(owner, "pet-type"), pet.getType().name());
-        applyScale(owner, pet);
         updateName(owner, pet);
     }
 
@@ -642,7 +536,6 @@ public final class PetManager implements Listener {
             active.remove(owner.getUniqueId());
             data.set(path(owner, "entity"), null);
             data.set(path(owner, "pet-type"), "WITHER");
-            if (!isOwner(owner)) data.set(path(owner, "scale"), null);
             unlockType(owner, "WITHER");
             save();
             spawnPetAt(owner, at);
@@ -766,8 +659,6 @@ public final class PetManager implements Listener {
         inv.setItem(20, icon(Material.CHEST, "&dSkins e habilidades",
             List.of("&7Compre skins permanentes", "&7Cada skin libera uma habilidade especial"), "SKINS_MENU"));
         if (isOwner(player)) {
-            inv.setItem(22, icon(Material.SPYGLASS, "&bTamanho livre do dono",
-                List.of("&7Ajuste de 0.0625x até 16x"), "SIZE_MENU"));
             inv.setItem(24, icon(Material.NETHER_STAR, "&dTodas as habilidades extras",
                 List.of("&7Seu pet acumula as habilidades de todas as espécies"), "OWNER_FORMS"));
         }
@@ -981,7 +872,7 @@ public final class PetManager implements Listener {
         String title = event.getView().getTitle();
         if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP) && !title.equals(PET_RESOURCES) && !title.equals(PET_QUANTITY)
             && !title.equals(UPGRADES) && !title.equals(COSMETICS)
-            && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_SIZE) && !title.equals(PET_ENCHANT)) return;
+            && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_ENCHANT)) return;
         int raw=event.getRawSlot();
         if (title.equals(EQUIP)) {
             Inventory top=event.getView().getTopInventory();
@@ -1068,16 +959,6 @@ public final class PetManager implements Listener {
             if (action.startsWith("FORM:") && isOwner(player)) { setPetType(player, action.substring(5)); return; }
             return;
         }
-        if (title.equals(PET_SIZE)) {
-            if (action.equals("BACK")) { openMain(player); return; }
-            if (action.startsWith("SIZE:")) {
-                try { setPetScale(player, Double.parseDouble(action.substring(5))); }
-                catch (NumberFormatException ignored) { }
-                openSizeMenu(player);
-                return;
-            }
-            return;
-        }
         if (title.equals(EQUIP)) { equipmentClick(player, event, raw, action); return; }
         if (action.equals("CLOSE")) { player.closeInventory(); return; }
         if (action.equals("BACK")) { openMain(player); return; }
@@ -1087,7 +968,6 @@ public final class PetManager implements Listener {
         if (action.equals("UPGRADES")) { openUpgrades(player); return; }
         if (action.equals("COSMETICS")) { openCosmetics(player); return; }
         if (action.equals("STORE") || action.equals("SKINS_MENU")) { openPetSkins(player); return; }
-        if (action.equals("SIZE_MENU")) { openSizeMenu(player); return; }
         if (action.equals("OWNER_FORMS")) { openOwnerForms(player); return; }
         if (action.equals("RECALL")) { recall(player); player.closeInventory(); return; }
         if (action.equals("BUILD")) { player.closeInventory(); buildShelter(player); return; }
@@ -1579,7 +1459,10 @@ public final class PetManager implements Listener {
         LivingEntity retaliation=retaliationTarget(owner,pet);
         if(retaliation!=null&&pet.getTarget()==retaliation)return;
         if(pet.getTarget()!=null && (pet.getTarget().equals(owner)||isPet(pet.getTarget())))pet.setTarget(null);
-        if (pet.getTarget() instanceof Monster targetMob && targetMob.isValid() && !targetMob.isDead()) return;
+        if (pet.getTarget() instanceof Monster targetMob && targetMob.isValid() && !targetMob.isDead()) {
+            if (targetMob.getLocation().distanceSquared(owner.getLocation()) <= 196.0) return;
+            pet.setTarget(null);
+        }
         Location ownerLoc = owner.getLocation();
         Vector behind = ownerLoc.getDirection().setY(0);
         if (behind.lengthSquared() < 0.01) behind = new Vector(0, 0, 1);
@@ -1629,9 +1512,22 @@ public final class PetManager implements Listener {
             return;
         }
 
-        // O pathfinder desvia de paredes, escadas e obstáculos sem teletransportes constantes.
+        UUID petId=pet.getUniqueId();
+        long lastProgress=movementProgressAt.getOrDefault(petId,System.currentTimeMillis());
+        if(distance>6.0&&System.currentTimeMillis()-lastProgress>=4500L){
+            Location safe=findSafePetSpot(target,2);
+            if(safe!=null&&safe.getChunk().isLoaded()&&!dangerAt(safe)){
+                pet.getPathfinder().stopPathfinding();
+                if(pet.teleport(safe)){
+                    pathGoals.remove(petId);pathRefreshAt.remove(petId);
+                    movementSamples.put(petId,pet.getLocation().clone());
+                    movementProgressAt.put(petId,System.currentTimeMillis());
+                    return;
+                }
+            }
+        }
         if (!dangerAt(target)) {
-            movePetTo(pet, target, 1.15 + Math.min(0.25, upgrade(owner, "explore") * 0.01));
+            movePetTo(pet, target, 1.35 + Math.min(0.35, upgrade(owner, "explore") * 0.015));
             playModel(pet, "walk", false);
         }
     }
@@ -2095,7 +1991,7 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
             // para uma posição livre ao lado do bloco (sem atravessar paredes/claims).
             UUID petId = pet.getUniqueId();
             long lastProgress = movementProgressAt.getOrDefault(petId, now);
-            boolean stuckNearTarget = now - lastProgress >= 6000L && distance <= 400.0;
+            boolean stuckNearTarget = now - lastProgress >= 3500L && distance <= 900.0;
             if (stuckNearTarget && approach.getChunk().isLoaded()
                 && !dangerAt(approach) && claims.canBuildAt(owner, target.getLocation())
                 && approach.getBlock().isPassable()
