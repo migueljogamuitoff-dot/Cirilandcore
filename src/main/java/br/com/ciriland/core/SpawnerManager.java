@@ -256,13 +256,28 @@ public final class SpawnerManager implements Listener {
         if(!(e.getClickedBlock().getState() instanceof CreatureSpawner sp))return;
         String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
         if(id==null || !data.contains("spawners."+id)) {
-            String fallback=key(e.getClickedBlock().getLocation());
-            if(!data.contains("spawners."+fallback))return;
-            id=fallback;
+            // Recupera spawners antigos/sem metadados: o primeiro clique os registra
+            // como Iron Golem para que o menu e o gerador nunca fiquem órfãos.
+            id=key(e.getClickedBlock().getLocation());
+            if(!data.contains("spawners."+id)){
+                data.set("spawners."+id+".type","IRON_GOLEM");
+                data.set("spawners."+id+".profile","IRON_GOLEM");
+                data.set("spawners."+id+".owner",e.getPlayer().getUniqueId().toString());
+                data.set("spawners."+id+".spawner-count",1);
+                data.set("spawners."+id+".pending-mob-count",0);
+                data.set("spawners."+id+".drop-ground",false);
+                data.set("spawners."+id+".public-drops",false);
+                data.set("spawners."+id+".items",new ArrayList<ItemStack>());
+            }
+            sp.setSpawnedType(EntityType.IRON_GOLEM);
+            disableVanillaSpawner(sp);
             sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);
             sp.update(true,false);
+            save();
+            updateHologram(id);
         }
-        e.setCancelled(true);openMenu(e.getPlayer(),id);
+        e.setCancelled(true);
+        openMenu(e.getPlayer(),id);
     }
     private void openMenu(Player p,String id){
         String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","ZOMBIE"));
