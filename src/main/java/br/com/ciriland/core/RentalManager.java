@@ -105,6 +105,7 @@ public final class RentalManager implements Listener {
         p.sendMessage(msg("&e/aluguel item <preçoPorHora> &7- anuncia o item da mão"));
         p.sendMessage(msg("&e/aluguel terreno <preçoPorHora> &7- anuncia seu terreno atual"));
         p.sendMessage(msg("&e/aluguel meus &7- gerencia seus anúncios"));
+        p.sendMessage(msg("&e/aluguel prazo &7- mostra o tempo restante dos seus aluguéis"));
         p.sendMessage(msg("&e/aluguel devolver <id> &7- encerra um aluguel ativo"));
     }
 
