@@ -281,17 +281,23 @@ public final class ProgressionManager implements Listener {
     public String getNameplatePrefix(Player player) {
         String stored = plugin.getEconomyMarketKits() == null ? "" :
             plugin.getEconomyMarketKits().storedRank(player);
-        if (player.getName().equalsIgnoreCase("Maedocirilo01")) return color("&d&l[MÃE DO CIRILO01] &c&l[ADMIN] ");
-        if (player.getName().equalsIgnoreCase("Cirilo01")) return color("&d&l[DONO] &c&l[ADMIN] ");
-        if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
-            return color("&c&l[ADMIN] ");
-        if (player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
-            return color("&d&l[DONO] ");
-        if (stored.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
-            return color("&6&l[SUPERVIP] ");
-        if (stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
-            return color("&e&l[VIP] ");
-        return tagPrefix(activeTag(player.getUniqueId()));
+        String rankPrefix;
+        if (player.getName().equalsIgnoreCase("Maedocirilo01"))
+            rankPrefix = color("&d&l[MÃE DO CIRILO01] &c&l[ADMIN] ");
+        else if (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("DreamPvP3617"))
+            rankPrefix = color("&d&l[DONO] &c&l[ADMIN] ");
+        else if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
+            rankPrefix = color("&c&l[ADMIN] ");
+        else if (player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
+            rankPrefix = color("&d&l[DONO] ");
+        else if (stored.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
+            rankPrefix = color("&6&l[SUPERVIP] ");
+        else if (stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
+            rankPrefix = color("&e&l[VIP] ");
+        else rankPrefix = "";
+        String selected = activeTag(player.getUniqueId());
+        if (!rankPrefix.isEmpty()) return rankPrefix + (selected.equals("NOVATO") ? "" : tagPrefix(selected));
+        return tagPrefix(selected);
     }
 
     public String getNameplateSuffix(Player player) {
