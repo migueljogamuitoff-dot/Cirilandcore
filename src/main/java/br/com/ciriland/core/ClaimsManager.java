@@ -608,7 +608,7 @@ public final class ClaimsManager implements Listener {
 
     public boolean canBuildAt(Player p, Location l) {
         if (workOrders != null && workOrders.isContractor(p)) return workOrders.canWorkAt(p, l);
-        if (p.hasPermission("ciriland.claims.bypass")) return true;
+        if (hasFullClaimAccess(p)) return true;
         String id=findClaim(l);
         if (id==null) return true;
         String uuid=p.getUniqueId().toString();
@@ -1380,7 +1380,7 @@ public final class ClaimsManager implements Listener {
         String id = findClaim(player.getLocation());
         if (id != null && !isClaimOwner(player, id)
             && data.getStringList("claims." + id + ".banned-visitors").contains(player.getUniqueId().toString())
-            && !player.hasPermission("ciriland.claims.bypass")) {
+            && !hasFullClaimAccess(player)) {
             Bukkit.getScheduler().runTask(plugin, () -> teleportOutsideClaim(player, id));
         }
     }
@@ -1392,7 +1392,7 @@ public final class ClaimsManager implements Listener {
         String id = findClaim(to);
         if (id == null) return;
         Player player = event.getPlayer();
-        if (player.hasPermission("ciriland.claims.bypass") || isClaimOwner(player, id)) return;
+        if (hasFullClaimAccess(player) || isClaimOwner(player, id)) return;
         if (!data.getStringList("claims." + id + ".banned-visitors").contains(player.getUniqueId().toString())) return;
         event.setCancelled(true);
         if (!id.equals(findClaim(event.getFrom()))) teleportOutsideClaim(player, id);
@@ -1554,8 +1554,13 @@ public final class ClaimsManager implements Listener {
         boolean customPetSpawn = e.getSpawnReason() == SpawnReason.CUSTOM && e.getEntity() instanceof Monster;
         if (e.getEntity() instanceof Monster && !isPet && !spawnedBySpawner && !customPetSpawn) e.setCancelled(true);
     }
+    private boolean hasFullClaimAccess(Player player) {
+        return player.hasPermission("ciriland.claims.bypass")
+            || (plugin.getProgressionManager() != null && plugin.getProgressionManager().isStaff(player));
+    }
+
     private boolean canInteractAt(Player player, Location location) {
-        if (player.hasPermission("ciriland.claims.bypass")) return true;
+        if (hasFullClaimAccess(player)) return true;
         String id = findClaim(location);
         if (id == null) return true;
         String uuid = player.getUniqueId().toString();
@@ -1568,7 +1573,7 @@ public final class ClaimsManager implements Listener {
     @EventHandler(ignoreCancelled=true) public void onVisitorItemPickup(EntityPickupItemEvent e) {
         if(!(e.getEntity() instanceof Player p)||!isSurvival(p.getWorld()))return;
         String id=findClaim(e.getItem().getLocation());
-        if (id == null || isClaimOwner(p, id) || isClaimMember(p.getUniqueId(), id)) return;
+        if (id == null || hasFullClaimAccess(p) || isClaimOwner(p, id) || isClaimMember(p.getUniqueId(), id)) return;
         if (data.getBoolean("claims." + id + ".visitor-permissions." + p.getUniqueId() + ".pickup", false)) return;
         if (!data.getBoolean("claims." + id + ".disable-visitor-pickup", false)) return;
         e.setCancelled(true);
