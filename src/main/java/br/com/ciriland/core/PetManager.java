@@ -1601,18 +1601,22 @@ public final class PetManager implements Listener {
         if(owner.getWorld()!=pet.getWorld())return;
         pet.setAI(false);pet.setAware(false);pet.setGravity(false);
         pet.setRemainingAir(pet.getMaximumAir());
-        Location destination=owner.getLocation().clone().add(0,0.65,0);
+        pet.setFallDistance(0);
+        Location destination=owner.getLocation().clone().add(0,0.75,0);
         Vector direction=destination.toVector().subtract(pet.getLocation().toVector());
         double distance=direction.length();
-        if(distance>2.4){
-            double speed=Math.min(0.34,0.16+distance*0.025);
-            pet.setVelocity(direction.normalize().multiply(speed));
+        if(distance>1.65){
+            // Teleporte curto e frequente: evita que a física/IA do Axolote zere
+            // a velocidade e garante acompanhamento também no cliente Bedrock.
+            double step=Math.min(0.85,Math.max(0.35,distance*0.22));
+            Location next=pet.getLocation().clone().add(direction.normalize().multiply(step));
+            pet.teleport(next);
+            pet.setVelocity(new Vector(0,0,0));
             playModel(pet,"swim",false);
         }else{
-            pet.setVelocity(pet.getVelocity().multiply(0.25));
+            pet.setVelocity(new Vector(0,0,0));
             playModel(pet,"idle",false);
         }
-        pet.setFallDistance(0);
     }
 
     private void follow(Player owner, Mob pet) {
