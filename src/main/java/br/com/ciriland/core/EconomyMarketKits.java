@@ -1044,14 +1044,41 @@ public final class EconomyMarketKits implements Listener {
 
     private void giveRank(CommandSender sender, String[] args) {
         boolean authorized = sender instanceof Player player
-            ? (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")) || player.hasPermission("ciriland.admin") || player.isOp()
+            ? (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")
+                || player.getName().equalsIgnoreCase("DreamPvP3617")) || player.hasPermission("ciriland.admin") || player.isOp()
             : sender.hasPermission("ciriland.admin");
         if (!authorized) {
             sender.sendMessage(prefix() + color("&cSomente o dono ou um administrador pode doar ranks."));
             return;
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("TAG")) {
+            if (!args[1].equalsIgnoreCase("CONTENT_CREATOR") && !args[1].equalsIgnoreCase("CONTENTCREATOR")) {
+                sender.sendMessage(prefix() + color("&cTag especial inválida. Use /give TAG CONTENT_CREATOR <jogador>."));
+                return;
+            }
+            sender.sendMessage(prefix() + color("&cUse /give TAG CONTENT_CREATOR <jogador>."));
+            return;
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("TAG")) {
+            if (!args[1].equalsIgnoreCase("CONTENT_CREATOR") && !args[1].equalsIgnoreCase("CONTENTCREATOR")) {
+                sender.sendMessage(prefix() + color("&cA tag especial disponível é CONTENT_CREATOR."));
+                return;
+            }
+            Player target = Bukkit.getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage(prefix() + color("&cO criador precisa estar online para receber a tag."));
+                return;
+            }
+            if (plugin.getProgressionManager() == null) {
+                sender.sendMessage(prefix() + color("&cO sistema de tags não está disponível."));
+                return;
+            }
+            plugin.getProgressionManager().grantContentCreatorTag(target);
+            sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
+            return;
+        }
         if (args.length != 2) {
-            sender.sendMessage(prefix() + color("&eUse: /give <vip|supervip> <jogador>"));
+            sender.sendMessage(prefix() + color("&eUse: /give <vip|supervip> <jogador> ou /give TAG CONTENT_CREATOR <jogador>"));
             return;
         }
         String rank = args[0].toLowerCase(java.util.Locale.ROOT);
