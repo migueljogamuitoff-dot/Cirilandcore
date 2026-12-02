@@ -41,7 +41,7 @@ public final class EconomyMarketKits implements Listener {
     private final Map<UUID, String> shopCategoryByPlayer = new HashMap<>();
     private final Map<UUID, Integer> shopPageByPlayer = new HashMap<>();
     private static final String[] SHOP_CATEGORIES = {
-        "BUILDING","WOOD","STONE","NETHER","END","ORES","DECORATION","TOOLS","COMBAT","FOOD","FARMING","REDSTONE","MOB_DROPS","OTHER"
+        "BUILDING","WOOD","STONE","NETHER","END","ORES","DECORATION","TOOLS","COMBAT","FOOD","FARMING","REDSTONE","MOB_DROPS","OTHER","BAGS"
     };
     private static final String MARKET = color("&8✦ &5The World SMP &8- &dMercado");
     private static final String KIT_TITLE = color("&8✦ &5The World SMP &8- &dCentral de Kits");
@@ -158,18 +158,18 @@ public final class EconomyMarketKits implements Listener {
             Material.BRICKS, Material.OAK_LOG, Material.STONE_BRICKS, Material.NETHERRACK,
             Material.END_STONE, Material.DIAMOND_ORE, Material.LANTERN, Material.DIAMOND_PICKAXE,
             Material.NETHERITE_SWORD, Material.COOKED_BEEF, Material.WHEAT, Material.REDSTONE,
-            Material.BONE, Material.CHEST
+            Material.BONE, Material.CHEST, Material.ENDER_CHEST
         };
         String[] labels = {
             "&aConstrução", "&6Madeiras", "&7Pedras e minerais", "&cNether",
             "&dEnd", "&bMinérios e metais", "&dDecoração", "&eFerramentas",
             "&cCombate e armaduras", "&6Comida", "&2Fazenda", "&cRedstone",
-            "&5Drops de monstros", "&fOutros itens"
+            "&5Drops de monstros", "&fOutros itens", "&6Bags"
         };
-        int[] slots = {10,12,14,16,19,21,23,25,28,30,32,34,37,39};
+        int[] slots = {10,12,14,16,19,21,23,25,28,30,32,34,37,39,43};
         for (int i = 0; i < SHOP_CATEGORIES.length; i++) {
             String category = SHOP_CATEGORIES[i];
-            int count = shopItems(category).size();
+            int count = category.equals("BAGS") ? 5 : shopItems(category).size();
             List<String> lore = List.of("&7Clique para explorar", "&8Itens disponíveis: &f" + count,
                 "&8Organizados por categoria", TAG + "CATEGORY:" + category);
             inv.setItem(slots[i], named(icons[i], labels[i], lore));
@@ -815,6 +815,7 @@ public final class EconomyMarketKits implements Listener {
             if (tag.startsWith(TAG + "CATEGORY:")) {
                 String category = tag.substring((TAG + "CATEGORY:").length());
                 if (category.equals("SPAWNERS") && spawnerManager != null) spawnerManager.openShop(p);
+                else if (category.equals("BAGS") && plugin.getBagManager() != null) plugin.getBagManager().openShopMenu(p);
                 else openShopCategory(p, category, 0);
             }
             return;
@@ -1099,6 +1100,10 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.WIND_CHARGE, 32, kit);
             }
         }
+        if ((kit.equals("dono") || kit.equals("ajudante") || kit.equals("mod"))
+            && plugin.getBagManager() != null) {
+            plugin.getBagManager().giveKitBag(p);
+        }
         economy.set(cooldownPath, now + cooldown);
         save(economy, economyFile);
         p.sendMessage(prefix() + color("&aKit &f") + kit + " &arecebido!");
@@ -1374,7 +1379,21 @@ public final class EconomyMarketKits implements Listener {
             }
             if (meta instanceof ArmorMeta armorMeta) {
                 try {
-                    armorMeta.setTrim(new ArmorTrim(TrimMaterial.valueOf(trim), TrimPattern.valueOf(pattern)));
+                    TrimMaterial trimMaterial = switch (trim) {
+                        case "AMETHYST" -> TrimMaterial.AMETHYST;
+                        case "DIAMOND" -> TrimMaterial.DIAMOND;
+                        case "QUARTZ" -> TrimMaterial.QUARTZ;
+                        default -> null;
+                    };
+                    TrimPattern trimPattern = switch (pattern) {
+                        case "SILENCE" -> TrimPattern.SILENCE;
+                        case "DUNE" -> TrimPattern.DUNE;
+                        case "WARD" -> TrimPattern.WARD;
+                        default -> null;
+                    };
+                    if (trimMaterial != null && trimPattern != null) {
+                        armorMeta.setTrim(new ArmorTrim(trimMaterial, trimPattern));
+                    }
                 } catch (IllegalArgumentException ex) {
                     plugin.getLogger().warning("Molde de armadura indisponível: " + pattern + "/" + trim);
                 }

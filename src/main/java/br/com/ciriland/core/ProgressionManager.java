@@ -476,6 +476,8 @@ public final class ProgressionManager implements Listener {
 
     private String compactTagLabel(String tag) {
         return switch(tag){
+            case "VIP" -> "VIP";
+            case "SUPERVIP" -> "SVIP";
             case "AVENTUREIRO" -> "AVENT.";
             case "EXPLORADOR" -> "EXPL.";
             case "MESTRE" -> "MESTRE";

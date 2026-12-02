@@ -30,6 +30,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private RentalManager rentalManager;
     private LobbyWorldGenerator lobbyWorldGenerator;
     private ProgressionManager progressionManager;
+    private BagManager bagManager;
     private PetManager petManager;
     private ClanManager clanManager;
     private AuctionHouseManager auctionHouseManager;
@@ -81,6 +82,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(workOrderManager, this);
         Bukkit.getPluginManager().registerEvents(rentalManager, this);
         progressionManager = new ProgressionManager(this);
+        bagManager = new BagManager(this);
+        Bukkit.getPluginManager().registerEvents(bagManager, this);
         maintenanceManager = new ServerMaintenanceManager(this);
         Bukkit.getPluginManager().registerEvents(maintenanceManager, this);
         petManager = new PetManager(this, claimsManager);
@@ -600,6 +603,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public ProgressionManager getProgressionManager() {
         return progressionManager;
     }
+
+    public BagManager getBagManager() { return bagManager; }
 
     public WorkOrderManager getWorkOrderManager() {
         return workOrderManager;
