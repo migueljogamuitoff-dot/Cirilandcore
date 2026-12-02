@@ -143,7 +143,9 @@ public final class ProgressionManager implements Listener {
             new String[]{"PESCADOR","Pescador","&3","100","fish","FISHING_ROD"},
             new String[]{"AGRICULTOR","Agricultor","&a","250","crops","GOLDEN_HOE"},
             new String[]{"MAE_DO_CIRILO01","Mãe do Cirilo01","&d","1","special","NETHER_STAR"},
-            new String[]{"CONTENT_CREATOR","Content Creator","&d","admin","special","DIAMOND"})
+            new String[]{"CONTENT_CREATOR","Content Creator","&d","admin","special","DIAMOND"},
+            new String[]{"AJUDANTE","Ajudante","&a","admin","special","LIME_DYE"},
+            new String[]{"MOD","Moderador","&c","admin","special","IRON_SWORD"})
         );
         String[] prefixes = {"Lendário","Mítico","Celestial","Sombrio","Dourado","Cósmico","Épico","Ancestral","Supremo","Arcano",
             "Eterno","Radiante","Fantasma","Abissal","Glacial","Flamejante","Veloz","Invencível","Mestre","Real",
@@ -190,7 +192,7 @@ public final class ProgressionManager implements Listener {
 
     private boolean tagUnlocked(Player player, String tag) {
         UUID id = player.getUniqueId();
-        if (tag.equals("CONTENT_CREATOR") || tag.startsWith("CUSTOM_"))
+        if (tag.equals("CONTENT_CREATOR") || tag.equals("AJUDANTE") || tag.equals("MOD") || tag.startsWith("CUSTOM_"))
             return data.getStringList("players." + id + ".granted-tags").contains(tag);
         return switch (tag) {
             case "NOVATO" -> true;
@@ -242,6 +244,8 @@ public final class ProgressionManager implements Listener {
             case "IMORTAL" -> color("&c&l[Imortal] ");
             case "MAE_DO_CIRILO01" -> color("&d&l[MÃE DO CIRILO01] ");
             case "CONTENT_CREATOR" -> color("&d&l[CONTENT CREATOR] ");
+            case "AJUDANTE" -> color("&a&l[AJUDANTE] ");
+            case "MOD" -> color("&c&l[MOD] ");
             case "MINERADOR" -> color("&e&l[Minerador] ");
             case "CONSTRUTOR" -> color("&b&l[Construtor] ");
             case "CACADOR" -> color("&2&l[Caçador] ");
@@ -266,6 +270,33 @@ public final class ProgressionManager implements Listener {
             if(index<0||index>=500)return "Novato";
             return prefixes[index/20]+" "+nouns[index%20];
         } catch (Exception ex) { return "Novato"; }
+    }
+
+    public boolean hasStaffTag(Player player, String role) {
+        String id = role.toUpperCase(Locale.ROOT);
+        return data.getStringList("players." + player.getUniqueId() + ".granted-tags").contains(id);
+    }
+
+    public boolean grantStaffTag(Player target, String role) {
+        String id = role.toUpperCase(Locale.ROOT);
+        if (!id.equals("AJUDANTE") && !id.equals("MOD")) return false;
+        String base = "players." + target.getUniqueId() + ".granted-tags";
+        List<String> granted = new ArrayList<>(data.getStringList(base));
+        if (!granted.contains(id)) granted.add(id);
+        data.set(base, granted);
+        save();
+        target.sendMessage(prefix() + color(id.equals("MOD")
+            ? "&c&lVocê recebeu a tag [MOD]! Use /tags para equipar."
+            : "&a&lVocê recebeu a tag [AJUDANTE]! Use /tags para equipar."));
+        return true;
+    }
+
+    public boolean isStaff(Player player) {
+        return player.getName().equalsIgnoreCase("Cirilo01")
+            || player.getName().equalsIgnoreCase("DreamPvP3617")
+            || player.getName().equalsIgnoreCase("Maedocirilo01")
+            || player.hasPermission("ciriland.admin") || player.isOp()
+            || hasStaffTag(player, "AJUDANTE") || hasStaffTag(player, "MOD");
     }
 
     public boolean grantContentCreatorTag(Player target) {
@@ -295,9 +326,11 @@ public final class ProgressionManager implements Listener {
         else if (stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
             rankPrefix = color("&e&l[VIP] ");
         else rankPrefix = "";
+        String staffPrefix = hasStaffTag(player, "MOD") ? tagPrefix("MOD")
+            : hasStaffTag(player, "AJUDANTE") ? tagPrefix("AJUDANTE") : "";
         String selected = activeTag(player.getUniqueId());
-        if (!rankPrefix.isEmpty()) return rankPrefix + (selected.equals("NOVATO") ? "" : tagPrefix(selected));
-        return tagPrefix(selected);
+        if (!rankPrefix.isEmpty()) return rankPrefix + staffPrefix + (selected.equals("NOVATO") ? "" : tagPrefix(selected));
+        return staffPrefix + tagPrefix(selected);
     }
 
     public String getNameplateSuffix(Player player) {
@@ -351,7 +384,7 @@ public final class ProgressionManager implements Listener {
         else if (action.startsWith("SKILL:")) openTree(player,action.substring(6));
         else if (action.startsWith("TAG:")) {
             String tag = action.substring(4);
-            if (tag.startsWith("CUSTOM_") || tag.equals("CONTENT_CREATOR")) {
+            if (tag.startsWith("CUSTOM_") || tag.equals("CONTENT_CREATOR") || tag.equals("AJUDANTE") || tag.equals("MOD")) {
                 if (!tagUnlocked(player, tag)) {
                     player.sendMessage(prefix() + color("&cEsta tag só pode ser concedida pela administração."));
                     return;
