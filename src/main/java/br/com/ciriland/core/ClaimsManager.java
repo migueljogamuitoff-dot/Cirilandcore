@@ -753,11 +753,56 @@ public final class ClaimsManager implements Listener {
     }
 
 
+    private String blockLocationKey(Location l) {
+        return l.getWorld().getName()+":"+l.getBlockX()+":"+l.getBlockY()+":"+l.getBlockZ();
+    }
+
+    private String findClaimColumn(Location l) {
+        if(l==null||l.getWorld()==null)return null;
+        var section=data.getConfigurationSection("claims");
+        if(section==null)return null;
+        for(String id:section.getKeys(false)){
+            String path="claims."+id;
+            if(!l.getWorld().getName().equalsIgnoreCase(data.getString(path+".world","")))continue;
+            if(l.getBlockX()>=data.getInt(path+".minX")&&l.getBlockX()<=data.getInt(path+".maxX")
+                &&l.getBlockZ()>=data.getInt(path+".minZ")&&l.getBlockZ()<=data.getInt(path+".maxZ"))return id;
+        }
+        return null;
+    }
+
+    private boolean canBuildInClaimColumn(Player player,String id) {
+        if(id==null)return true;
+        if(hasFullClaimAccess(player)||isClaimOwner(player,id)||isClaimMember(player.getUniqueId(),id))return true;
+        String ownerRaw=data.getString("claims."+id+".owner","");
+        if(!ownerRaw.isEmpty()&&plugin.getClanManager()!=null){
+            try{
+                UUID owner=UUID.fromString(ownerRaw);
+                if(plugin.getClanManager().isSameClan(player.getUniqueId(),owner))
+                    return plugin.getClanManager().canBuildInClanClaim(player,owner);
+            }catch(IllegalArgumentException ignored){}
+        }
+        String uuid=player.getUniqueId().toString();
+        return data.getBoolean("claims."+id+".public",false)
+            ||data.getBoolean("claims."+id+".visitor-permissions."+uuid+".build",false);
+    }
+
     @EventHandler(ignoreCancelled=true)
     public void breakBlock(BlockBreakEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())
-            && !isMineableOre(e.getBlock().getType())) deny(e.getPlayer(),e);
+        if(!isSurvival(e.getBlock().getWorld()))return;
+        Location at=e.getBlock().getLocation();
+        String placedOreClaim=data.getString("placed-ores."+blockLocationKey(at),"");
+        if(!placedOreClaim.isEmpty()){
+            if(!canBuildInClaimColumn(e.getPlayer(),placedOreClaim))deny(e.getPlayer(),e);
+            else data.set("placed-ores."+blockLocationKey(at),null);
+            return;
+        }
+        String claim=findClaim(at);
+        if(claim==null||canBuildAt(e.getPlayer(),at))return;
+        // Apenas minérios naturais são mineráveis livremente dentro da proteção.
+        if(isMineableOre(e.getBlock().getType()))return;
+        deny(e.getPlayer(),e);
     }
+
     private boolean isMineableOre(Material material) {
         String name=material.name();
         return name.endsWith("_ORE") || material==Material.ANCIENT_DEBRIS;
@@ -785,7 +830,14 @@ public final class ClaimsManager implements Listener {
 
     @EventHandler(ignoreCancelled=true)
     public void placeBlock(BlockPlaceEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
+        if(!isSurvival(e.getBlock().getWorld()))return;
+        Location at=e.getBlock().getLocation();
+        String columnClaim=findClaimColumn(at);
+        if(!canBuildAt(e.getPlayer(),at) && !canBuildInClaimColumn(e.getPlayer(),columnClaim)){
+            deny(e.getPlayer(),e);return;
+        }
+        if(columnClaim!=null&&isMineableOre(e.getBlockPlaced().getType()))
+            data.set("placed-ores."+blockLocationKey(at),columnClaim);
     }
     @EventHandler(ignoreCancelled=true)
     public void bucketEmpty(PlayerBucketEmptyEvent e) {
