@@ -595,7 +595,7 @@ public final class ProgressionManager implements Listener {
     private List<Upgrade> upgrades(String skill) {
         return switch(skill) {
             case "MINING" -> List.of(
-                new Upgrade("MINING_EFFICIENCY_IV","Eficiência IV",Material.DIAMOND_PICKAXE,"Haste IV permanente",PotionEffectType.HASTE,3,5,25),
+                new Upgrade("MINING_EFFICIENCY_IV","Eficiência IV",Material.DIAMOND_PICKAXE,"Haste II permanente",PotionEffectType.HASTE,3,5,25),
                 new Upgrade("MINING_STAMINA","Vigor da Mina",Material.SHIELD,"Resistência I permanente",PotionEffectType.RESISTANCE,0,3,10),
                 new Upgrade("MINING_POWER","Força do Minerador",Material.IRON_SWORD,"Força I permanente",PotionEffectType.STRENGTH,0,3,15),
                 new Upgrade("MINING_REGEN","Regeneração Subterrânea",Material.GOLDEN_APPLE,"Regeneração I permanente",PotionEffectType.REGENERATION,0,4,20),
@@ -603,7 +603,7 @@ public final class ProgressionManager implements Listener {
                 new Upgrade("MINING_LUCK","Sorte Mineral",Material.EMERALD,"Sorte II permanente",PotionEffectType.LUCK,1,4,30),
                 new Upgrade("MINING_FIRE","Resistência Ígnea",Material.MAGMA_BLOCK,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,4,35),
                 new Upgrade("MINING_JUMP","Salto em Cavernas",Material.RABBIT_FOOT,"Pulo I permanente",PotionEffectType.JUMP_BOOST,0,3,40),
-                new Upgrade("MINING_EFFICIENCY_V","Eficiência V",Material.NETHERITE_PICKAXE,"Haste V permanente",PotionEffectType.HASTE,4,7,60)
+                new Upgrade("MINING_EFFICIENCY_V","Eficiência V",Material.NETHERITE_PICKAXE,"Haste II permanente",PotionEffectType.HASTE,4,7,60)
             );
             case "COMBAT" -> List.of(
                 new Upgrade("COMBAT_STRENGTH_II","Força II",Material.NETHERITE_SWORD,"Força II permanente",PotionEffectType.STRENGTH,1,5,20),
@@ -617,7 +617,7 @@ public final class ProgressionManager implements Listener {
                 new Upgrade("COMBAT_LUCK","Instinto de Caçador",Material.EMERALD,"Sorte II permanente",PotionEffectType.LUCK,1,4,60)
             );
             case "WOODCUTTING" -> List.of(
-                new Upgrade("WOOD_EFFICIENCY_IV","Eficiência IV",Material.DIAMOND_AXE,"Haste IV permanente",PotionEffectType.HASTE,3,5,20),
+                new Upgrade("WOOD_EFFICIENCY_IV","Eficiência IV",Material.DIAMOND_AXE,"Haste II permanente",PotionEffectType.HASTE,3,5,20),
                 new Upgrade("WOOD_SPEED_II","Corrida do Lenhador",Material.FEATHER,"Velocidade II permanente",PotionEffectType.SPEED,1,4,15),
                 new Upgrade("WOOD_STRENGTH","Braços Fortes",Material.IRON_AXE,"Força I permanente",PotionEffectType.STRENGTH,0,3,10),
                 new Upgrade("WOOD_RESISTANCE","Casca Resistente",Material.SHIELD,"Resistência I permanente",PotionEffectType.RESISTANCE,0,3,25),
@@ -625,7 +625,7 @@ public final class ProgressionManager implements Listener {
                 new Upgrade("WOOD_JUMP","Agilidade nas Árvores",Material.RABBIT_FOOT,"Pulo II permanente",PotionEffectType.JUMP_BOOST,1,4,35),
                 new Upgrade("WOOD_LUCK","Sorte do Lenhador",Material.EMERALD,"Sorte I permanente",PotionEffectType.LUCK,0,3,40),
                 new Upgrade("WOOD_FIRE","Coração da Floresta",Material.BLAZE_POWDER,"Resistência ao fogo permanente",PotionEffectType.FIRE_RESISTANCE,0,4,50),
-                new Upgrade("WOOD_EFFICIENCY_V","Eficiência V",Material.NETHERITE_AXE,"Haste V permanente",PotionEffectType.HASTE,4,7,65)
+                new Upgrade("WOOD_EFFICIENCY_V","Eficiência V",Material.NETHERITE_AXE,"Haste II permanente",PotionEffectType.HASTE,4,7,65)
             );
             case "FISHING" -> List.of(
                 new Upgrade("FISH_WATER","Respiração Aquática",Material.TURTLE_HELMET,"Respiração subaquática permanente",PotionEffectType.WATER_BREATHING,0,4,10),
@@ -729,15 +729,26 @@ public final class ProgressionManager implements Listener {
             UUID id=player.getUniqueId();
             Map<PotionEffectType,Integer> effects=new HashMap<>();
             for(String skill:SKILLS)for(Upgrade u:upgrades(skill))
-                if(hasUpgrade(id,u.id()))effects.merge(u.effect(),u.amplifier(),Math::max);
+                if(hasUpgrade(id,u.id())) {
+                    int amplifier = u.effect().equals(PotionEffectType.HASTE)
+                        ? Math.min(1, u.amplifier()) : u.amplifier();
+                    effects.merge(u.effect(), amplifier, Math::max);
+                }
             int mining=level(id,"MINING"),wood=level(id,"WOODCUTTING"),farming=level(id,"FARMING"),fishing=level(id,"FISHING");
             String hand=player.getInventory().getItemInMainHand().getType().name();
-            if(hand.endsWith("_PICKAXE")&&mining>=10)effects.merge(PotionEffectType.HASTE,mining>=75?2:mining>=35?1:0,Math::max);
-            if(hand.endsWith("_AXE")&&wood>=10)effects.merge(PotionEffectType.HASTE,wood>=75?2:wood>=35?1:0,Math::max);
+            if(hand.endsWith("_PICKAXE")&&mining>=10)
+                effects.merge(PotionEffectType.HASTE,Math.min(1,mining>=75?2:mining>=35?1:0),Math::max);
+            if(hand.endsWith("_AXE")&&wood>=10)
+                effects.merge(PotionEffectType.HASTE,Math.min(1,wood>=75?2:wood>=35?1:0),Math::max);
             if(farming>=25)effects.merge(PotionEffectType.SPEED,farming>=75?1:0,Math::max);
             if(fishing>=25)effects.merge(PotionEffectType.LUCK,0,Math::max);
             for(Map.Entry<PotionEffectType,Integer> effect:effects.entrySet()){
                 PotionEffect current=player.getPotionEffect(effect.getKey());
+                // Haste proveniente de Jobs nunca ultrapassa Haste II (amplifier 1).
+                if(effect.getKey().equals(PotionEffectType.HASTE)&&current!=null&&current.getAmplifier()>1){
+                    player.removePotionEffect(PotionEffectType.HASTE);
+                    current=null;
+                }
                 if(current==null||current.getAmplifier()<effect.getValue()||current.getDuration()<120000)
                     player.addPotionEffect(new PotionEffect(effect.getKey(),Integer.MAX_VALUE,effect.getValue(),true,false,true),true);
             }
