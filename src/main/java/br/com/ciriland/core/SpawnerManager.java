@@ -510,8 +510,8 @@ public final class SpawnerManager implements Listener {
 
                         boolean clear=true;
                         // O Golem tem hitbox larga: verifica uma área 2x2 e 3 blocos de altura.
-                        int minX=golem?x-1:x, minZ=golem?z-1:z;
-                        int maxX=x, maxZ=z;
+                        int minX=x, minZ=z;
+                        int maxX=golem?x+1:x, maxZ=golem?z+1:z;
                         for(int bx=minX;bx<=maxX&&clear;bx++){
                             for(int bz=minZ;bz<=maxZ&&clear;bz++){
                                 if(!world.isChunkLoaded(bx>>4,bz>>4)){clear=false;break;}
@@ -522,7 +522,7 @@ public final class SpawnerManager implements Listener {
                             }
                         }
                         if(!clear)continue;
-                        Location candidate=new Location(world,x+0.5,y,z+0.5);
+                        Location candidate=golem?new Location(world,x+1.0,y,z+1.0):new Location(world,x+0.5,y,z+0.5);
                         if(candidate.getBlock().isLiquid()||candidate.getBlock().getType().isSolid())continue;
                         return candidate;
                     }
