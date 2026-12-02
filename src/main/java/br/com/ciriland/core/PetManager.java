@@ -668,6 +668,23 @@ public final class PetManager implements Listener {
     private String name(Player owner) { return data.getString(path(owner, "name"), "Companheiro"); }
     private String mode(Player owner) { return data.getString(path(owner, "mode"), "FOLLOW"); }
     private double energy(Player owner) { return data.getDouble(path(owner, "energy"), 100.0); }
+    /** Define o nível do pet para testes administrativos e concede os pontos dos marcos alcançados. */
+    public boolean setPetLevelForTesting(Player target,int requestedLevel) {
+        if(target==null||!target.isOnline()||requestedLevel<1||requestedLevel>100)return false;
+        int old=level(target);
+        int oldMilestones=old/5;
+        int newMilestones=requestedLevel/5;
+        data.set(path(target,"level"),requestedLevel);
+        data.set(path(target,"xp"),0L);
+        if(newMilestones>oldMilestones)
+            data.set(path(target,"points"),points(target)+(newMilestones-oldMilestones));
+        save();
+        Mob pet=getPet(target);
+        if(pet!=null)updateName(target,pet);
+        target.sendMessage(prefix()+color("&aNível do pet definido para &e"+requestedLevel+"&a. Pontos disponíveis: &e"+points(target)));
+        return true;
+    }
+
     private int level(Player owner) { return data.getInt(path(owner, "level"), 1); }
     private long xp(Player owner) { return data.getLong(path(owner, "xp"), 0); }
     private int points(Player owner) { return data.getInt(path(owner, "points"), 0); }
