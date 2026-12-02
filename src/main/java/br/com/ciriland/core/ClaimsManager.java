@@ -65,6 +65,9 @@ public final class ClaimsManager implements Listener {
     private static final String EXPANSION_TITLE = color("&8Expandir Terreno");
     private static final String INVITE_TITLE = color("&8Convidar Jogadores");
     private static final String MEMBERS_TITLE = color("&8Permissões do Terreno");
+    private static final String VISITORS_TITLE = color("&8✦ Jogadores no Terreno");
+    private static final String VISITOR_DETAIL_TITLE = color("&8✦ Gerenciar Visitante");
+    private final Map<UUID, UUID> visitorTarget = new HashMap<>();
     private static final String DELETE_TITLE = color("&cConfirmar Remoção");
     private final Map<UUID, String> settingsView = new HashMap<>();
     private final Map<UUID, String> resizeClaims = new HashMap<>();
@@ -115,6 +118,11 @@ public final class ClaimsManager implements Listener {
                 else confirmDelete(p, claimId);
             }
             case "info" -> info(p);
+            case "players", "jogadores" -> {
+                String id = findClaim(p.getLocation());
+                if (id == null || !isClaimOwner(p, id)) p.sendMessage(msg("&cFique no seu terreno para gerenciar visitantes."));
+                else openVisitors(p, id);
+            }
             case "convidar" -> invite(p, args);
             case "aceitar" -> accept(p);
             case "sair" -> leave(p);
@@ -612,7 +620,9 @@ public final class ClaimsManager implements Listener {
                     return plugin.getClanManager().canBuildInClanClaim(p,owner);
             } catch(IllegalArgumentException ignored) {}
         }
-        return data.getBoolean("claims."+id+".public", false) || uuid.equals(ownerRaw) || data.getStringList("claims."+id+".members").contains(uuid);
+        if (data.getBoolean("claims."+id+".public", false) || uuid.equals(ownerRaw)
+            || data.getStringList("claims."+id+".members").contains(uuid)) return true;
+        return data.getBoolean("claims." + id + ".visitor-permissions." + uuid + ".build", false);
     }
 
     /** Bloqueia farm de XP/tags em terrenos alheios, mesmo se o terreno for público ou o jogador tiver bypass. */
@@ -777,7 +787,7 @@ public final class ClaimsManager implements Listener {
                 }
             } catch(IllegalArgumentException ignored) {}
         }
-        if(canBuildAt(e.getPlayer(),e.getClickedBlock().getLocation())) return;
+        if (canInteractAt(e.getPlayer(), e.getClickedBlock().getLocation())) return;
         Material m=e.getClickedBlock().getType();
         String n=m.name();
         if (e.getClickedBlock().getState() instanceof org.bukkit.block.Container
@@ -791,7 +801,7 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void interactEntity(PlayerInteractEntityEvent e) {
-        if (isSurvival(e.getPlayer().getWorld()) && !canBuildAt(e.getPlayer(),e.getRightClicked().getLocation())) {
+        if (isSurvival(e.getPlayer().getWorld()) && !canInteractAt(e.getPlayer(), e.getRightClicked().getLocation())) {
             e.setCancelled(true);
             e.getPlayer().sendMessage(msg("&cVocê não pode interagir com entidades neste terreno."));
         }
@@ -1038,6 +1048,10 @@ public final class ClaimsManager implements Listener {
         inv.setItem(34, menuItem(Material.GOLDEN_SHOVEL, "&eRedimensionar terreno",
             "&7Agache + clique direito para o novo canto 1", "&7Agache + clique esquerdo para o novo canto 2",
             "&0ACTION:RESIZE"));
+        inv.setItem(36, menuItem(Material.PLAYER_HEAD, "&bJogadores no terreno",
+            "&7Veja todos que estão dentro da sua área",
+            "&7Configure permissões ou bana visitantes",
+            "&0ACTION:VISITORS"));
         inv.setItem(38, menuItem(Material.NAME_TAG, "&fRenomear terreno",
             "&7Você poderá digitar o nome no chat", "&0ACTION:RENAME"));
         inv.setItem(42, menuItem(Material.BARRIER, "&cExcluir terreno",
@@ -1239,12 +1253,130 @@ public final class ClaimsManager implements Listener {
         } else player.sendMessage(msg("&cNão foi possível salvar a exclusão."));
     }
 
+    private void openVisitors(Player owner, String id) {
+        if (!isClaimOwner(owner, id)) return;
+        settingsView.put(owner.getUniqueId(), id);
+        Inventory inv = Bukkit.createInventory(null, 54, VISITORS_TITLE);
+        int slot = 10;
+        int count = 0;
+        for (Player online : Bukkit.getOnlinePlayers()) {
+            if (online.equals(owner) || !id.equals(findClaim(online.getLocation()))) continue;
+            if (slot > 43) break;
+            ItemStack head = new ItemStack(Material.PLAYER_HEAD);
+            ItemMeta meta = head.getItemMeta();
+            if (meta instanceof org.bukkit.inventory.meta.SkullMeta skull) skull.setOwningPlayer(online);
+            meta.setDisplayName(color("&b" + online.getName()));
+            meta.setLore(List.of(color("&7Está dentro deste terreno agora"),
+                color("&eClique para gerenciar permissões"),
+                color("&cVocê também pode banir este jogador"),
+                color("&0VISITOR:" + online.getUniqueId())));
+            head.setItemMeta(meta);
+            inv.setItem(slot, head);
+            slot++;
+            if (slot % 9 == 8) slot += 2;
+            count++;
+        }
+        if (count == 0) inv.setItem(22, menuItem(Material.BARRIER, "&7Nenhum visitante online",
+            "&7Quando alguém entrar no terreno, aparecerá aqui."));
+        inv.setItem(49, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        owner.openInventory(inv);
+    }
+
+    private void openVisitorDetail(Player owner, String id, UUID target) {
+        if (!isClaimOwner(owner, id) || target.equals(owner.getUniqueId())) return;
+        visitorTarget.put(owner.getUniqueId(), target);
+        settingsView.put(owner.getUniqueId(), id);
+        String base = "claims." + id + ".visitor-permissions." + target;
+        String name = Bukkit.getOfflinePlayer(target).getName();
+        if (name == null) name = "Jogador";
+        Inventory inv = Bukkit.createInventory(null, 27, VISITOR_DETAIL_TITLE);
+        inv.setItem(4, menuItem(Material.PLAYER_HEAD, "&b" + name,
+            "&7Permissões individuais deste visitante"));
+        inv.setItem(10, menuItem(Material.IRON_PICKAXE,
+            (data.getBoolean(base + ".build", false) ? "&aConstruir: ATIVADO" : "&cConstruir: DESATIVADO"),
+            "&7Permite quebrar e colocar blocos", "&0VISPERM:" + target + ":build"));
+        inv.setItem(12, menuItem(Material.CHEST,
+            (data.getBoolean(base + ".interact", false) ? "&aInteragir: ATIVADO" : "&cInteragir: DESATIVADO"),
+            "&7Permite usar baús, portas e mecanismos", "&0VISPERM:" + target + ":interact"));
+        inv.setItem(14, menuItem(Material.HOPPER,
+            (data.getBoolean(base + ".pickup", false) ? "&aColetar drops: ATIVADO" : "&cColetar drops: DESATIVADO"),
+            "&7Permite pegar itens no chão do terreno", "&0VISPERM:" + target + ":pickup"));
+        boolean banned = data.getStringList("claims." + id + ".banned-visitors").contains(target.toString());
+        inv.setItem(16, menuItem(banned ? Material.GREEN_CONCRETE : Material.BARRIER,
+            banned ? "&aDesbanir jogador" : "&cBanir do terreno",
+            banned ? "&7Permitir que volte a entrar" : "&7Expulsa agora e bloqueia novas entradas",
+            banned ? "&0VISUNBAN:" + target : "&0VISBAN:" + target));
+        inv.setItem(22, menuItem(Material.ARROW, "&fVoltar aos jogadores", "&0ACTION:BACK"));
+        owner.openInventory(inv);
+    }
+
+    private void toggleVisitorPermission(Player owner, String id, UUID target, String permission) {
+        if (!isClaimOwner(owner, id) || !List.of("build", "interact", "pickup").contains(permission)) return;
+        String path = "claims." + id + ".visitor-permissions." + target + "." + permission;
+        boolean old = data.getBoolean(path, false);
+        data.set(path, !old);
+        if (!save()) {
+            data.set(path, old);
+            owner.sendMessage(msg("&cNão foi possível salvar a permissão."));
+        }
+        openVisitorDetail(owner, id, target);
+    }
+
+    private void banVisitor(Player owner, String id, UUID target) {
+        if (!isClaimOwner(owner, id) || target.equals(owner.getUniqueId())) return;
+        List<String> banned = data.getStringList("claims." + id + ".banned-visitors");
+        if (!banned.contains(target.toString())) banned.add(target.toString());
+        data.set("claims." + id + ".banned-visitors", banned);
+        if (!save()) {
+            owner.sendMessage(msg("&cNão foi possível salvar o banimento."));
+            return;
+        }
+        Player online = Bukkit.getPlayer(target);
+        if (online != null && id.equals(findClaim(online.getLocation()))) teleportOutsideClaim(online, id);
+        owner.sendMessage(msg("&cJogador banido do terreno."));
+        openVisitorDetail(owner, id, target);
+    }
+
+    private void unbanVisitor(Player owner, String id, UUID target) {
+        if (!isClaimOwner(owner, id)) return;
+        List<String> banned = data.getStringList("claims." + id + ".banned-visitors");
+        banned.remove(target.toString());
+        data.set("claims." + id + ".banned-visitors", banned);
+        if (save()) owner.sendMessage(msg("&aJogador desbanido do terreno."));
+        openVisitorDetail(owner, id, target);
+    }
+
+    private void teleportOutsideClaim(Player player, String id) {
+        World world = Bukkit.getWorld(data.getString("claims." + id + ".world", ""));
+        if (world == null) return;
+        int x = data.getInt("claims." + id + ".maxX") + 3;
+        int z = (data.getInt("claims." + id + ".minZ") + data.getInt("claims." + id + ".maxZ")) / 2;
+        int y = world.getHighestBlockYAt(x, z) + 1;
+        player.teleportAsync(new Location(world, x + 0.5, y, z + 0.5));
+        player.sendMessage(msg("&cVocê foi removido deste terreno pelo proprietário."));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void preventBannedVisitorEntry(PlayerMoveEvent event) {
+        Location to = event.getTo();
+        if (to == null || to.getWorld() == null) return;
+        String id = findClaim(to);
+        if (id == null) return;
+        Player player = event.getPlayer();
+        if (player.hasPermission("ciriland.claims.bypass") || isClaimOwner(player, id)) return;
+        if (!data.getStringList("claims." + id + ".banned-visitors").contains(player.getUniqueId().toString())) return;
+        event.setCancelled(true);
+        if (!id.equals(findClaim(event.getFrom()))) teleportOutsideClaim(player, id);
+        player.sendActionBar(color("&cVocê está banido deste terreno"));
+    }
+
     @EventHandler
     public void onTerrainMenuClick(InventoryClickEvent e) {
         String title = e.getView().getTitle();
         if (!TERRAIN_TITLE.equals(title) && !SETTINGS_TITLE.equals(title)
             && !EXPANSION_TITLE.equals(title) && !INVITE_TITLE.equals(title)
-            && !MEMBERS_TITLE.equals(title) && !DELETE_TITLE.equals(title)) return;
+            && !MEMBERS_TITLE.equals(title) && !DELETE_TITLE.equals(title)
+            && !VISITORS_TITLE.equals(title) && !VISITOR_DETAIL_TITLE.equals(title)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player player)) return;
         if (e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()) return;
@@ -1284,6 +1416,36 @@ public final class ClaimsManager implements Listener {
 
         String id = settingsView.get(player.getUniqueId());
         if (id == null || !data.contains("claims." + id) || !isClaimOwner(player, id)) return;
+
+        if (VISITORS_TITLE.equals(title)) {
+            String target = itemTag(item, "VISITOR:");
+            if (target != null) {
+                try { openVisitorDetail(player, id, UUID.fromString(target)); }
+                catch (IllegalArgumentException ignored) { }
+            } else if ("BACK".equals(itemTag(item, "ACTION:"))) openSettings(player, id);
+            return;
+        }
+
+        if (VISITOR_DETAIL_TITLE.equals(title)) {
+            UUID target = visitorTarget.get(player.getUniqueId());
+            if (target == null) return;
+            String permission = itemTag(item, "VISPERM:");
+            if (permission != null) {
+                String[] parts = permission.split(":", 2);
+                if (parts.length == 2) toggleVisitorPermission(player, id, target, parts[1]);
+                return;
+            }
+            if ("BAN".equals(itemTag(item, "VISBAN:"))) {
+                banVisitor(player, id, target);
+                return;
+            }
+            if ("UNBAN".equals(itemTag(item, "VISUNBAN:"))) {
+                unbanVisitor(player, id, target);
+                return;
+            }
+            if ("BACK".equals(itemTag(item, "ACTION:"))) openVisitors(player, id);
+            return;
+        }
 
         if (SETTINGS_TITLE.equals(title)) {
             String setting = itemTag(item, "SETTING:");
@@ -1362,11 +1524,23 @@ public final class ClaimsManager implements Listener {
         boolean customPetSpawn = e.getSpawnReason() == SpawnReason.CUSTOM && e.getEntity() instanceof Monster;
         if (e.getEntity() instanceof Monster && !isPet && !spawnedBySpawner && !customPetSpawn) e.setCancelled(true);
     }
+    private boolean canInteractAt(Player player, Location location) {
+        if (player.hasPermission("ciriland.claims.bypass")) return true;
+        String id = findClaim(location);
+        if (id == null) return true;
+        String uuid = player.getUniqueId().toString();
+        String owner = data.getString("claims." + id + ".owner", "");
+        if (uuid.equals(owner) || data.getBoolean("claims." + id + ".public", false)
+            || data.getStringList("claims." + id + ".members").contains(uuid)) return true;
+        return data.getBoolean("claims." + id + ".visitor-permissions." + uuid + ".interact", false);
+    }
+
     @EventHandler(ignoreCancelled=true) public void onVisitorItemPickup(EntityPickupItemEvent e) {
         if(!(e.getEntity() instanceof Player p)||!isSurvival(p.getWorld()))return;
         String id=findClaim(e.getItem().getLocation());
-        if(id==null||isClaimOwner(p,id)||isClaimMember(p.getUniqueId(),id)
-            ||!data.getBoolean("claims."+id+".disable-visitor-pickup",false))return;
+        if (id == null || isClaimOwner(p, id) || isClaimMember(p.getUniqueId(), id)) return;
+        if (data.getBoolean("claims." + id + ".visitor-permissions." + p.getUniqueId() + ".pickup", false)) return;
+        if (!data.getBoolean("claims." + id + ".disable-visitor-pickup", false)) return;
         e.setCancelled(true);
     }
 
