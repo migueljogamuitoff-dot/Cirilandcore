@@ -87,8 +87,10 @@ public final class FurnaceCraftManager implements Listener {
         inv.setItem(10,item(Material.CHEST,"&eENTRADA",List.of("&7Coloque o item cru no espaço ao lado"),"DECOR"));
         inv.setItem(12,item(Material.COAL,"&6COMBUSTÍVEL",List.of(t.fuel()?"&7Carvão, carvão vegetal, bloco de carvão, blaze rod ou lava":"&bSem combustível"),"DECOR"));
         inv.setItem(14,item(Material.COOKED_BEEF,"&aRESULTADO",List.of("&7Retire os itens prontos no espaço ao lado"),"DECOR"));
+        loadSlots(p,id,inv);
+        // Registra depois de abrir: o evento de fechar o menu anterior não pode limpar esta sessão.
+        p.openInventory(inv);
         openFurnaces.put(p.getUniqueId(),inv);openTypes.put(p.getUniqueId(),id);
-        loadSlots(p,id,inv);p.openInventory(inv);
     }
     private void loadSlots(Player p,String id,Inventory inv){
         String base=ownedPath(p,id)+".inventory.";
