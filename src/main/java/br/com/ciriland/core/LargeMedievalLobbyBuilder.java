@@ -292,7 +292,7 @@ final class LargeMedievalLobbyBuilder implements Listener {
         Player player = event.getPlayer();
         player.performCommand(command.startsWith("/") ? command.substring(1) : command);
     }
-\n    private void hologram(World w,Location loc,String text) {
+    private void hologram(World w,Location loc,String text) {
         TextDisplay d=w.spawn(loc,TextDisplay.class);
         d.setText(text); d.setBillboard(Display.Billboard.CENTER);
         d.setAlignment(TextDisplay.TextAlignment.CENTER); d.setShadowed(true);
