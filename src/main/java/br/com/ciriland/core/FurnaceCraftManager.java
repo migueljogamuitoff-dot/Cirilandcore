@@ -257,9 +257,9 @@ public final class FurnaceCraftManager implements Listener {
         Iterator<Recipe> it=Bukkit.recipeIterator();
         while(it.hasNext()){
             Recipe recipe=it.next();
-            if(recipe instanceof FurnaceRecipe r)smeltResults.put(r.getInput(),r.getResult().clone());
-            else if(recipe instanceof BlastingRecipe r)smeltResults.put(r.getInput(),r.getResult().clone());
-            else if(recipe instanceof SmokingRecipe r)smeltResults.put(r.getInput(),r.getResult().clone());
+            if(recipe instanceof FurnaceRecipe r)smeltResults.put(r.getInput().getType(),r.getResult().clone());
+            else if(recipe instanceof BlastingRecipe r)smeltResults.put(r.getInput().getType(),r.getResult().clone());
+            else if(recipe instanceof SmokingRecipe r)smeltResults.put(r.getInput().getType(),r.getResult().clone());
         }
     }
     private ItemStack smelt(ItemStack input){
