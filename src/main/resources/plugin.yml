@@ -71,7 +71,7 @@ commands:
     aliases: [kits]
   rankgive:
     description: Doa os ranks VIP e SuperVIP para jogadores.
-    usage: /give <vip|supervip> <jogador> ou /give TAG <jogador>
+    usage: /give cargo <vip|supervip> <jogador> | /give TAG <jogador>
     aliases: [give, givekit]
   terreno:
     description: Cria e gerencia proteções no Survival.
