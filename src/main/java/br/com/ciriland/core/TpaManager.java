@@ -7,9 +7,7 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -35,10 +33,12 @@ public final class TpaManager implements Listener {
         final UUID target;
         final org.bukkit.Location origin;
         final long endsAt;
-        final BossBar bar;
-        Countdown(Player player, Player target, long endsAt, BossBar bar) {
-            this.player=player.getUniqueId(); this.target=target.getUniqueId();
-            this.origin=player.getLocation().clone(); this.endsAt=endsAt; this.bar=bar;
+        final long totalMillis;
+        final String title;
+        Countdown(Player player, Player target, long endsAt, long totalMillis, String title) {
+            this.player=player.getUniqueId(); this.target=target==null?null:target.getUniqueId();
+            this.origin=player.getLocation().clone(); this.endsAt=endsAt;
+            this.totalMillis=totalMillis; this.title=title;
         }
     }
 
@@ -162,11 +162,9 @@ public final class TpaManager implements Listener {
 
     private void startCountdown(Player player,Player target,int seconds,Runnable completion,String title) {
         cancelCountdown(player.getUniqueId(),null);
-        BossBar bar=Bukkit.createBossBar(color(title+" &7em &f"+seconds+"s"),BarColor.PURPLE,BarStyle.SOLID);
-        bar.setProgress(1.0);bar.addPlayer(player);bar.setVisible(true);
-        Countdown countdown=new Countdown(player,target,System.currentTimeMillis()+seconds*1000L,bar);
+        long totalMillis=Math.max(1L, seconds*1000L);
+        Countdown countdown=new Countdown(player,target,System.currentTimeMillis()+totalMillis,totalMillis,title);
         countdowns.put(player.getUniqueId(),countdown);
-        // Completion stored in the callback map, keyed to the same player.
         completions.put(player.getUniqueId(),completion);
     }
 
@@ -186,11 +184,11 @@ public final class TpaManager implements Listener {
                 cancelCountdown(id,"&cTeleporte cancelado: o destino saiu.");continue;
             }
             long left=Math.max(0,c.endsAt-now);
-            c.bar.setProgress(Math.max(0.0,Math.min(1.0,left/Math.max(1.0,(double)COUNTDOWN_SECONDS*1000L))));
-            c.bar.setTitle(color("&dTeleportando &7• &f"+((left+999)/1000)+"s"));
+            player.sendActionBar(LegacyComponentSerializer.legacyAmpersand()
+                .deserialize(c.title + " &8• &f" + ((left+999)/1000) + "s"));
             if(left<=0) {
                 Runnable done=completions.remove(id);
-                countdowns.remove(id);c.bar.removeAll();
+                countdowns.remove(id);
                 if(done!=null)done.run();
             }
         }
@@ -199,8 +197,13 @@ public final class TpaManager implements Listener {
     private void cancelCountdown(UUID id,String message) {
         Countdown c=countdowns.remove(id);
         completions.remove(id);
-        if(c!=null){c.bar.removeAll();Player p=Bukkit.getPlayer(id);if(p!=null&&message!=null)p.sendMessage(msg(message));}
+        if(c!=null){Player p=Bukkit.getPlayer(id);if(p!=null){
+            p.sendActionBar(net.kyori.adventure.text.Component.empty());
+            if(message!=null)p.sendMessage(msg(message));
+        }}
     }
+
+    public boolean isCountingDown(UUID playerId) { return countdowns.containsKey(playerId); }
 
     private boolean inCombat(Player player) {
         return plugin.getCombatManager()!=null&&plugin.getCombatManager().isInCombat(player);
