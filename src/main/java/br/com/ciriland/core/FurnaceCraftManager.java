@@ -38,12 +38,14 @@ public final class FurnaceCraftManager implements Listener {
     private final Map<UUID,String> openTypes=new HashMap<>();
     private final Map<UUID,Double> progress=new HashMap<>();
     private final Map<UUID,Integer> fuelUnits=new HashMap<>();
+    private final Map<Material,ItemStack> smeltResults=new EnumMap<>(Material.class);
     private final BukkitTask ticker;
 
     public FurnaceCraftManager(CirilandCore plugin,EconomyMarketKits economy){
         this.plugin=plugin;this.economy=economy;
         file=new File(plugin.getDataFolder(),"fornalhas.yml");
         data=YamlConfiguration.loadConfiguration(file);
+        loadRecipes();
         ticker=Bukkit.getScheduler().runTaskTimer(plugin,this::tick,1L,1L);
     }
     public boolean command(Player p,String command){
@@ -60,7 +62,7 @@ public final class FurnaceCraftManager implements Listener {
             ||p.hasPermission("ciriland.kit.vip")||p.hasPermission("ciriland.kit.supervip");
     }
     private String ownedPath(Player p,String id){return "players."+p.getUniqueId()+".owned."+id;}
-    private boolean has(Player p,String id){return (owner(p)&&id.equals("OWNER"))||data.getBoolean(ownedPath(p,id),false);}
+    private boolean has(Player p,String id){return (owner(p)&&id.equals("OWNER"))||(id.equals("NORMAL"))||(id.equals("BEDROCK")&&vip(p))||data.getBoolean(ownedPath(p,id),false);}
     private Tier tier(String id){return TIERS.stream().filter(t->t.id().equals(id)).findFirst().orElse(TIERS.get(0));}
     private void openShop(Player p){
         Inventory inv=Bukkit.createInventory(null,27,SHOP_TITLE);
@@ -82,7 +84,7 @@ public final class FurnaceCraftManager implements Listener {
     private void openFurnace(Player p,String id){
         Tier t=tier(id);Inventory inv=Bukkit.createInventory(null,27,FURNACE_PREFIX+id);
         inv.setItem(4,item(t.icon(),"&6"+t.name(),List.of("&7Coloque os itens para cozinhar"),"INFO"));
-        inv.setItem(10,item(Material.CHEST,"&eENTRADA",List.of("&7Coloque aqui o item cru"),"DECOR"));
+        inv.setItem(10,item(Material.CHEST,"&eENTRADA",List.of("&7Coloque o item cru no espaço ao lado"),"DECOR"));
         inv.setItem(12,item(Material.COAL,"&6COMBUSTÍVEL",List.of(t.fuel()?"&7Carvão, carvão vegetal, bloco de carvão, blaze rod ou lava":"&bSem combustível"),"DECOR"));
         inv.setItem(14,item(Material.COOKED_BEEF,"&aRESULTADO",List.of("&7Retire os itens prontos no espaço ao lado"),"DECOR"));
         openFurnaces.put(p.getUniqueId(),inv);openTypes.put(p.getUniqueId(),id);
@@ -182,6 +184,8 @@ public final class FurnaceCraftManager implements Listener {
             if(id.equals("OWNER"))amount=64;
             else{amount=(int)Math.floor(accumulated);accumulated-=amount;}
             if(amount<=0){progress.put(uuid,accumulated);continue;}
+            int available=output==null||output.getType().isAir()?64:Math.max(0,output.getMaxStackSize()-output.getAmount());
+            amount=Math.min(amount,available);
             int cooked=0;
             while(cooked<amount&&input!=null&&!input.getType().isAir()){
                 if(t.fuel()){
@@ -189,7 +193,7 @@ public final class FurnaceCraftManager implements Listener {
                     if(units<=0){
                         ItemStack fuel=inv.getItem(FUEL);int burn=fuel==null?0:fuelValue(fuel.getType());
                         if(burn<=0)break;
-                        units=Math.max(1,burn/100);fuelUnits.put(uuid,units);
+                        units=Math.max(1,burn);fuelUnits.put(uuid,units);
                         if(fuel.getType()==Material.LAVA_BUCKET){fuel.setType(Material.BUCKET);fuel.setAmount(1);}
                         else if(fuel.getAmount()<=1)inv.setItem(FUEL,null);else fuel.setAmount(fuel.getAmount()-1);
                     }
@@ -206,21 +210,23 @@ public final class FurnaceCraftManager implements Listener {
             if(cooked>0)saveSlots(uuid,id,inv);
         }
     }
-    private ItemStack smelt(ItemStack input){
+    private void loadRecipes(){
         Iterator<Recipe> it=Bukkit.recipeIterator();
         while(it.hasNext()){
-            Recipe recipe=it.next();ItemStack result=null;
-            if(recipe instanceof FurnaceRecipe r&&r.getInputChoice().test(input))result=r.getResult();
-            else if(recipe instanceof BlastingRecipe r&&r.getInputChoice().test(input))result=r.getResult();
-            else if(recipe instanceof SmokingRecipe r&&r.getInputChoice().test(input))result=r.getResult();
-            if(result!=null)return result.clone();
+            Recipe recipe=it.next();
+            if(recipe instanceof FurnaceRecipe r)smeltResults.put(r.getInput(),r.getResult().clone());
+            else if(recipe instanceof BlastingRecipe r)smeltResults.put(r.getInput(),r.getResult().clone());
+            else if(recipe instanceof SmokingRecipe r)smeltResults.put(r.getInput(),r.getResult().clone());
         }
-        return null;
+    }
+    private ItemStack smelt(ItemStack input){
+        ItemStack result=smeltResults.get(input.getType());
+        return result==null?null:result.clone();
     }
     private int fuelValue(Material m){
-        if(m==Material.LAVA_BUCKET||m==Material.COAL_BLOCK)return 800;
-        if(m==Material.COAL||m==Material.CHARCOAL)return 80;
-        if(m==Material.BLAZE_ROD)return 120;
+        if(m==Material.LAVA_BUCKET||m==Material.COAL_BLOCK)return 80;
+        if(m==Material.COAL||m==Material.CHARCOAL)return 8;
+        if(m==Material.BLAZE_ROD)return 12;
         if(m.name().endsWith("_LOG")||m.name().endsWith("_WOOD")||m.name().endsWith("_PLANKS"))return 15;
         if(m==Material.STICK)return 5;return 0;
     }
