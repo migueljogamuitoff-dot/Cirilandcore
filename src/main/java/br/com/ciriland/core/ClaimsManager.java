@@ -1367,6 +1367,17 @@ public final class ClaimsManager implements Listener {
         player.sendMessage(msg("&cVocê foi removido deste terreno pelo proprietário."));
     }
 
+    @EventHandler
+    public void ejectBannedVisitorsOnJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        String id = findClaim(player.getLocation());
+        if (id != null && !isClaimOwner(player, id)
+            && data.getStringList("claims." + id + ".banned-visitors").contains(player.getUniqueId().toString())
+            && !player.hasPermission("ciriland.claims.bypass")) {
+            Bukkit.getScheduler().runTask(plugin, () -> teleportOutsideClaim(player, id));
+        }
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void preventBannedVisitorEntry(PlayerMoveEvent event) {
         Location to = event.getTo();
@@ -1446,11 +1457,11 @@ public final class ClaimsManager implements Listener {
                 if (parts.length == 2) toggleVisitorPermission(player, id, target, parts[1]);
                 return;
             }
-            if ("BAN".equals(itemTag(item, "VISBAN:"))) {
+            if (itemTag(item, "VISBAN:") != null) {
                 banVisitor(player, id, target);
                 return;
             }
-            if ("UNBAN".equals(itemTag(item, "VISUNBAN:"))) {
+            if (itemTag(item, "VISUNBAN:") != null) {
                 unbanVisitor(player, id, target);
                 return;
             }
