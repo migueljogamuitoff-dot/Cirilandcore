@@ -1077,7 +1077,7 @@ public final class EconomyMarketKits implements Listener {
         boolean staffKitAllowed = (kit.equals("ajudante") && (role.equals("AJUDANTE") || role.equals("MOD")))
             || (kit.equals("mod") && role.equals("MOD"));
         boolean staffGeneralKit = !role.isEmpty() && !kit.equals("dono");
-        if (kit.equals("pro") && (plugin.getProgressionManager() == null
+        if (kit.equals("pro") && !ownerAccess && (plugin.getProgressionManager() == null
             || !plugin.getProgressionManager().hasProKitRequirements(p))) {
             long mobs = plugin.getProgressionManager() == null ? 0L : plugin.getProgressionManager().getStat(p, "mobs-killed");
             long players = plugin.getProgressionManager() == null ? 0L : plugin.getProgressionManager().getStat(p, "players-killed");
@@ -1113,7 +1113,7 @@ public final class EconomyMarketKits implements Listener {
                 default -> plugin.getConfig().getLong("kits.cooldown-seconds", 86400L);
             });
         // As contas proprietárias Cirilo01 e Maedocirilo01 não têm cooldown de kits.
-        if (ownerIdentity || !role.isEmpty()) cooldown = 0L; // Kit Promotor mantém cooldown padrão de 24 horas.
+        if (ownerAccess || !role.isEmpty()) cooldown = 0L; // Dono/Admin podem resgatar qualquer kit sem cooldown.
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
@@ -1123,7 +1123,7 @@ public final class EconomyMarketKits implements Listener {
             economy.set(cooldownPath, 0L);
             save(economy, economyFile);
         }
-        if (!ownerIdentity && role.isEmpty() && now < next) {
+        if (!ownerAccess && role.isEmpty() && now < next) {
             long remaining = next - now;
             p.sendMessage(prefix() + color("&cAguarde ") + (remaining / 3600) + "h " + ((remaining % 3600) / 60) + "m para pegar este kit novamente.");
             return;
