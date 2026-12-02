@@ -595,7 +595,7 @@ public final class SpawnerManager implements Listener {
             if(entity instanceof LivingEntity living){
                 tagMob(living,id,stackAmount);
                 if(living instanceof IronGolem golem){
-                    golem.setAI(false);
+                    golem.setAI(true);
                     golem.setRemoveWhenFarAway(false);
                 }
             }else entity.remove();
