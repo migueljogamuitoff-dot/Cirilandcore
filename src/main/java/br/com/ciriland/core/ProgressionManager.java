@@ -114,7 +114,10 @@ public final class ProgressionManager implements Listener {
         player.openInventory(inv);
     }
 
-    private void openTags(Player player) {
+    private void openTags(Player player) { openTags(player, 0); }
+
+    private void openTags(Player player, int page) {
+        page = Math.max(0, page);
         Inventory inv = Bukkit.createInventory(null, 54, TAGS_TITLE);
         UUID id = player.getUniqueId();
         inv.setItem(4, icon(Material.NAME_TAG, "&d&lCENTRAL DE TAGS",
@@ -123,42 +126,61 @@ public final class ProgressionManager implements Listener {
                 "&7Bosses: &f" + stat(id, "bosses-killed") + " &8| &7Nível: &f" + overallLevel(id),
                 "&7Tag equipada: &f" + activeTag(id)), "HEADER"));
 
-        String[][] tags = {
-            {"NOVATO","Novato","&7","0","always","PAPER"},
-            {"AVENTUREIRO","Aventureiro","&a","5","level","IRON_SWORD"},
-            {"EXPLORADOR","Explorador","&b","15","level","COMPASS"},
-            {"MESTRE","Mestre","&d","25","level","ENCHANTED_BOOK"},
-            {"LENDA","Lenda","&6","40","level","NETHER_STAR"},
-            {"IMORTAL","Imortal","&c","60","level","TOTEM_OF_UNDYING"},
-            {"MINERADOR","Minerador","&e","100","mining","IRON_PICKAXE"},
-            {"CONSTRUTOR","Construtor","&b","500","blocks","BRICKS"},
-            {"CACADOR","Caçador","&2","100","mobs","BOW"},
-            {"EXTERMINADOR","Exterminador","&c","500","mobs","NETHERITE_SWORD"},
-            {"MATADOR_BOSS","Matador de Boss","&5","1","bosses","WITHER_SKELETON_SKULL"},
-            {"LENDARIO_BOSS","Lenda dos Bosses","&6","10","bosses","DRAGON_HEAD"},
-            {"PESCADOR","Pescador","&3","100","fish","FISHING_ROD"},
-            {"AGRICULTOR","Agricultor","&a","250","crops","GOLDEN_HOE"},
-            {"MAE_DO_CIRILO01","Mãe do Cirilo01","&d","1","special","NETHER_STAR"}
-        };
-        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28};
-        for (int i = 0; i < tags.length; i++) {
-            String[] t = tags[i];
+        List<String[]> tags = new ArrayList<>();
+        tags.addAll(List.of(
+            new String[]{"NOVATO","Novato","&7","0","always","PAPER"},
+            new String[]{"AVENTUREIRO","Aventureiro","&a","5","level","IRON_SWORD"},
+            new String[]{"EXPLORADOR","Explorador","&b","15","level","COMPASS"},
+            new String[]{"MESTRE","Mestre","&d","25","level","ENCHANTED_BOOK"},
+            new String[]{"LENDA","Lenda","&6","40","level","NETHER_STAR"},
+            new String[]{"IMORTAL","Imortal","&c","60","level","TOTEM_OF_UNDYING"},
+            new String[]{"MINERADOR","Minerador","&e","100","mining","IRON_PICKAXE"},
+            new String[]{"CONSTRUTOR","Construtor","&b","500","blocks","BRICKS"},
+            new String[]{"CACADOR","Caçador","&2","100","mobs","BOW"},
+            new String[]{"EXTERMINADOR","Exterminador","&c","500","mobs","NETHERITE_SWORD"},
+            new String[]{"MATADOR_BOSS","Matador de Boss","&5","1","bosses","WITHER_SKELETON_SKULL"},
+            new String[]{"LENDARIO_BOSS","Lenda dos Bosses","&6","10","bosses","DRAGON_HEAD"},
+            new String[]{"PESCADOR","Pescador","&3","100","fish","FISHING_ROD"},
+            new String[]{"AGRICULTOR","Agricultor","&a","250","crops","GOLDEN_HOE"},
+            new String[]{"MAE_DO_CIRILO01","Mãe do Cirilo01","&d","1","special","NETHER_STAR"},
+            new String[]{"CONTENT_CREATOR","Content Creator","&d","admin","special","DIAMOND"})
+        );
+        String[] prefixes = {"Lendário","Mítico","Celestial","Sombrio","Dourado","Cósmico","Épico","Ancestral","Supremo","Arcano",
+            "Eterno","Radiante","Fantasma","Abissal","Glacial","Flamejante","Veloz","Invencível","Mestre","Real",
+            "Divino","Enigmático","Guardião","Imortal"," lendário"};
+        String[] nouns = {"Guerreiro","Guardião","Dragão","Fênix","Cavaleiro","Caçador","Construtor","Minerador","Explorador","Mago",
+            "Assassino","Titã","Lobo","Rei","Imperador","Viajante","Sentinela","Campeão","Protetor","Sobrevivente"};
+        String[] colors = {"&6","&d","&b","&5","&c","&e","&a","&3","&f","&2"};
+        Material[] icons = {Material.NETHER_STAR,Material.DIAMOND,Material.AMETHYST_SHARD,Material.BLAZE_POWDER,
+            Material.ENDER_EYE,Material.GOLD_INGOT,Material.EMERALD,Material.HEART_OF_THE_SEA,Material.TOTEM_OF_UNDYING,Material.DRAGON_BREATH};
+        for (int i=0;i<500;i++) {
+            String title = prefixes[i / nouns.length] + " " + nouns[i % nouns.length];
+            tags.add(new String[]{"CUSTOM_"+String.format(Locale.ROOT,"%03d",i+1),title,colors[i%colors.length],"give","special",icons[i%icons.length].name()});
+        }
+        int perPage = 28;
+        int pages = (tags.size() + perPage - 1) / perPage;
+        page = Math.min(page, pages - 1);
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34,37,38,39,40,41,42,43};
+        for (int i=page*perPage; i<Math.min(tags.size(),(page+1)*perPage); i++) {
+            String[] t = tags.get(i);
             boolean unlocked = tagUnlocked(player, t[0]);
             Material material = Material.matchMaterial(t[5]);
             if (material == null) material = Material.NAME_TAG;
             String current = t[0].equals(activeTag(id)) ? " &a(EQUIPADA)" : "";
-            inv.setItem(slots[i], icon(material, color(t[2] + "&l[" + t[1] + "]") + current,
-                List.of("&7Requisito: &f" + tagRequirement(t[0]),
+            String requirement = t[0].equals("CONTENT_CREATOR") ? "exclusiva para criadores aprovados pelo dono"
+                : t[0].startsWith("CUSTOM_") ? "concedida pela administração" : tagRequirement(t[0]);
+            inv.setItem(slots[i-page*perPage], icon(material, color(t[2] + "&l[" + t[1] + "]") + current,
+                List.of("&7Requisito: &f" + requirement,
                     unlocked ? "&aDesbloqueada" : "&cBloqueada",
                     "&eClique para equipar"), "TAG:" + t[0]));
         }
+        inv.setItem(45, icon(Material.ARROW, "&ePágina anterior", List.of(), "PAGE:" + Math.max(0,page-1)));
         inv.setItem(49, icon(Material.ARROW, "&eVoltar", List.of("&7Voltar aos trabalhos"), "BACK_JOBS"));
-        fillFrame(inv);
+        inv.setItem(53, icon(Material.ARROW, "&ePróxima página", List.of(), "PAGE:" + Math.min(pages-1,page+1)));
         inv.setItem(4, icon(Material.NAME_TAG, "&d&lCENTRAL DE TAGS",
-            List.of("&7Blocos: &f" + stat(id, "blocks-broken") + " &8| &7Mobs: &f" + stat(id, "mobs-killed"),
-                "&7Bosses: &f" + stat(id, "bosses-killed") + " &8| &7Nível: &f" + overallLevel(id),
-                "&7Tag equipada: &f" + activeTag(id)), "HEADER"));
-        inv.setItem(49, icon(Material.ARROW, "&eVoltar", List.of("&7Voltar aos trabalhos"), "BACK_JOBS"));
+            List.of("&7Página &f"+(page+1)+"&7/&f"+pages, "&7Total: &f"+tags.size()+" tags",
+                "&7Tag equipada: &f"+activeTag(id)), "HEADER"));
+        fillFrame(inv);
         player.openInventory(inv);
     }
 
@@ -171,6 +193,8 @@ public final class ProgressionManager implements Listener {
         return switch (tag) {
             case "NOVATO" -> true;
             case "MAE_DO_CIRILO01" -> player.getName().equalsIgnoreCase("Maedocirilo01");
+            case "CONTENT_CREATOR" -> data.getStringList("players." + id + ".granted-tags").contains("CONTENT_CREATOR");
+            default -> tag.startsWith("CUSTOM_") && data.getStringList("players." + id + ".granted-tags").contains(tag);
             case "AVENTUREIRO" -> overallLevel(id) >= 5;
             case "EXPLORADOR" -> overallLevel(id) >= 15;
             case "MESTRE" -> overallLevel(id) >= 25;
@@ -217,6 +241,11 @@ public final class ProgressionManager implements Listener {
             case "LENDA" -> color("&6&l[Lenda] ");
             case "IMORTAL" -> color("&c&l[Imortal] ");
             case "MAE_DO_CIRILO01" -> color("&d&l[MÃE DO CIRILO01] ");
+            case "CONTENT_CREATOR" -> color("&d&l[CONTENT CREATOR] ");
+            default -> {
+                if (tag.startsWith("CUSTOM_")) yield color("&6&l[" + generatedTagName(tag) + "] ");
+                yield color("&7&l[Novato] ");
+            }
             case "MINERADOR" -> color("&e&l[Minerador] ");
             case "CONSTRUTOR" -> color("&b&l[Construtor] ");
             case "CACADOR" -> color("&2&l[Caçador] ");
@@ -225,8 +254,30 @@ public final class ProgressionManager implements Listener {
             case "LENDARIO_BOSS" -> color("&6&l[Lenda dos Bosses] ");
             case "PESCADOR" -> color("&3&l[Pescador] ");
             case "AGRICULTOR" -> color("&a&l[Agricultor] ");
-            default -> color("&7&l[Novato] ");
         };
+    }
+
+    private String generatedTagName(String id) {
+        try {
+            int index = Integer.parseInt(id.substring("CUSTOM_".length())) - 1;
+            String[] prefixes = {"Lendário","Mítico","Celestial","Sombrio","Dourado","Cósmico","Épico","Ancestral","Supremo","Arcano",
+                "Eterno","Radiante","Fantasma","Abissal","Glacial","Flamejante","Veloz","Invencível","Mestre","Real",
+                "Divino","Enigmático","Guardião","Imortal","Lendário"};
+            String[] nouns = {"Guerreiro","Guardião","Dragão","Fênix","Cavaleiro","Caçador","Construtor","Minerador","Explorador","Mago",
+                "Assassino","Titã","Lobo","Rei","Imperador","Viajante","Sentinela","Campeão","Protetor","Sobrevivente"};
+            if(index<0||index>=500)return "Novato";
+            return prefixes[index/20]+" "+nouns[index%20];
+        } catch (Exception ex) { return "Novato"; }
+    }
+
+    public boolean grantContentCreatorTag(Player target) {
+        String base = "players." + target.getUniqueId() + ".granted-tags";
+        List<String> granted = new ArrayList<>(data.getStringList(base));
+        if (!granted.contains("CONTENT_CREATOR")) granted.add("CONTENT_CREATOR");
+        data.set(base, granted);
+        save();
+        target.sendMessage(prefix() + color("&d&lVocê recebeu a tag exclusiva [CONTENT CREATOR]! Use /tags para equipar."));
+        return true;
     }
 
     public String getNameplatePrefix(Player player) {
@@ -291,10 +342,17 @@ public final class ProgressionManager implements Listener {
             return;
         }
         if (action.equals("OPEN_TAGS")) openTags(player);
+        else if (action.startsWith("PAGE:")) openTags(player, Integer.parseInt(action.substring(5)));
         else if (action.equals("BACK_JOBS")) openJobs(player);
         else if (action.startsWith("SKILL:")) openTree(player,action.substring(6));
         else if (action.startsWith("TAG:")) {
             String tag = action.substring(4);
+            if (tag.startsWith("CUSTOM_") || tag.equals("CONTENT_CREATOR")) {
+                if (!tagUnlocked(player, tag)) {
+                    player.sendMessage(prefix() + color("&cEsta tag só pode ser concedida pela administração."));
+                    return;
+                }
+            }
             if (!tagUnlocked(player, tag)) {
                 player.sendMessage(prefix() + color("&cVocê ainda não desbloqueou esta tag. Requisito: &f" + tagRequirement(tag)));
                 return;
