@@ -467,9 +467,7 @@ public final class ProgressionManager implements Listener {
     public boolean isStaff(Player player) {
         return player != null && (isServerOwner(player)
             || player.hasPermission("ciriland.admin") || player.isOp()
-            || hasStaffTag(player, "AJUDANTE") || hasStaffTag(player, "MOD")
-            || hasStaffTag(player, "PROMOTOR")
-            || data.getStringList("players." + player.getUniqueId() + ".granted-tags").contains("CONTENT_CREATOR"));
+            || hasStaffTag(player, "AJUDANTE") || hasStaffTag(player, "MOD"));
     }
 
     public boolean canManagePvp(Player player) {
