@@ -1939,41 +1939,22 @@ public final class PetManager implements Listener {
             target = null;
         }
 
-        // Procura ao redor do próprio pet, sem carregar chunks novos nem obrigar o dono a guiá-lo.
+        // A expedição só escolhe blocos que o pet consegue enxergar diretamente.
+        // Não procura recursos através de paredes, no subsolo ou em cavernas distantes.
         if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
             workScanAt.put(id, now + 900L);
-target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
-            if (target == null) target = findWorkBlock(pet.getLocation(), selected, 18 + intelligence(owner) * 2);
-            if (target == null && owner.getWorld() == pet.getWorld()) target = findWorkBlock(owner.getLocation(), selected, 18 + intelligence(owner) * 2);
+            target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
             if (target != null) workTargets.put(id, target.getLocation());
         }
 
         if (target == null) {
-            // Primeiro procura uma caverna natural próxima. O pet só entra por espaços já abertos:
-            // não quebra paredes nem cava túneis para chegar até ela.
-            Location cave = caveTargets.get(id);
-            if (cave == null || cave.getWorld() != pet.getWorld()
-                || cave.distanceSquared(pet.getLocation()) < 9
-                || !isCaveWalkable(cave.getBlock())) {
-                if (now >= caveScanAt.getOrDefault(id, 0L)) {
-                    caveScanAt.put(id, now + 6000L);
-                    cave = findCaveToExplore(pet.getLocation(), 18 + intelligence(owner) * 2);
-                    if (cave != null) caveTargets.put(id, cave.clone());
-                    else caveTargets.remove(id);
-                }
-            }
-            if (cave != null && cave.getWorld() == pet.getWorld()) {
-                movePetTo(pet, cave, 0.95 + intelligence(owner) * 0.025);
-                playModel(pet, "walk", false);
-                return;
-            }
-            // Se não houver caverna natural acessível nas proximidades, continua explorando a superfície.
-            Location roam = randomWalkable(pet.getLocation(), 5, 10);
-            if (roam != null) movePetTo(pet, roam, 1.0 + intelligence(owner) * 0.035);
+            // Sem alvo visível, explora apenas o terreno caminhável ao redor.
+            caveTargets.remove(id);
+            Location roam = randomWalkable(pet.getLocation(), 3, 6);
+            if (roam != null) movePetTo(pet, roam, 0.9 + intelligence(owner) * 0.025);
             playModel(pet, "walk", false);
             return;
         }
-
         Location approach = workApproach(target, pet.getLocation());
         if (approach == null) {
             // Não tenta quebrar através de paredes ou de posições inacessíveis.
