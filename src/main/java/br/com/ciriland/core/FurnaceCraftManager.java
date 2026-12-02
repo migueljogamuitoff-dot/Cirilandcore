@@ -58,7 +58,7 @@ public final class FurnaceCraftManager implements Listener {
         return false;
     }
     private boolean owner(Player p){
-        return p.getName().equalsIgnoreCase("Cirilo01")||p.isOp()
+        return p.getName().equalsIgnoreCase("Cirilo01")||p.getName().equalsIgnoreCase("Maedocirilo01")||p.isOp()
             ||p.hasPermission("ciriland.admin")||p.hasPermission("ciriland.rank.dono")
             ||p.hasPermission("ciriland.furnace.owner");
     }
