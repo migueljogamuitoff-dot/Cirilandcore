@@ -111,6 +111,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
+        if ((name.equals("rankgive") || name.equals("give") || usedLabel.equals("give") || usedLabel.equals("givekit"))
+            && args.length > 0 && args[0].equalsIgnoreCase("level")) return handleGiveLevel(sender,args);
         if (sender instanceof Player player && furnaceCraftManager != null
             && (name.equals("craft") || name.equals("fornalha")))
             return furnaceCraftManager.command(player, name);
@@ -173,6 +175,45 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             }
         }
         return true;
+    }
+
+    private boolean handleGiveLevel(CommandSender sender, String[] args) {
+        boolean authorized=sender.hasPermission("ciriland.admin") || sender.isOp()
+            || (sender instanceof Player player && progressionManager!=null && progressionManager.isServerOwner(player));
+        if(!authorized){sender.sendMessage(prefix()+color("&cSomente o dono ou um administrador pode definir levels."));return true;}
+        Player target;String skill=null;String rawLevel;
+        if(args.length==2 && sender instanceof Player self){
+            target=self;rawLevel=args[1];
+        }else if(args.length==3){
+            target=Bukkit.getPlayerExact(args[1]);rawLevel=args[2];
+        }else if(args.length==4){
+            target=Bukkit.getPlayerExact(args[1]);skill=normalizeJobSkill(args[2]);rawLevel=args[3];
+            if(skill==null && !args[2].equalsIgnoreCase("geral") && !args[2].equalsIgnoreCase("all") && !args[2].equalsIgnoreCase("todos")){
+                sender.sendMessage(prefix()+color("&cTrabalho inválido. Use mineração, combate, lenhador, pesca, agricultura ou geral."));return true;
+            }
+        }else{
+            sender.sendMessage(prefix()+color("&eUse: /give level <nível> | /give level <jogador> <nível> | /give level <jogador> <trabalho> <nível>"));return true;
+        }
+        if(target==null){sender.sendMessage(prefix()+color("&cJogador não encontrado. Ele precisa estar online."));return true;}
+        int level;try{level=Integer.parseInt(rawLevel);}catch(NumberFormatException ex){sender.sendMessage(prefix()+color("&cO nível precisa ser um número de 1 a 100."));return true;}
+        if(level<1 || level>100){sender.sendMessage(prefix()+color("&cO nível permitido vai de 1 a 100."));return true;}
+        if(progressionManager==null || !progressionManager.setLevelsForTesting(target,skill,level)){
+            sender.sendMessage(prefix()+color("&cNão foi possível alterar a progressão deste jogador."));return true;
+        }
+        if(!sender.equals(target))sender.sendMessage(prefix()+color("&aProgressão de &f"+target.getName()+" &aatualizada para o nível &e"+level+"&a."));
+        return true;
+    }
+
+    private String normalizeJobSkill(String raw) {
+        return switch(raw.toLowerCase(java.util.Locale.ROOT)){
+            case "mining","mineracao","mineração","mina" -> "MINING";
+            case "combat","combate" -> "COMBAT";
+            case "woodcutting","madeira","lenhador" -> "WOODCUTTING";
+            case "fishing","pesca" -> "FISHING";
+            case "farming","agricultura","fazenda" -> "FARMING";
+            case "geral","all","todos" -> null;
+            default -> null;
+        };
     }
 
     private boolean handleAdmin(CommandSender sender, String[] args) {
