@@ -535,6 +535,7 @@ public final class PetManager implements Listener {
     }
 
     private void removeModel(Entity entity) {
+        if (entity instanceof Mob pet) clearPetOutline(pet);
         if (modelHook == null || modelRemoveMethod == null || entity == null) return;
         try { modelRemoveMethod.invoke(modelHook, entity); }
         catch (ReflectiveOperationException ex) {
@@ -990,7 +991,7 @@ public final class PetManager implements Listener {
         if (!(event.getWhoClicked() instanceof Player player)) return;
         String title = event.getView().getTitle();
         if (!title.equals(MAIN) && !title.equals(ACTIONS) && !title.equals(EQUIP) && !title.equals(PET_RESOURCES) && !title.equals(PET_QUANTITY)
-            && !title.equals(UPGRADES) && !title.equals(COSMETICS)
+            && !title.equals(UPGRADES) && !title.equals(COSMETICS) && !title.equals(OUTLINES_TITLE)
             && !title.equals(PET_STORE) && !title.equals(PET_SKINS) && !title.equals(PET_FORMS) && !title.equals(PET_ENCHANT)) return;
         int raw=event.getRawSlot();
         if (title.equals(EQUIP)) {
