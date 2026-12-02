@@ -524,7 +524,7 @@ public final class ClaimsManager implements Listener {
             int maxY = Math.min(255, l.getWorld().getMaxHeight() - 1);
             int surfaceY = l.getWorld().getHighestBlockYAt(l.getBlockX(), l.getBlockZ());
             int extraDepth = Math.max(0, data.getInt(path + ".depth-expansion", 0));
-            int minY = Math.max(l.getWorld().getMinHeight(), surfaceY - 30 - extraDepth);
+            int minY = Math.max(l.getWorld().getMinHeight(), 20 - extraDepth);
             if (l.getBlockX()>=data.getInt(path+".minX") && l.getBlockX()<=data.getInt(path+".maxX")
                 && l.getBlockZ()>=data.getInt(path+".minZ") && l.getBlockZ()<=data.getInt(path+".maxZ")
                 && l.getBlockY() >= minY && l.getBlockY() <= maxY) return id;
