@@ -1004,7 +1004,7 @@ public final class PetManager implements Listener {
         }
         event.setCancelled(true);
         if (isAngry(player)) {
-            boolean skinMenu = title.equals(PET_SKINS) || title.equals(PET_STORE);
+            boolean skinMenu = title.equals(PET_SKINS) || title.equals(PET_STORE) || title.equals(OUTLINES_TITLE);
             ItemStack angryClick = event.getCurrentItem();
             String angryAction = angryClick != null && angryClick.hasItemMeta() && angryClick.getItemMeta().getLore() != null
                 ? angryClick.getItemMeta().getLore().stream().filter(line -> line.startsWith(HIDDEN))
@@ -1013,7 +1013,7 @@ public final class PetManager implements Listener {
                 || angryAction.equals("STORE") || angryAction.equals("SKINS_MENU")
                 || angryAction.equals("COSMETICS"));
             boolean skinAction = skinMenu && (angryAction.startsWith("USE:") || angryAction.startsWith("BUY:")
-                || angryAction.startsWith("RANK:") || angryAction.equals("BACK"));
+                || angryAction.startsWith("RANK:") || angryAction.startsWith("OUTLINE:") || angryAction.equals("BACK"));
             if (!menuNavigation && !skinAction) {
                 player.sendMessage(prefix() + color("&cEle está bravo: o menu está disponível, mas não aceita ordens até se acalmar."));
                 return;
