@@ -12,6 +12,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
@@ -32,6 +33,7 @@ public final class ServerMaintenanceManager implements Listener {
     private final Map<String, RepairRecord> repairs = new LinkedHashMap<>();
     private BukkitTask cleanupTask;
     private BukkitTask saveTask;
+    private boolean scanRunning = false;
 
     private record RepairRecord(String world, int x, int y, int z, String material, String blockData) {}
 
@@ -163,7 +165,17 @@ public final class ServerMaintenanceManager implements Listener {
         }
     }
 
+    public boolean startManualScan(CommandSender sender) {
+        if(scanRunning)return false;
+        scanRunning=true;
+        if(sender!=null)sender.sendMessage(prefix()+color("&aVarredura iniciada. O mapa será restaurado em 10 segundos."));
+        startFinalCountdown();
+        return true;
+    }
+
     private void startCleanupCountdown() {
+        if(scanRunning)return;
+        scanRunning=true;
         Bukkit.broadcastMessage(prefix() + color("&eVarredura do mundo: itens dropados serão limpos e blocos naturais destruídos fora dos terrenos serão restaurados em &f60 segundos&e."));
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Bukkit.broadcastMessage(prefix() + color("&eLimpeza e restauração do mapa em &f30 &esegundos."));
@@ -194,6 +206,7 @@ public final class ServerMaintenanceManager implements Listener {
                 Bukkit.broadcastMessage(prefix() + color("&aVarredura concluída! &f" + removedItems
                     + " &aitens removidos e &f" + restored + " &ablocos naturais restaurados fora dos terrenos."));
                 task.cancel();
+                scanRunning=false;
             }
         }, 20L, 20L);
     }
