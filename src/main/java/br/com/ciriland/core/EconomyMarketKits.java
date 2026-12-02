@@ -1045,7 +1045,16 @@ public final class EconomyMarketKits implements Listener {
     }
 
     public String storedRank(Player player) {
-        return economy.getString("player-ranks." + player.getUniqueId(), "").toLowerCase(java.util.Locale.ROOT);
+        String id = player.getUniqueId().toString();
+        long expires = economy.getLong("player-rank-expiry." + id, 0L);
+        if (expires > 0L && System.currentTimeMillis() >= expires) {
+            economy.set("player-ranks." + id, null);
+            economy.set("player-rank-expiry." + id, null);
+            saveChecked(economy, economyFile);
+            player.sendMessage(prefix() + color("&cSeu cargo VIP expirou."));
+            return "";
+        }
+        return economy.getString("player-ranks." + id, "").toLowerCase(java.util.Locale.ROOT);
     }
 
     private void giveRank(CommandSender sender, String[] args) {
@@ -1089,17 +1098,26 @@ public final class EconomyMarketKits implements Listener {
             sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
             return;
         }
-        boolean cargoSyntax = args.length == 3 && args[0].equalsIgnoreCase("cargo");
-        if (!cargoSyntax && args.length != 2) {
-            sender.sendMessage(prefix() + color("&eUse: /give cargo <vip|supervip> <jogador>"));
+        boolean cargoSyntax = args.length >= 4 && args[0].equalsIgnoreCase("cargo");
+        boolean legacyCargoSyntax = args.length == 3 && args[0].equalsIgnoreCase("cargo");
+        if (!cargoSyntax && !legacyCargoSyntax && args.length != 2) {
+            sender.sendMessage(prefix() + color("&eUse: /give cargo <vip|supervip> <tempo> <jogador> (&f0 = permanente&e)"));
             return;
         }
-        String rank = args[cargoSyntax ? 1 : 0].toLowerCase(java.util.Locale.ROOT);
+        String rank = (cargoSyntax || legacyCargoSyntax ? args[1] : args[0]).toLowerCase(java.util.Locale.ROOT);
+        long durationMillis = 0L;
+        if (cargoSyntax) {
+            durationMillis = parseRankDuration(args[2]);
+            if (durationMillis < 0L) {
+                sender.sendMessage(prefix() + color("&cTempo inválido. Use 0 para infinito, ou exemplos: 7d, 12h, 30m."));
+                return;
+            }
+        }
         if (!rank.equals("vip") && !rank.equals("supervip")) {
             sender.sendMessage(prefix() + color("&cCargo inválido. Use vip ou supervip."));
             return;
         }
-        Player target = Bukkit.getPlayerExact(args[cargoSyntax ? 2 : 1]);
+        Player target = Bukkit.getPlayerExact(cargoSyntax ? args[3] : legacyCargoSyntax ? args[2] : args[1]);
         if (target == null) {
             sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber o rank."));
             return;
@@ -1107,14 +1125,33 @@ public final class EconomyMarketKits implements Listener {
         String key = "player-ranks." + target.getUniqueId();
         String previous = economy.getString(key, "");
         economy.set(key, rank);
+        String expiryKey = "player-rank-expiry." + target.getUniqueId();
+        long previousExpiry = economy.getLong(expiryKey, 0L);
+        economy.set(expiryKey, durationMillis == 0L ? null : System.currentTimeMillis() + durationMillis);
         if (!saveChecked(economy, economyFile)) {
+            economy.set(expiryKey, previousExpiry == 0L ? null : previousExpiry);
             economy.set(key, previous.isEmpty() ? null : previous);
             sender.sendMessage(prefix() + color("&cNão foi possível salvar o rank."));
             return;
         }
         String label = rank.equals("supervip") ? "&6SuperVIP" : "&eVIP";
-        sender.sendMessage(prefix() + color("&aVocê deu o rank " + label + " &apara &f" + target.getName() + "&a."));
-        target.sendMessage(prefix() + color("&aVocê recebeu o rank " + label + "&a! Seus kits já estão liberados."));
+        String timeLabel = durationMillis == 0L ? "permanente" : "por " + args[2];
+        sender.sendMessage(prefix() + color("&aVocê deu o rank " + label + " &apara &f" + target.getName() + " &apor " + timeLabel + "."));
+        target.sendMessage(prefix() + color("&aVocê recebeu o rank " + label + "&a! Duração: &f" + timeLabel + "&a. Seus kits já estão liberados."));
+    }
+
+    private long parseRankDuration(String input) {
+        if (input == null || input.isBlank()) return -1L;
+        if (input.equals("0")) return 0L;
+        try {
+            String value = input.toLowerCase(java.util.Locale.ROOT);
+            long amount;
+            if (value.endsWith("d")) amount = Math.multiplyExact(Long.parseLong(value.substring(0, value.length()-1)), 86400000L);
+            else if (value.endsWith("h")) amount = Math.multiplyExact(Long.parseLong(value.substring(0, value.length()-1)), 3600000L);
+            else if (value.endsWith("m")) amount = Math.multiplyExact(Long.parseLong(value.substring(0, value.length()-1)), 60000L);
+            else amount = Math.multiplyExact(Long.parseLong(value), 86400000L);
+            return amount > 0L && amount <= 315360000000L ? amount : -1L;
+        } catch (Exception ex) { return -1L; }
     }
 
     private void giveArmor(Player p, String kit, Material helmet, Material chestplate, Material leggings, Material boots,
