@@ -40,6 +40,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private TpaManager tpaManager;
     private FurnaceCraftManager furnaceCraftManager;
     private StaffToolsManager staffToolsManager;
+    private ChunkLoaderManager chunkLoaderManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -71,6 +72,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(auctionHouseManager, this);
         Bukkit.getPluginManager().registerEvents(virtualEnderChestManager, this);
         claimsManager = new ClaimsManager(this);
+        chunkLoaderManager = new ChunkLoaderManager(this, claimsManager);
         workOrderManager = new WorkOrderManager(this, claimsManager);
         claimsManager.setWorkOrderManager(workOrderManager);
         rentalManager = new RentalManager(this, economyMarketKits, claimsManager);
@@ -91,6 +93,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public void onDisable() {
         if (petManager != null) petManager.shutdown();
         if (staffToolsManager != null) staffToolsManager.shutdown();
+        if (chunkLoaderManager != null) chunkLoaderManager.shutdown();
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
         if (furnaceCraftManager != null) furnaceCraftManager.shutdown();
         if (combatManager != null) combatManager.shutdown();
@@ -129,6 +132,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return petManager.command(player, args);
         if (sender instanceof Player player && clanManager != null && name.equals("clan"))
             return clanManager.command(player, args);
+        if (sender instanceof Player player && chunkLoaderManager != null
+            && (name.equals("set") || name.equals("unset") || name.equals("chunkloader")))
+            return chunkLoaderManager.command(player, name, args);
         if (name.equals("terreno")) {
             if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
             return claimsManager.command(player, args);
