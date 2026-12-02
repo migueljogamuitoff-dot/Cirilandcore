@@ -1,7 +1,6 @@
 package br.com.ciriland.core;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -10,7 +9,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Entity;
@@ -43,7 +41,7 @@ public final class PvpRegionManager implements Listener {
         private Setup(boolean enabled) { this.enabled = enabled; }
     }
 
-    private record Region(String id, boolean enabled) { }
+    private record Region(String id, boolean enabled, long createdAt) { }
 
     public PvpRegionManager(CirilandCore plugin) {
         this.plugin = plugin;
@@ -168,9 +166,15 @@ public final class PvpRegionManager implements Listener {
         plugin.getConfig().set(path + ".x2", Math.max(a.getBlockX(), b.getBlockX()));
         plugin.getConfig().set(path + ".y2", Math.max(a.getBlockY(), b.getBlockY()));
         plugin.getConfig().set(path + ".z2", Math.max(a.getBlockZ(), b.getBlockZ()));
+        long createdAt = System.currentTimeMillis();
         plugin.getConfig().set(path + ".enabled", setup.enabled);
+        plugin.getConfig().set(path + ".created-at", createdAt);
+        plugin.getConfig().set(path + ".created-by", player.getName());
+        plugin.getConfig().set(path + ".created-by-uuid", player.getUniqueId().toString());
         if (setup.enabled) a.getWorld().setPVP(true);
         plugin.saveConfig();
+        plugin.getLogger().info("Região PvP " + id + " criada por " + player.getName()
+            + " em " + a.getWorld().getName() + " (" + (setup.enabled ? "ON" : "OFF") + ").");
         setups.remove(player.getUniqueId());
         player.closeInventory();
         player.sendMessage(prefix() + color(setup.enabled
@@ -199,19 +203,20 @@ public final class PvpRegionManager implements Listener {
         if (location == null || location.getWorld() == null) return null;
         ConfigurationSection regions = plugin.getConfig().getConfigurationSection("pvp-regions");
         if (regions == null) return null;
-        java.util.List<String> ids = new ArrayList<>(regions.getKeys(false));
-        Collections.reverse(ids); // Regiões mais recentes podem atualizar/sobrepor áreas antigas.
-        for (String id : ids) {
+        Region newest = null;
+        for (String id : regions.getKeys(false)) {
             String base = "pvp-regions." + id;
             if (!location.getWorld().getName().equalsIgnoreCase(plugin.getConfig().getString(base + ".world", ""))) continue;
             int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
             if (x >= plugin.getConfig().getInt(base + ".x1") && x <= plugin.getConfig().getInt(base + ".x2")
                 && y >= plugin.getConfig().getInt(base + ".y1") && y <= plugin.getConfig().getInt(base + ".y2")
                 && z >= plugin.getConfig().getInt(base + ".z1") && z <= plugin.getConfig().getInt(base + ".z2")) {
-                return new Region(id, plugin.getConfig().getBoolean(base + ".enabled", false));
+                long createdAt = plugin.getConfig().getLong(base + ".created-at", 0L);
+                if (newest == null || createdAt >= newest.createdAt())
+                    newest = new Region(id, plugin.getConfig().getBoolean(base + ".enabled", false), createdAt);
             }
         }
-        return null;
+        return newest;
     }
 
     private Player findPlayer(Entity entity) {
