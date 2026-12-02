@@ -761,6 +761,10 @@ public final class EconomyMarketKits implements Listener {
         if (price <= 0 || price > 100000000) { p.sendMessage(prefix() + color("&cPreço inválido.")); return; }
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (hand.getType().isAir()) { p.sendMessage(prefix() + color("&cSegure o item que deseja anunciar.")); return; }
+        if (!isPlainSellable(hand)) {
+            p.sendMessage(prefix() + color("&cEsse item é especial/protegido e não pode ser vendido."));
+            return;
+        }
         String id = UUID.randomUUID().toString();
         ItemStack offered = hand.clone();
         // Remove primeiro do inventário para evitar duplicação em queda durante a gravação.
