@@ -715,6 +715,18 @@ public final class BagManager implements Listener {
         }
         String path = storagePath(player) + ".items";
         List<ItemStack> original = loadItemsAt(path);
+        if(original.stream().anyMatch(economy::requiresSaleConfirmation)){
+            economy.confirmKitSale(player,()->sellAllStorageConfirmed(player,page));
+            return;
+        }
+        sellAllStorageConfirmed(player,page);
+    }
+
+    private void sellAllStorageConfirmed(Player player,int page) {
+        EconomyMarketKits economy = plugin.getEconomyMarketKits();
+        if(economy==null)return;
+        String path = storagePath(player) + ".items";
+        List<ItemStack> original = loadItemsAt(path);
         List<ItemStack> remaining = new ArrayList<>();
         double total = 0.0;
         int units = 0;

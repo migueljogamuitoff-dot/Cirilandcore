@@ -36,6 +36,8 @@ public final class EconomyMarketKits implements Listener {
     private static final String SHOP = color("&8✦ &5THE WORLD SMP &8- &dCategorias da Loja");
     private static final String SHOP_PAGE = color("&8✦ &5THE WORLD SMP &8- &dCatálogo");
     private static final String SELL_TITLE = color("&8✦ &5THE WORLD SMP &8- &cCentral de Vendas");
+    private static final String KIT_SELL_CONFIRM_TITLE = color("&8Confirmar venda de item de kit");
+    private final Map<UUID, Runnable> pendingKitSales = new HashMap<>();
     private static final String TRADE_TITLE = color("&8✦ &5THE WORLD SMP &8- &dComprar / Vender");
     private final Map<UUID, Material> tradeMaterialByPlayer = new HashMap<>();
     private final Map<UUID, String> shopCategoryByPlayer = new HashMap<>();
@@ -507,6 +509,34 @@ public final class EconomyMarketKits implements Listener {
         return stack.getItemMeta().getPersistentDataContainer().getKeys().isEmpty();
     }
 
+    /** Returns true for recognizable kit equipment that must require explicit sale confirmation. */
+    public boolean requiresSaleConfirmation(ItemStack stack) {
+        if(stack==null||stack.getType().isAir()||!stack.hasItemMeta()||!stack.getItemMeta().hasDisplayName())return false;
+        String display=ChatColor.stripColor(stack.getItemMeta().getDisplayName());
+        if(display==null)return false;
+        String upper=display.toUpperCase(java.util.Locale.ROOT);
+        return upper.contains("[INICIANTE]")||upper.contains("[VIP]")||upper.contains("[SUPERVIP]")
+            ||upper.contains("[DONO]")||upper.contains("[AJUDANTE]")||upper.contains("[MOD]");
+    }
+
+    /** Opens a separate confirmation before selling kit equipment. */
+    public void confirmKitSale(Player player,Runnable confirmedSale) {
+        if(player==null||confirmedSale==null)return;
+        pendingKitSales.put(player.getUniqueId(),confirmedSale);
+        Inventory inv=Bukkit.createInventory(null,27,KIT_SELL_CONFIRM_TITLE);
+        inv.setItem(11,named(Material.LIME_CONCRETE,"&a&lCONFIRMAR VENDA",List.of(
+            "&7Você está prestes a vender um item de kit.",
+            "&cDepois da venda, não será possível recuperar o item.",
+            "&eClique para confirmar"
+        )));
+        inv.setItem(15,named(Material.RED_CONCRETE,"&c&lCANCELAR",List.of("&7Manter o item e voltar")));
+        inv.setItem(4,named(Material.GOLD_INGOT,"&6&lATENÇÃO: ITEM DE KIT",List.of(
+            "&7Confira o item e o valor antes de continuar.",
+            "&7A venda só acontece após sua confirmação."
+        )));
+        player.openInventory(inv);
+    }
+
     /** Shared sale policy for stored inventories such as Bags and custom furnaces. */
     public boolean isSellableItem(ItemStack stack) {
         return isPlainSellable(stack);
@@ -554,6 +584,16 @@ public final class EconomyMarketKits implements Listener {
 
     private void sellSlot(Player p, int slot) {
         if (slot < 0 || slot >= 36) return;
+        ItemStack candidate=p.getInventory().getItem(slot);
+        if(requiresSaleConfirmation(candidate)){
+            confirmKitSale(p,()->sellSlotConfirmed(p,slot));
+            return;
+        }
+        sellSlotConfirmed(p,slot);
+    }
+
+    private void sellSlotConfirmed(Player p,int slot) {
+        if (slot < 0 || slot >= 36) return;
         ItemStack stack = p.getInventory().getItem(slot);
         if (!isPlainSellable(stack)) return;
         ItemStack original = stack.clone();
@@ -571,6 +611,16 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private void sellAll(Player p) {
+        for(int slot=0;slot<36;slot++){
+            if(requiresSaleConfirmation(p.getInventory().getItem(slot))){
+                confirmKitSale(p,()->sellAllConfirmed(p));
+                return;
+            }
+        }
+        sellAllConfirmed(p);
+    }
+
+    private void sellAllConfirmed(Player p) {
         Map<Integer, ItemStack> backup = new HashMap<>();
         double total = 0;
         for (int slot = 0; slot < 36; slot++) {
@@ -717,6 +767,24 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private void sellMaterial(Player p, Material material, int requested) {
+        int remaining=requested;
+        for(int slot=0;slot<36&&remaining>0;slot++){
+            ItemStack stack=p.getInventory().getItem(slot);
+            if(stack==null||stack.getType()!=material||!isPlainSellable(stack))continue;
+            int take=Math.min(remaining,stack.getAmount());
+            if(take>0&&requiresSaleConfirmation(stack)){
+                confirmKitSale(p,()->{
+                    sellMaterialConfirmed(p,material,requested);
+                    openTradeMenu(p,material);
+                });
+                return;
+            }
+            remaining-=take;
+        }
+        sellMaterialConfirmed(p,material,requested);
+    }
+
+    private void sellMaterialConfirmed(Player p, Material material, int requested) {
         double unit = sellPrice(material);
         if (unit <= 0) {
             p.sendMessage(prefix() + color("&cEste item não pode ser vendido."));
@@ -812,10 +880,23 @@ public final class EconomyMarketKits implements Listener {
         if (!(e.getWhoClicked() instanceof Player p)) return;
         String title = e.getView().getTitle();
         if (!title.equals(SHOP) && !title.equals(SHOP_PAGE) && !title.equals(TRADE_TITLE) && !title.equals(SELL_TITLE)
-            && !title.equals(MARKET) && !title.equals(KIT_TITLE)) return;
+            && !title.equals(MARKET) && !title.equals(KIT_TITLE) && !title.equals(KIT_SELL_CONFIRM_TITLE)) return;
         e.setCancelled(true);
         int raw = e.getRawSlot();
         if (raw < 0 || raw >= e.getView().getTopInventory().getSize()) return;
+
+        if(title.equals(KIT_SELL_CONFIRM_TITLE)){
+            if(raw==11){
+                Runnable action=pendingKitSales.remove(p.getUniqueId());
+                p.closeInventory();
+                if(action!=null)action.run();
+            }else if(raw==15){
+                pendingKitSales.remove(p.getUniqueId());
+                p.closeInventory();
+                p.sendMessage(prefix()+color("&eVenda cancelada. Seu item de kit foi mantido."));
+            }
+            return;
+        }
 
         if (title.equals(SHOP)) {
             if (raw == 53) { p.closeInventory(); return; }
@@ -884,7 +965,8 @@ public final class EconomyMarketKits implements Listener {
             }
             if (sell) sellMaterial(p, material, amount);
             else buyMaterial(p, material, amount);
-            if (p.getOpenInventory().getTitle().equals(SHOP_PAGE)) return;
+            if (p.getOpenInventory().getTitle().equals(SHOP_PAGE)
+                || p.getOpenInventory().getTitle().equals(KIT_SELL_CONFIRM_TITLE)) return;
             openTradeMenu(p, material);
             return;
         }
@@ -948,6 +1030,12 @@ public final class EconomyMarketKits implements Listener {
             p.sendMessage(prefix() + color("&aItem comprado com sucesso!"));
             openMarket(p, false);
         }
+    }
+
+    @EventHandler
+    public void closeKitSaleConfirmation(org.bukkit.event.inventory.InventoryCloseEvent event) {
+        if(event.getView().getTitle().equals(KIT_SELL_CONFIRM_TITLE))
+            pendingKitSales.remove(event.getPlayer().getUniqueId());
     }
 
     private void giveKit(Player p, String[] args) {
