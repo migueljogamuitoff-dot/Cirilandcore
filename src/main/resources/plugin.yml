@@ -7,6 +7,12 @@ description: Plugin principal do servidor The World SMP
 softdepend: [LuckPerms, BetterModel]
 
 commands:
+  craft:
+    description: Abre a Crafting Table virtual.
+    usage: /craft
+  fornalha:
+    description: Abre a loja e as fornalhas virtuais.
+    usage: /fornalha
   spawn:
     description: Vai para o lobby principal.
     usage: /spawn
@@ -83,7 +89,7 @@ commands:
     aliases: [clans, cla]
   pet:
     description: Chama e gerencia seu companheiro inteligente.
-    usage: /pet [loja|tipo <especie>|tamanho <valor>|skin <nick>|guardar]
+    usage: /pet [loja|tipo <especie>|skin <nick>|guardar]
     aliases: [pets, companheiro]
   jobs:
     description: Abre os trabalhos e a progressão do jogador.
