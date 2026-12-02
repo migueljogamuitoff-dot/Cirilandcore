@@ -24,12 +24,12 @@ public final class FurnaceCraftManager implements Listener {
     private record Tier(String id,String name,Material icon,double price,double rate,boolean fuel,boolean vip){}
     private static final List<Tier> TIERS=List.of(
         new Tier("NORMAL","Fornalha Normal",Material.FURNACE,0,1.0,true,false),
-        new Tier("COAL","Fornalha de Carvão",Material.COAL_BLOCK,0,2.0,true,false),
-        new Tier("COPPER","Fornalha de Cobre",Material.COPPER_INGOT,0,3.0,true,false),
-        new Tier("IRON","Fornalha de Ferro",Material.IRON_INGOT,0,4.0,true,false),
-        new Tier("GOLD","Fornalha de Ouro",Material.GOLD_INGOT,0,5.0,true,false),
-        new Tier("DIAMOND","Fornalha de Diamante",Material.DIAMOND,0,5.0,true,false),
-        new Tier("NETHERITE","Fornalha de Netherite",Material.NETHERITE_INGOT,0,16.0,true,false),
+        new Tier("COAL","Fornalha de Carvão",Material.COAL_BLOCK,12000,2.0,true,false),
+        new Tier("COPPER","Fornalha de Cobre",Material.COPPER_INGOT,45000,3.0,true,false),
+        new Tier("IRON","Fornalha de Ferro",Material.IRON_INGOT,125000,4.0,true,false),
+        new Tier("GOLD","Fornalha de Ouro",Material.GOLD_INGOT,300000,5.0,true,false),
+        new Tier("DIAMOND","Fornalha de Diamante",Material.DIAMOND,1250000,5.0,true,false),
+        new Tier("NETHERITE","Fornalha de Netherite",Material.NETHERITE_INGOT,4500000,16.0,true,false),
         new Tier("BEDROCK","Fornalha de Bedrock",Material.BEDROCK,0,32.0,true,true),
         new Tier("OWNER","Fornalha Dono/Admin",Material.BEACON,0,64.0,false,false)
     );
