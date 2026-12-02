@@ -141,7 +141,7 @@ commands:
   enderchest:
     description: Abre o armazenamento virtual de acordo com seu rank.
     usage: /enderchest [pagina]
-    aliases: [ec, echest]
+    aliases: [ec, echest, endc]
 
 permissions:
   ciriland.admin:

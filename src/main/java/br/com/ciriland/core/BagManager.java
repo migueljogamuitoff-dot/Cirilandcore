@@ -89,7 +89,7 @@ public final class BagManager implements Listener {
             "&7Capacidade atual: &f" + capacityLabel(current),
             "&7VIP: &f50 baús &8| &6SuperVIP: &f50 baús",
             "&7Ajudante, MOD e Dono: &finfinito",
-            "&7A Bag coleta automaticamente enquanto estiver no inventário"
+            "&7Guarde e retire itens manualmente; também coleta drops automaticamente"
         )));
         inv.setItem(26, named(Material.BARRIER, "&cFechar", List.of("&7Fechar a loja")));
         player.openInventory(inv);
@@ -175,8 +175,8 @@ public final class BagManager implements Listener {
         if (meta != null) {
             meta.setDisplayName(color("&6&lBAG PESSOAL"));
             meta.setLore(List.of(
-                color("&7Armazenamento automático pessoal"),
-                color("&7Deixe este item no inventário para coletar"),
+                color("&7Mochila pessoal: guarde e retire itens"),
+                color("&7Também coleta drops automaticamente"),
                 color("&eClique direito para abrir"),
                 color("&8Vinculada à sua conta")
             ));
@@ -691,7 +691,7 @@ public final class BagManager implements Listener {
             "&7Página: &f" + (page + 1) + "&7/&f" + (maxPage + 1),
             "&7Stacks guardadas: &f" + items.size(),
             "&7Capacidade: &f" + capacityLabel(capacity),
-            "&7Itens coletados automaticamente"
+            "&7Guarde/retire itens; coleta automática ativa"
         )));
         inv.setItem(45, named(Material.ARROW, "&ePágina anterior", List.of("&7Voltar")));
         inv.setItem(53, named(Material.ARROW, "&ePróxima página", List.of("&7Avançar")));
@@ -701,44 +701,54 @@ public final class BagManager implements Listener {
     @EventHandler
     public void onBagMenuClick(InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        String title = event.getView().getTitle();
-        if (!title.equals(SHOP_TITLE) && !title.equals(STORAGE_TITLE)) return;
-        event.setCancelled(true);
-        int slot = event.getRawSlot();
-        if (slot < 0 || slot >= event.getView().getTopInventory().getSize()) return;
-        if (title.equals(SHOP_TITLE)) {
-            if (slot == 26) { player.closeInventory(); return; }
-            ItemStack clicked = event.getCurrentItem();
-            if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
-            for (String line : clicked.getItemMeta().getLore()) {
-                if (line.startsWith(ACTION_PREFIX + "BUY:")) {
-                    try { buyCapacity(player, Integer.parseInt(line.substring((ACTION_PREFIX + "BUY:").length()))); }
-                    catch (NumberFormatException ignored) { }
-                    return;
-                }
+        String title=event.getView().getTitle();
+        if(!title.equals(SHOP_TITLE)&&!title.equals(STORAGE_TITLE))return;
+        int slot=event.getRawSlot();
+        if(title.equals(SHOP_TITLE)){
+            event.setCancelled(true);
+            if(slot<0||slot>=event.getView().getTopInventory().getSize())return;
+            if(slot==26){player.closeInventory();return;}
+            ItemStack clicked=event.getCurrentItem();
+            if(clicked==null||!clicked.hasItemMeta()||clicked.getItemMeta().getLore()==null)return;
+            for(String line:clicked.getItemMeta().getLore())if(line.startsWith(ACTION_PREFIX+"BUY:")){
+                try{buyCapacity(player,Integer.parseInt(line.substring((ACTION_PREFIX+"BUY:").length())));}catch(NumberFormatException ignored){}
+                return;
             }
             return;
         }
-        int page = pageByPlayer.getOrDefault(player.getUniqueId(), 0);
-        if (slot == 45) { openStorage(player, page - 1); return; }
-        if (slot == 53) { openStorage(player, page + 1); return; }
-        if (slot >= 45) return;
-        int index = page * 45 + slot;
-        String storage = storagePath(player);
-        List<ItemStack> items = loadItemsAt(storage + ".items");
-        if (index >= items.size()) return;
-        ItemStack stored = items.get(index);
-        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stored.clone());
-        if (leftovers.isEmpty()) items.remove(index);
-        else items.set(index, leftovers.values().iterator().next());
-        saveItemsAt(storage + ".items", items);
-        openStorage(player, page);
+        int page=pageByPlayer.getOrDefault(player.getUniqueId(),0);
+        if(slot>=45&&slot<54){
+            event.setCancelled(true);
+            if(slot==45){saveStoragePage(player,event.getView().getTopInventory(),page);openStorage(player,page-1);}
+            else if(slot==53){saveStoragePage(player,event.getView().getTopInventory(),page);openStorage(player,page+1);}
+            return;
+        }
+        // Slots 0-44 são inventário real da mochila: clique, troca e shift-click nativos.
+        Bukkit.getScheduler().runTask(plugin,()->{if(player.isOnline())saveStoragePage(player,event.getView().getTopInventory(),page);});
     }
 
     @EventHandler
     public void onBagMenuDrag(InventoryDragEvent event) {
-        String title = event.getView().getTitle();
-        if (title.equals(SHOP_TITLE) || title.equals(STORAGE_TITLE)) event.setCancelled(true);
+        String title=event.getView().getTitle();
+        if(title.equals(SHOP_TITLE)){event.setCancelled(true);return;}
+        if(!title.equals(STORAGE_TITLE))return;
+        for(int raw:event.getRawSlots())if(raw>=45&&raw<54){event.setCancelled(true);return;}
+        Player player=(Player)event.getWhoClicked();
+        int page=pageByPlayer.getOrDefault(player.getUniqueId(),0);
+        Bukkit.getScheduler().runTask(plugin,()->{if(player.isOnline())saveStoragePage(player,event.getView().getTopInventory(),page);});
+    }
+
+    private void saveStoragePage(Player player,Inventory inventory,int page){
+        String path=storagePath(player)+".items";
+        List<ItemStack> items=loadItemsAt(path);
+        int start=Math.max(0,page)*45;
+        while(items.size()<start+45)items.add(null);
+        for(int i=start;i<start+45;i++){
+            ItemStack stack=inventory.getItem(i-start);
+            items.set(i,stack==null||stack.getType().isAir()?null:stack.clone());
+        }
+        items.removeIf(stack->stack==null||stack.getType().isAir());
+        saveItemsAt(path,items);
     }
 
     private String base(UUID id) { return "players." + id; }

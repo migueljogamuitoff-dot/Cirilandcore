@@ -116,13 +116,13 @@ public final class PetManager implements Listener {
     private static final String[] GEAR = {"weapon", "helmet", "chest", "legs", "boots"};
     private static final String[] OWNER_FORMS = {
         "ZOMBIE", "SKELETON", "CREEPER", "SPIDER", "BLAZE", "ENDERMAN",
-        "IRON_GOLEM", "CAT", "PIG", "COW", "ALLAY", "AXOLOTL", "TURTLE",
+        "IRON_GOLEM", "CAT", "PIG", "COW", "ALLAY",
         "SNOW_GOLEM", "PANDA", "SLIME", "MAGMA_CUBE", "PHANTOM", "HUSK", "WITHER"
     };
     // Catálogo sem raposa, lobo ou abelha: espécies que costumam fugir, perseguir ou dar problemas.
     private static final String[] SHOP_PETS = {
         "ZOMBIE", "SKELETON", "SPIDER", "CREEPER", "BLAZE", "IRON_GOLEM",
-        "ENDERMAN", "ALLAY", "AXOLOTL", "TURTLE", "SNOW_GOLEM", "PANDA",
+        "ENDERMAN", "ALLAY", "SNOW_GOLEM", "PANDA",
         "SLIME", "MAGMA_CUBE", "HUSK", "CAT"
     };
 
@@ -276,7 +276,7 @@ public final class PetManager implements Listener {
     }
 
     private boolean isRetiredForm(String type) {
-        return type!=null && java.util.Set.of("FOX","WOLF","BEE","RAVAGER","WARDEN","VINDICATOR").contains(type.toUpperCase(java.util.Locale.ROOT));
+        return type!=null && java.util.Set.of("FOX","WOLF","BEE","RAVAGER","WARDEN","VINDICATOR","AXOLOTL","TURTLE").contains(type.toUpperCase(java.util.Locale.ROOT));
     }
 
     private List<String> unlockedTypes(Player player) {
@@ -334,7 +334,7 @@ public final class PetManager implements Listener {
                 "&7Poder desbloqueado: &e" + intelligence(player) + "/" + SHOP_PETS.length, "&7VIP/SuperVIP: mini Wither Boss"), "HEADER"));
         Material[] icons = {Material.ZOMBIE_HEAD,Material.SKELETON_SKULL,Material.SPIDER_EYE,Material.GUNPOWDER,
             Material.BLAZE_ROD,Material.IRON_BLOCK,Material.ENDER_PEARL,Material.ALLAY_SPAWN_EGG,
-            Material.TROPICAL_FISH,Material.TURTLE_HELMET,Material.SNOWBALL,Material.BAMBOO,
+            Material.SNOWBALL,Material.BAMBOO,
             Material.SLIME_BALL,Material.MAGMA_CREAM,Material.ROTTEN_FLESH,Material.CAT_SPAWN_EGG};
         int[] slots = {10,11,12,13,14,15,16,17,19,20,21,22,23,24,25,26};
         for (int i=0;i<SHOP_PETS.length;i++) {
@@ -468,10 +468,8 @@ public final class PetManager implements Listener {
     }
 
     private void registerPet(Player owner, Mob pet) {
-        // A IA nativa precisa ficar ativa: ela permite pathfinding, seguir e atacar monstros.
-        pet.setAI(true);
-        pet.setAware(true);
-        pet.setInvulnerable(false);
+        // IA ativa apenas para andar e seguir; nunca combate.
+        pet.setAI(true); pet.setAware(true); pet.setTarget(null); pet.setInvulnerable(true);
         pet.setPersistent(true);
         pet.setInvisible(false);
         pet.removePotionEffect(PotionEffectType.INVISIBILITY);
@@ -479,10 +477,6 @@ public final class PetManager implements Listener {
         pet.setCanPickupItems(false);
         pet.setCollidable(false);
         if (pet instanceof Cat cat) { cat.setTamed(true); cat.setOwner(owner); cat.setSitting(false); }
-        if (pet.getType()==EntityType.AXOLOTL) {
-            pet.setAI(false);pet.setAware(false);pet.setGravity(false);
-            pet.setRemainingAir(pet.getMaximumAir());
-        }
         pet.setCustomNameVisible(true);
         pet.getPersistentDataContainer().set(petKey, PersistentDataType.STRING, "theworld-pet-v1");
         pet.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, owner.getUniqueId().toString());
@@ -510,12 +504,6 @@ public final class PetManager implements Listener {
     }
 
     private void attachModel(Player owner, Entity entity) {
-        // O modelo humano do BetterModel distorce o Axolote no cliente Bedrock.
-        // Para essa espécie, mantenha o mob vanilla e o capacete aquático.
-        if (entity != null && entity.getType() == EntityType.AXOLOTL) {
-            removeModel(entity);
-            return;
-        }
         if (modelHook == null || modelAttachMethod == null) return;
         try {
             String skin = data.getString(path(owner, "skin"), owner.getName());
@@ -1502,26 +1490,8 @@ public final class PetManager implements Listener {
                 follow(owner, pet);
                 continue;
             }
-            if(pet.getType()==EntityType.AXOLOTL){
-                String axolotlMode=mode(owner);
-                pet.setRemainingAir(pet.getMaximumAir());pet.setAI(false);pet.setAware(false);pet.setGravity(false);
-                if(axolotlMode.equals("SIT")||axolotlMode.equals("SLEEP")||axolotlMode.equals("STAY")||axolotlMode.equals("REST"))
-                    pet.setVelocity(new Vector(0,0,0));
-                else followAxolotl(owner,pet);
-                continue;
-            }
-            LivingEntity retaliation=retaliationTarget(owner,pet);
-            if(retaliation!=null){
-                pet.setAI(true);pet.setAware(true);
-                if(pet.getTarget()!=retaliation)pet.setTarget(retaliation);
-                if(pet.getLocation().distanceSquared(retaliation.getLocation())<=9.0){
-                    if(now>=cooldowns.getOrDefault(owner.getUniqueId(),0L)){
-                        attack(owner,pet,retaliation,now);
-                        cooldowns.put(owner.getUniqueId(),now+1200L);
-                    }
-                }else movePetTo(pet,retaliation.getLocation(),1.25);
-                continue;
-            }
+            pet.setTarget(null);
+            retaliationTargets.remove(owner.getUniqueId());
             if (pet.getLocation().getBlock().isLiquid() && !owner.getLocation().getBlock().isLiquid()) {
                 Vector swim = owner.getLocation().toVector().subtract(pet.getLocation().toVector());
                 if (swim.lengthSquared() > 0.01) pet.setVelocity(swim.normalize().multiply(0.24).setY(0.36));
@@ -1535,7 +1505,7 @@ public final class PetManager implements Listener {
                 currentMode = "FOLLOW";
             } else restoreTunnel(owner);
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
-            boolean activeAi = !stationary && pet.getType()!=EntityType.AXOLOTL;
+            boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
@@ -1562,9 +1532,8 @@ public final class PetManager implements Listener {
             if (pet.isInvisible()) pet.setInvisible(false);
             // Pets com aparência de zumbi/esqueleto não queimam sob luz solar.
             if (sunSensitivePet(pet)) pet.setFireTicks(0);
-            if (pet.getType()==EntityType.AXOLOTL) {
-                pet.setRemainingAir(pet.getMaximumAir());pet.setGravity(false);
-            }
+            pet.setInvulnerable(true);
+            pet.setTarget(null);
             if (pet.hasPotionEffect(PotionEffectType.INVISIBILITY))
                 pet.removePotionEffect(PotionEffectType.INVISIBILITY);
             if (pet.getWorld() != owner.getWorld()) {
@@ -1991,38 +1960,9 @@ public final class PetManager implements Listener {
     }
 
     private void hunt(Player owner, Mob pet, long now) {
-        int requested=data.getInt(path(owner,"work-amount"),64);
-        int collected=data.getInt(path(owner,"work-collected"),0);
-        if((requested>=0&&collected>=requested)||(requested<0&&petBag(owner).size()>=45)){
-            data.set(path(owner,"mode"),"FOLLOW");save();
-            owner.sendMessage(prefix()+color("&aExpedição de caça concluída! &7Alvos: &e"+collected));return;
-        }
-        String selected=data.getString(path(owner,"work-target"),"COW");
-        EntityType wanted;
-        try { wanted=EntityType.valueOf(selected); } catch (IllegalArgumentException ex) { return; }
-        LivingEntity target=null;double best=Double.MAX_VALUE;
-        int search = 48 + intelligence(owner) * 4;
-        for(Entity entity:pet.getWorld().getNearbyEntities(pet.getLocation(),search,20 + intelligence(owner),search)){
-            if(!(entity instanceof LivingEntity living)||entity.equals(owner)||isForbidden(entity)
-                ||entity.getType()!=wanted||entity.isDead())continue;
-            double distance=entity.getLocation().distanceSquared(pet.getLocation());
-            if(distance<best){best=distance;target=living;}
-        }
-        if(target==null){pet.setTarget(null);pet.getPathfinder().stopPathfinding();Location roam=randomWalkable(pet.getLocation(),6,12);if(roam!=null)movePetTo(pet,roam,0.95+intelligence(owner)*0.025);playModel(pet,"walk",false);return;}
-        pet.setAI(true);pet.setAware(true);pet.setTarget(target);
-        if(best>6.25){
-            if(isOwner(owner)&&best>4096&&target.getChunk().isLoaded()&&!dangerAt(target.getLocation())){
-                pet.teleport(target.getLocation().clone().add(1,0,0));return;
-            }
-            movePetTo(pet, target.getLocation(), 1.10 + intelligence(owner) * 0.035);
-            playModel(pet,"walk",false);return;
-        }
-        pet.getPathfinder().stopPathfinding();
-        if(now>=cooldowns.getOrDefault(owner.getUniqueId(),0L)){
-            attack(owner,pet,target,now);
-            cooldowns.put(owner.getUniqueId(),now+Math.max(1000L,2600L-upgrade(owner,"combat")*70L));
-            drainEnergy(owner,3.0);addPetXp(owner,7);
-        }
+        data.set(path(owner,"mode"),"FOLLOW");
+        pet.setTarget(null);
+        follow(owner,pet);
     }
 
     @EventHandler(ignoreCancelled=true)
@@ -2741,14 +2681,8 @@ public final class PetManager implements Listener {
     /** A habilidade atinge somente monstros comuns: nunca jogadores, pets ou bosses. */
     private void petAbilityPulse(Player owner, Mob pet, double radius, double damage, boolean heavy) {
         Location center=owner.getLocation();
-        for (Entity entity : center.getWorld().getNearbyEntities(center,radius,5,radius)) {
-            if (!(entity instanceof Monster monster) || isPet(monster) || isForbidden(monster)) continue;
-            monster.damage(damage,pet);
-            Vector push=monster.getLocation().toVector().subtract(center.toVector());
-            if (push.lengthSquared()>0.01) monster.setVelocity(push.normalize().multiply(heavy?0.9:0.55).setY(0.2));
-            monster.getWorld().spawnParticle(Particle.CRIT,monster.getLocation().add(0,1,0),heavy?8:4,0.3,0.3,0.3,0.08);
-        }
         owner.getWorld().spawnParticle(Particle.PORTAL,center.clone().add(0,1,0),heavy?24:14,1.0,0.6,1.0,0.08);
+        owner.getWorld().spawnParticle(Particle.END_ROD,center.clone().add(0,0.8,0),heavy?12:6,0.7,0.4,0.7,0.02);
     }
 
     private void registerOwnerWarning(Player owner, Mob pet, boolean directHit) {
@@ -2802,37 +2736,38 @@ public final class PetManager implements Listener {
         }
     }
 
+    private java.util.Set<Scoreboard> petScoreboards() {
+        java.util.Set<Scoreboard> boards=new java.util.HashSet<>();
+        if(Bukkit.getScoreboardManager()!=null)boards.add(Bukkit.getScoreboardManager().getMainScoreboard());
+        for(Player online:Bukkit.getOnlinePlayers())boards.add(online.getScoreboard());
+        return boards;
+    }
+
     private void clearPetOutline(Mob pet) {
-        if (pet == null || Bukkit.getScoreboardManager() == null) return;
-        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-        String entry = pet.getUniqueId().toString();
-        Team team = board.getEntryTeam(entry);
-        if (team != null && team.getName().startsWith("cpet")) {
-            team.removeEntry(entry);
-            if (team.getEntries().isEmpty()) team.unregister();
+        if(pet==null)return;
+        String entry=pet.getUniqueId().toString();
+        for(Scoreboard board:petScoreboards()){
+            Team team=board.getEntryTeam(entry);
+            if(team!=null&&team.getName().startsWith("cpet")){
+                team.removeEntry(entry);
+                if(team.getEntries().isEmpty())team.unregister();
+            }
         }
     }
 
-    private void applyPetOutline(Player owner, Mob pet, boolean enabled) {
-        if (!enabled || "NONE".equalsIgnoreCase(data.getString(path(owner, "outline-color"), "AQUA"))) {
-            pet.setGlowing(false);
-            clearPetOutline(pet);
-            return;
+    private void applyPetOutline(Player owner,Mob pet,boolean enabled) {
+        if(!enabled||"NONE".equalsIgnoreCase(data.getString(path(owner,"outline-color"),"AQUA"))){
+            pet.setGlowing(false);clearPetOutline(pet);return;
         }
         pet.setGlowing(true);
-        if (Bukkit.getScoreboardManager() == null) return;
-        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
-        String entry = pet.getUniqueId().toString();
-        String teamName = "cpet" + entry.replace("-", "").substring(0, 12);
-        Team current = board.getEntryTeam(entry);
-        Team team = board.getTeam(teamName);
-        if (current != null && current != team) {
-            if (current.getName().startsWith("cpet")) current.removeEntry(entry);
-            else return;
+        String entry=pet.getUniqueId().toString();
+        String teamName="cpet"+entry.replace("-","").substring(0,12);
+        for(Scoreboard board:petScoreboards()){
+            Team team=board.getTeam(teamName),current=board.getEntryTeam(entry);
+            if(current!=null&&current!=team)current.removeEntry(entry);
+            if(team==null)team=board.registerNewTeam(teamName);
+            team.setColor(outlineChatColor(owner));team.addEntry(entry);
         }
-        if (team == null) team = board.registerNewTeam(teamName);
-        team.setColor(outlineChatColor(owner));
-        team.addEntry(entry);
     }
 
     private void updateName(Player owner, Mob pet) {
@@ -2907,44 +2842,11 @@ public final class PetManager implements Listener {
             || type.equals("BOGGED") || type.equals("HUSK") || type.equals("PHANTOM");
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void protectPetDamage(EntityDamageEvent event) {
-        if (!isOwnedPet(event.getEntity())) return;
-        if (!(event.getEntity() instanceof Mob pet)) return;
-        if(pet.getType()==EntityType.AXOLOTL){
-            pet.setRemainingAir(pet.getMaximumAir());
-            if(event.getCause().name().equals("DRYOUT")){event.setCancelled(true);return;}
-        }
-        if (sunSensitivePet(pet) && (event.getCause() == EntityDamageEvent.DamageCause.FIRE_TICK
-            || event.getCause() == EntityDamageEvent.DamageCause.FIRE)) {
-            event.setCancelled(true);
-            pet.setFireTicks(0);
-            return;
-        }
-        if (event.isCancelled()) return;
-        Player owner = ownerOf(pet);
-        if (event instanceof EntityDamageByEntityEvent byEntity) {
-            Player attacker = attackingPlayer(byEntity.getDamager());
-            if (attacker != null && (owner == null || !attacker.equals(owner))) {
-                event.setCancelled(true);
-                return;
-            }
-            if (attacker != null && owner != null && attacker.equals(owner)) {
-                event.setCancelled(true);
-                if(attacker.isSneaking())openCosmetics(attacker);
-                return;
-            }
-            if (isPet(byEntity.getDamager())) {
-                event.setCancelled(true);
-                return;
-            }
-        }
-        // O pet pode receber dano visual, mas sempre fica com pelo menos 1 ponto de vida.
-        double allowed = Math.max(0.0, pet.getHealth() - 1.0);
-        event.setDamage(Math.min(event.getFinalDamage(), allowed));
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (pet.isValid() && !pet.isDead()) pet.setHealth(Math.min(pet.getMaxHealth(), pet.getHealth() + 1.0));
-        }, 40L);
+        if(!isOwnedPet(event.getEntity()))return;
+        event.setCancelled(true);
+        if(event.getEntity() instanceof Mob pet){pet.setInvulnerable(true);pet.setFireTicks(0);pet.setTarget(null);}
     }
 
     private Player attackingPlayer(Entity damager) {
@@ -2961,9 +2863,7 @@ public final class PetManager implements Listener {
             && projectile.getShooter() instanceof Entity shooter && isOwnedPet(shooter)) {
             petSource = shooter;
         }
-        if (petSource != null && event.getEntity() instanceof Player) {
-            event.setCancelled(true);
-        }
+        if (petSource != null) event.setCancelled(true);
     }
 
     private LivingEntity retaliationTarget(Player owner,Mob pet){
@@ -2981,22 +2881,8 @@ public final class PetManager implements Listener {
     }
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
-    public void defendOwnerFromMobs(EntityDamageByEntityEvent event){
-        if(!(event.getEntity() instanceof Player owner))return;
-        Entity source=event.getDamager();
-        if(source instanceof Projectile projectile&&projectile.getShooter() instanceof Entity shooter)source=shooter;
-        if(!(source instanceof LivingEntity attacker)||source instanceof Player||source.equals(owner)
-            ||isOwnedPet(source)||isForbidden(source))return;
-        Mob pet=getPet(owner);
-        if(pet==null||!pet.isValid()||pet.isDead()||pet.getWorld()!=owner.getWorld())return;
-        if(pet.getType()==EntityType.AXOLOTL)return;
-        retaliationTargets.put(owner.getUniqueId(),attacker.getUniqueId());
-        pet.setAI(true);pet.setAware(true);pet.setTarget(attacker);
-        long now=System.currentTimeMillis();
-        if(pet.getLocation().distanceSquared(attacker.getLocation())<=9.0){
-            attack(owner,pet,attacker,now);
-            cooldowns.put(owner.getUniqueId(),now+1200L);
-        }else movePetTo(pet,attacker.getLocation(),1.3);
+    public void defendOwnerFromMobs(EntityDamageByEntityEvent event) {
+        // Pets são pacíficos: não retaliam quando o dono é atacado.
     }
 
     private java.util.Set<PotionEffectType> petBuffTypes(){
@@ -3021,18 +2907,9 @@ public final class PetManager implements Listener {
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void noPetTargets(EntityTargetEvent event) {
-        if (!isOwnedPet(event.getEntity())) return;
-        Entity target=event.getTarget();
-        Player owner=ownerOf(event.getEntity());
-        boolean retaliation=target!=null&&owner!=null&&target.getUniqueId().equals(retaliationTargets.get(owner.getUniqueId()));
-        boolean selectedHuntTarget = owner != null && mode(owner).equals("HUNT") && target instanceof LivingEntity
-            && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
-        if (selectedHuntTarget) return;
-        // Nenhuma espécie escolhe alvos por conta própria; só reage ao mob que atacou o dono.
-        if(target!=null&&(!retaliation || target instanceof Player || isForbidden(target) || target.equals(owner))){
-            event.setCancelled(true);
-            if(event.getEntity() instanceof Mob mob && mob.getTarget()==target)mob.setTarget(null);
-        }
+        if(!isOwnedPet(event.getEntity()))return;
+        event.setCancelled(true);
+        if(event.getEntity() instanceof Mob mob)mob.setTarget(null);
     }
 
     private boolean petProjectile(Entity entity){

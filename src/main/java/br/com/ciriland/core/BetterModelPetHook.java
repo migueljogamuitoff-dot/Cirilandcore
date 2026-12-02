@@ -25,26 +25,23 @@ public final class BetterModelPetHook {
     public void attach(Entity entity, String skinName) {
         if (!Bukkit.getPluginManager().isPluginEnabled("BetterModel")) return;
         try {
-            String account = skinName == null || skinName.isBlank() ? "Steve" : skinName.trim();
-            ModelRenderer skinRenderer = BetterModel.limb("steve").orElse(null);
-            if (skinRenderer != null) {
-                ModelProfile.Uncompleted profile = ModelProfile.of(
-                    BukkitAdapter.adapt(Bukkit.getOfflinePlayer(account)));
-                skinRenderer.getOrCreate(BukkitAdapter.adapt(entity), profile);
-                activeModelKeys.put(entity.getUniqueId(), skinRenderer.name());
-                play(entity, "idle", false);
+            ModelRenderer renderer=BetterModel.model(modelName).orElse(null);
+            if(renderer!=null){
+                renderer.getOrCreate(BukkitAdapter.adapt(entity));
+                activeModelKeys.put(entity.getUniqueId(),renderer.name());
+                play(entity,"idle",false);
                 return;
             }
-
-            ModelRenderer renderer = BetterModel.model(modelName).orElse(null);
-            if (renderer == null) {
-                plugin.getLogger().warning("BetterModel está ativo, mas não encontrou o modelo 'steve' nem '"
-                    + modelName + "'.");
+            String account=skinName==null||skinName.isBlank()?"Steve":skinName.trim();
+            ModelRenderer skinRenderer=BetterModel.limb("steve").orElse(null);
+            if(skinRenderer!=null){
+                ModelProfile.Uncompleted profile=ModelProfile.of(BukkitAdapter.adapt(Bukkit.getOfflinePlayer(account)));
+                skinRenderer.getOrCreate(BukkitAdapter.adapt(entity),profile);
+                activeModelKeys.put(entity.getUniqueId(),skinRenderer.name());
+                play(entity,"idle",false);
                 return;
             }
-            renderer.getOrCreate(BukkitAdapter.adapt(entity));
-            activeModelKeys.put(entity.getUniqueId(), renderer.name());
-            play(entity, "idle", false);
+            plugin.getLogger().warning("BetterModel não encontrou o modelo de pet '"+modelName+"' nem o fallback Steve.");
         } catch (Throwable throwable) {
             plugin.getLogger().warning("Não foi possível aplicar a skin 3D do pet: " + throwable.getMessage());
         }

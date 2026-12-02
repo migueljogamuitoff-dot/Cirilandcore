@@ -138,7 +138,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return homeManager.command(player, usedLabel, args);
         if (sender instanceof Player player && virtualEnderChestManager != null
             && (name.equals("enderchest") || usedLabel.equals("enderchest")
-                || usedLabel.equals("ec") || usedLabel.equals("echest")))
+                || usedLabel.equals("ec") || usedLabel.equals("echest") || usedLabel.equals("endc")))
             return virtualEnderChestManager.command(player, args);
         if (sender instanceof Player player && auctionHouseManager != null
             && (name.equals("mercado") || usedLabel.equals("mercado")

@@ -205,8 +205,8 @@ public final class FurnaceCraftManager implements Listener {
         Inventory inv=e.getView().getTopInventory();
         int raw=e.getRawSlot();
         if(raw<0)return;
-        e.setCancelled(true);
         if(raw>=inv.getSize()){
+            e.setCancelled(true);
             if(!e.isShiftClick())return;
             ItemStack moving=e.getCurrentItem();
             if(moving==null||moving.getType().isAir())return;
@@ -221,14 +221,17 @@ public final class FurnaceCraftManager implements Listener {
             }
             saveSlots(p.getUniqueId(),id,inv);return;
         }
-        if(raw==FUEL){
-            if(!tier(id).fuel())return;
-            handleStorageClick(p,inv,FUEL,true);
-            saveSlots(p.getUniqueId(),id,inv);return;
-        }
-        if(contains(INPUT_SLOTS,raw)){
-            handleInputClick(p,inv,raw);
-            saveSlots(p.getUniqueId(),id,inv);return;
+        if(raw==FUEL || contains(INPUT_SLOTS,raw)){
+            ItemStack incoming=e.getCursor();
+            if(raw==FUEL && (!tier(id).fuel() || (incoming!=null && !incoming.getType().isAir() && fuelValue(incoming.getType())<=0))){
+                e.setCancelled(true); p.sendMessage(PREFIX+ChatColor.RED+"Esse item não serve como combustível."); return;
+            }
+            if(contains(INPUT_SLOTS,raw) && incoming!=null && !incoming.getType().isAir()
+                && (smelt(incoming)==null || isContainerItem(incoming))){
+                e.setCancelled(true); p.sendMessage(PREFIX+ChatColor.RED+"Esse item não possui receita de fundição nesta fornalha."); return;
+            }
+            Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline() && id.equals(openTypes.get(p.getUniqueId())))saveSlots(p.getUniqueId(),id,inv);});
+            return;
         }
         if(contains(OUTPUT_SLOTS,raw)){
             if(e.isShiftClick()){
@@ -241,6 +244,21 @@ public final class FurnaceCraftManager implements Listener {
             }else handleOutputClick(p,inv,raw);
             saveSlots(p.getUniqueId(),id,inv);
         }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void drag(InventoryDragEvent e){
+        if(!(e.getWhoClicked() instanceof Player p))return;
+        String id=openTypes.get(p.getUniqueId());
+        if(id==null||!e.getView().getTitle().equals(FURNACE_PREFIX+id))return;
+        ItemStack moving=e.getOldCursor();
+        for(int raw:e.getRawSlots()){
+            if(raw>=e.getView().getTopInventory().getSize())continue;
+            boolean input=contains(INPUT_SLOTS,raw), fuel=raw==FUEL&&tier(id).fuel();
+            if(!input&&!fuel){e.setCancelled(true);return;}
+            if(fuel&&fuelValue(moving.getType())<=0){e.setCancelled(true);return;}
+            if(input&&(smelt(moving)==null||isContainerItem(moving))){e.setCancelled(true);return;}
+        }
+        Bukkit.getScheduler().runTask(plugin,()->{if(p.isOnline()&&id.equals(openTypes.get(p.getUniqueId())))saveSlots(p.getUniqueId(),id,e.getView().getTopInventory());});
     }
     private boolean contains(int[] slots,int value){for(int slot:slots)if(slot==value)return true;return false;}
     private boolean isContainerItem(ItemStack stack){
