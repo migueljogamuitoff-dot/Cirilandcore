@@ -31,7 +31,6 @@ import org.bukkit.entity.Monster;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Mob;
-import org.bukkit.entity.Warden;
 import org.bukkit.entity.Wither;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -451,7 +450,6 @@ public final class PetManager implements Listener {
             case "IRON_GOLEM" -> "&fGuardião: resistência a dano";
             case "ENDERMAN" -> "&5Passo do Vazio: velocidade temporária";
             case "WITHER" -> "&8Pulso da Decadência: enfraquece monstros";
-            case "WARDEN" -> "&3Pulso Sônico: onda de impacto";
             default -> "&7Habilidade especial";
         };
     }
@@ -1502,7 +1500,6 @@ public final class PetManager implements Listener {
                 continue;
             }
             // Reforça o estado visível para corrigir entidades que herdaram invisibilidade.
-            if (pet instanceof Warden warden) calmWarden(warden, owner);
             if (pet.isInvisible()) pet.setInvisible(false);
             // Pets com aparência de zumbi/esqueleto não queimam sob luz solar.
             if (sunSensitivePet(pet)) pet.setFireTicks(0);
@@ -2617,10 +2614,6 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
         if (petSource != null && event.getEntity() instanceof Player) {
             event.setCancelled(true);
         }
-        // O Warden companheiro nunca pode causar dano a jogadores, nem por ataque sônico.
-        if (isOwnedPet(damager) && damager.getType() == EntityType.WARDEN && event.getEntity() instanceof Player) {
-            event.setCancelled(true);
-        }
     }
 
     private LivingEntity retaliationTarget(Player owner,Mob pet){
@@ -2678,15 +2671,6 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
         Entity target=event.getTarget();
         Player owner=ownerOf(event.getEntity());
         boolean retaliation=target!=null&&owner!=null&&target.getUniqueId().equals(retaliationTargets.get(owner.getUniqueId()));
-        if (event.getEntity() instanceof Warden) {
-            boolean selectedHuntTarget = owner != null && mode(owner).equals("HUNT") && target instanceof LivingEntity
-                && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
-            if ((retaliation && target instanceof LivingEntity) || selectedHuntTarget) return;
-            event.setCancelled(true);
-            if (event.getEntity() instanceof Mob wardenPet) { wardenPet.setAware(true); wardenPet.setTarget(null); }
-            if (event.getEntity() instanceof Warden warden && owner != null) { try { warden.setAnger(owner, 0); } catch (RuntimeException ignored) { } }
-            return;
-        }
         boolean selectedHuntTarget = owner != null && mode(owner).equals("HUNT") && target instanceof LivingEntity
             && target.getType().name().equalsIgnoreCase(data.getString(path(owner,"work-target"),""));
         if (selectedHuntTarget) return;
