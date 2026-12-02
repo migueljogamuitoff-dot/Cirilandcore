@@ -42,6 +42,9 @@ commands:
   varredura:
     description: Remove itens dropados e restaura blocos naturais destruídos fora dos terrenos.
     usage: /varredura
+  pvp:
+    description: Configura regiões com PvP ligado ou desligado.
+    usage: /pvp <on|off>
   ciriland:
     description: Administração do The World SMP.
     usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
