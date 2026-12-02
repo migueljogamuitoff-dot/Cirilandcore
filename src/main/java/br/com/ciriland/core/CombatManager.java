@@ -10,6 +10,9 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -38,6 +41,7 @@ public final class CombatManager implements Listener {
     private final CirilandCore plugin;
     private final Map<UUID, Map<UUID, Fight>> fights = new HashMap<>();
     private final Set<UUID> combatLogout = new HashSet<>();
+    private final Map<UUID, BossBar> combatBars = new HashMap<>();
     private final BukkitTask ticker;
 
     public CombatManager(CirilandCore plugin) {
@@ -222,10 +226,20 @@ public final class CombatManager implements Listener {
             }
         }
         for(Player player:Bukkit.getOnlinePlayers()){
-            if(!isInCombat(player))continue;
+            if(!isInCombat(player)){
+                BossBar old=combatBars.remove(player.getUniqueId());
+                if(old!=null)old.removeAll();
+                continue;
+            }
             String names=combatNames(player);
-            player.sendActionBar(ChatColor.RED+"⚔ PVP "+ChatColor.GRAY+"com "+ChatColor.YELLOW+names
-                +ChatColor.DARK_GRAY+" | "+ChatColor.RED+remainingSeconds(player)+"s");
+            BossBar bar=combatBars.computeIfAbsent(player.getUniqueId(),id->{
+                BossBar created=Bukkit.createBossBar("",BarColor.RED,BarStyle.SOLID);
+                created.addPlayer(player);created.setVisible(true);return created;
+            });
+            int seconds=remainingSeconds(player);
+            bar.setTitle(ChatColor.RED+"⚔ PVP "+ChatColor.GRAY+"• "+ChatColor.YELLOW+names
+                +ChatColor.DARK_GRAY+"  |  "+ChatColor.RED+seconds+"s");
+            bar.setProgress(Math.max(0.0,Math.min(1.0,seconds/(double)COMBAT_COOLDOWN_MS*1000.0)));
         }
     }
 
@@ -266,5 +280,7 @@ public final class CombatManager implements Listener {
         ticker.cancel();
         for(UUID id:new ArrayList<>(fights.keySet()))clearPlayerFights(id,"");
         combatLogout.clear();
+        combatBars.values().forEach(BossBar::removeAll);
+        combatBars.clear();
     }
 }
