@@ -14,7 +14,6 @@ import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
-import org.bukkit.inventory.BlockInventoryHolder;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -195,7 +194,7 @@ public final class BagManager implements Listener {
         return item.getItemMeta().getPersistentDataContainer().has(bagKey, PersistentDataType.BYTE);
     }
 
-    private boolean isOwnedBagToken(ItemStack item, Player player) {
+    public boolean isOwnedBagToken(ItemStack item, Player player) {
         if (!isBagToken(item)) return false;
         String owner = item.getItemMeta().getPersistentDataContainer().get(ownerKey, PersistentDataType.STRING);
         return player.getUniqueId().toString().equals(owner);
@@ -282,7 +281,7 @@ public final class BagManager implements Listener {
 
     private int effectiveCapacity(Player player) {
         String rental = rentalId(player);
-        if (rental != null) return Math.max(1, data.getInt("rentals." + rental + ".capacity", 1));
+        if (rental != null) return data.getInt("rentals." + rental + ".capacity", 1);
         int stored = data.getInt(base(player.getUniqueId()) + ".capacity", 0);
         if (stored < 0) return -1;
         String role = plugin.getProgressionManager() == null ? "" : plugin.getProgressionManager().staffRole(player);

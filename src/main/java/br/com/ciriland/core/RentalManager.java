@@ -112,7 +112,7 @@ public final class RentalManager implements Listener {
     private void listHeldItem(Player player, String[] args) {
         if (args.length < 2) { player.sendMessage(msg("&cUse /aluguel item <preçoPorHora>.")); return; }
         ItemStack hand = player.getInventory().getItemInMainHand();
-        boolean bagItem = plugin.getBagManager() != null && plugin.getBagManager().isBagToken(hand);
+        boolean bagItem = plugin.getBagManager() != null && plugin.getBagManager().isOwnedBagToken(hand, player);
         if (hand == null || hand.getType().isAir() || isRentalItem(hand)
             || !isRentableItem(hand.getType())
             || (!bagItem && hand.hasItemMeta() && !hand.getItemMeta().getPersistentDataContainer().getKeys().isEmpty())) {
