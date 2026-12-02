@@ -39,6 +39,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private EnchantManager enchantManager;
     private TpaManager tpaManager;
     private FurnaceCraftManager furnaceCraftManager;
+    private StaffToolsManager staffToolsManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -48,6 +49,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
+        staffToolsManager = new StaffToolsManager(this);
+        Bukkit.getPluginManager().registerEvents(staffToolsManager, this);
         combatManager = new CombatManager(this);
         tpaManager = new TpaManager(this);
         Bukkit.getPluginManager().registerEvents(tpaManager, this);
@@ -87,6 +90,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (petManager != null) petManager.shutdown();
+        if (staffToolsManager != null) staffToolsManager.shutdown();
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
         if (furnaceCraftManager != null) furnaceCraftManager.shutdown();
         if (combatManager != null) combatManager.shutdown();
@@ -116,6 +120,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             && (name.equals("mercado") || usedLabel.equals("mercado")
                 || usedLabel.equals("ah") || usedLabel.equals("auctionhouse")))
             return auctionHouseManager.command(player, args);
+        if (sender instanceof Player player && staffToolsManager != null
+            && (name.equals("x-ray") || name.equals("xray") || name.equals("report") || name.equals("reports"))
+            && staffToolsManager.command(player, name, args)) return true;
         if (sender instanceof Player player && progressionManager != null
             && progressionManager.command(player, name)) return true;
         if (sender instanceof Player player && petManager != null && name.equals("pet"))
