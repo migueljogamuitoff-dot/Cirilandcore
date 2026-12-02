@@ -20,7 +20,9 @@ public final class FurnaceCraftManager implements Listener {
     private static final String SHOP_TITLE=ChatColor.translateAlternateColorCodes('&',"&8✦ &5Fornalhas do servidor");
     private static final String FURNACE_PREFIX=ChatColor.translateAlternateColorCodes('&',"&0TWS_FURNACE:");
     private final NamespacedKey furnaceItemKey;
-    private static final int INPUT=11,FUEL=13,OUTPUT=15;
+    private static final int FUEL=49;
+    private static final int[] INPUT_SLOTS={10,11,12,19,20,21,28,29,30,37,38,39,46,47,48};
+    private static final int[] OUTPUT_SLOTS={14,15,16,23,24,25,32,33,34,41,42,43,50,51,52};
     private record Tier(String id,String name,Material icon,double price,double rate,boolean fuel,boolean vip){}
     private static final List<Tier> TIERS=List.of(
         new Tier("NORMAL","Fornalha Normal",Material.FURNACE,0,1.0,true,false),
@@ -89,23 +91,55 @@ public final class FurnaceCraftManager implements Listener {
         p.openInventory(inv);
     }
         private void openFurnace(Player p,String id){
-        Tier t=tier(id);Inventory inv=Bukkit.createInventory(null,27,FURNACE_PREFIX+id);
-        inv.setItem(4,item(t.icon(),"&6"+t.name(),List.of("&7Coloque os itens para cozinhar"),"INFO"));
-        inv.setItem(10,item(Material.CHEST,"&eENTRADA",List.of("&7Coloque o item cru no espaço ao lado"),"DECOR"));
-        inv.setItem(12,item(Material.COAL,"&6COMBUSTÍVEL",List.of(t.fuel()?"&7Carvão, carvão vegetal, bloco de carvão, blaze rod ou lava":"&bSem combustível"),"DECOR"));
-        inv.setItem(14,item(Material.COOKED_BEEF,"&aRESULTADO",List.of("&7Retire os itens prontos no espaço ao lado"),"DECOR"));
+        Tier t=tier(id);
+        Inventory inv=Bukkit.createInventory(null,54,FURNACE_PREFIX+id);
+        inv.setItem(4,item(t.icon(),"&6"+t.name(),List.of(
+            "&7Entrada: 15 espaços para itens crus",
+            "&7Saída: 15 espaços para resultados",
+            "&7Use Shift+clique para mover rapidamente",
+            "&7Shulkers e itens não fundíveis são recusados"
+        ),"INFO"));
+        for(int slot:INPUT_SLOTS) inv.setItem(slot,null);
+        for(int slot:OUTPUT_SLOTS) inv.setItem(slot,null);
+        inv.setItem(FUEL,item(t.fuel()?Material.COAL:Material.BLAZE_POWDER,
+            t.fuel()?"&6COMBUSTÍVEL":"&bSEM COMBUSTÍVEL",
+            List.of(t.fuel()?"&7Coloque combustível aqui":"&7Esta fornalha não precisa de combustível"),"FUEL_INFO"));
         loadSlots(p,id,inv);
-        // Registra depois de abrir: o evento de fechar o menu anterior não pode limpar esta sessão.
+        openFurnaces.put(p.getUniqueId(),inv);
+        openTypes.put(p.getUniqueId(),id);
         p.openInventory(inv);
-        openFurnaces.put(p.getUniqueId(),inv);openTypes.put(p.getUniqueId(),id);
     }
     private void loadSlots(Player p,String id,Inventory inv){
         String base=ownedPath(p,id)+".inventory.";
-        for(int slot:new int[]{INPUT,FUEL,OUTPUT}){ItemStack stack=data.getItemStack(base+slot);if(stack!=null)inv.setItem(slot,stack);}
+        for(int slot:INPUT_SLOTS){
+            ItemStack stack=data.getItemStack(base+"input."+slot);
+            if(stack!=null) inv.setItem(slot,stack);
+        }
+        for(int slot:OUTPUT_SLOTS){
+            ItemStack stack=data.getItemStack(base+"output."+slot);
+            if(stack!=null) inv.setItem(slot,stack);
+        }
+        ItemStack fuel=data.getItemStack(base+"fuel");
+        if(fuel==null) fuel=data.getItemStack(base+"13"); // migra o combustível do menu antigo
+        if(fuel!=null) inv.setItem(FUEL,fuel);
+        // Migra a entrada e a saída do formato antigo, sem descartar nenhum item.
+        ItemStack legacyInput=data.getItemStack(base+"11");
+        if(legacyInput!=null && smelt(legacyInput)!=null && inv.getItem(11)==null) inv.setItem(11,legacyInput);
+        ItemStack legacyOutput=data.getItemStack(base+"15");
+        if(legacyOutput!=null && inv.getItem(14)==null) inv.setItem(14,legacyOutput);
     }
     private void saveSlots(UUID uuid,String id,Inventory inv){
         String base="players."+uuid+".owned."+id+".inventory.";
-        for(int slot:new int[]{INPUT,FUEL,OUTPUT}){ItemStack stack=inv.getItem(slot);data.set(base+slot,stack==null||stack.getType().isAir()?null:stack.clone());}
+        for(int slot:INPUT_SLOTS){
+            ItemStack stack=inv.getItem(slot);
+            data.set(base+"input."+slot,stack==null||stack.getType().isAir()?null:stack.clone());
+        }
+        for(int slot:OUTPUT_SLOTS){
+            ItemStack stack=inv.getItem(slot);
+            data.set(base+"output."+slot,stack==null||stack.getType().isAir()?null:stack.clone());
+        }
+        ItemStack fuel=inv.getItem(FUEL);
+        data.set(base+"fuel",fuel==null||fuel.getType().isAir()?null:fuel.clone());
         save();
     }
     private void save(){try{data.save(file);}catch(Exception ex){plugin.getLogger().severe("Falha ao salvar fornalhas.yml: "+ex.getMessage());}}
@@ -151,59 +185,145 @@ public final class FurnaceCraftManager implements Listener {
             String id=action.substring(5);Tier t=tier(id);
             if(id.equals("OWNER")&&!owner(p)){p.sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva dos donos.");return;}
             if(t.vip()&&!vip(p)){p.sendMessage(PREFIX+ChatColor.RED+"A Fornalha Bedrock exige VIP ou SuperVIP.");return;}
-            if(id.equals("OWNER")&&!owner(p)){
-                p.sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva do dono/admin autorizado.");return;
-            }
             if(p.getInventory().firstEmpty()==-1){
                 p.sendMessage(PREFIX+ChatColor.RED+"Seu inventário está cheio. Libere um espaço antes de comprar.");return;
             }
             if(t.price()>0&&!economy.withdrawBalance(p.getUniqueId(),t.price())){
                 p.sendMessage(PREFIX+ChatColor.RED+"Saldo insuficiente para comprar esta fornalha.");return;
             }
-            ItemStack furnace=createFurnaceItem(t);
-            p.getInventory().addItem(furnace);
+            p.getInventory().addItem(createFurnaceItem(t));
             p.sendMessage(PREFIX+ChatColor.GREEN+"Você recebeu "+t.name()+"! Segure o item e clique com o botão direito para abrir.");
             p.closeInventory();return;
         }
         String id=openTypes.get(p.getUniqueId());
         if(id==null||!title.equals(FURNACE_PREFIX+id))return;
-        Inventory inv=e.getView().getTopInventory();int raw=e.getRawSlot();
-        if(raw>=inv.getSize()){
-            if(e.isShiftClick()){
-                e.setCancelled(true);
-                ItemStack moving=e.getCurrentItem();
-                int target=inv.getItem(INPUT)==null?INPUT:(tier(id).fuel()&&inv.getItem(FUEL)==null?FUEL:-1);
-                if(target!=-1&&moving!=null&&!moving.getType().isAir()){
-                    inv.setItem(target,moving.clone());e.getClickedInventory().setItem(e.getSlot(),null);
-                    saveSlots(p.getUniqueId(),id,inv);
-                }
-            }
-            return;
-        }
+        Inventory inv=e.getView().getTopInventory();
+        int raw=e.getRawSlot();
+        if(raw<0)return;
         e.setCancelled(true);
-        if(raw==INPUT||raw==FUEL){
-            if(raw==FUEL&&!tier(id).fuel())return;
-            ItemStack cursor=e.getCursor(),current=inv.getItem(raw);
-            if(cursor==null||cursor.getType().isAir())return;
-            if(current==null||current.getType().isAir()){
-                inv.setItem(raw,cursor.clone());p.setItemOnCursor(null);
-            }else if(current.isSimilar(cursor)&&current.getAmount()<current.getMaxStackSize()){
-                int moved=Math.min(cursor.getAmount(),current.getMaxStackSize()-current.getAmount());
-                current.setAmount(current.getAmount()+moved);
-                if(moved==cursor.getAmount())p.setItemOnCursor(null);
-                else{ItemStack left=cursor.clone();left.setAmount(cursor.getAmount()-moved);p.setItemOnCursor(left);}
+        if(raw>=inv.getSize()){
+            if(!e.isShiftClick())return;
+            ItemStack moving=e.getCurrentItem();
+            if(moving==null||moving.getType().isAir())return;
+            if(tier(id).fuel()&&fuelValue(moving.getType())>0){
+                addToSlot(inv,FUEL,moving,p);
+            }else if(smelt(moving)!=null&&!isContainerItem(moving)){
+                addToSlots(inv,INPUT_SLOTS,moving,p);
+            }else{
+                p.sendMessage(PREFIX+ChatColor.RED+"Esse item não pode ser colocado para fundir nesta fornalha.");
             }
             saveSlots(p.getUniqueId(),id,inv);return;
         }
-        if(raw==OUTPUT){
-            ItemStack out=inv.getItem(OUTPUT);if(out==null||out.getType().isAir())return;
-            ItemStack cursor=e.getCursor();
-            if(cursor==null||cursor.getType().isAir()){p.setItemOnCursor(out.clone());inv.setItem(OUTPUT,null);}
-            else if(cursor.isSimilar(out)&&cursor.getAmount()+out.getAmount()<=cursor.getMaxStackSize()){
-                cursor.setAmount(cursor.getAmount()+out.getAmount());inv.setItem(OUTPUT,null);
-            }
+        if(raw==FUEL){
+            if(!tier(id).fuel())return;
+            handleStorageClick(p,inv,FUEL,true);
+            saveSlots(p.getUniqueId(),id,inv);return;
+        }
+        if(contains(INPUT_SLOTS,raw)){
+            handleInputClick(p,inv,raw);
+            saveSlots(p.getUniqueId(),id,inv);return;
+        }
+        if(contains(OUTPUT_SLOTS,raw)){
+            handleOutputClick(p,inv,raw);
             saveSlots(p.getUniqueId(),id,inv);
         }
+    }
+    private boolean contains(int[] slots,int value){for(int slot:slots)if(slot==value)return true;return false;}
+    private boolean isContainerItem(ItemStack stack){
+        String n=stack.getType().name();
+        return n.contains("SHULKER_BOX")||stack.getType()==Material.BUNDLE;
+    }
+    private void handleInputClick(Player p,Inventory inv,int slot){
+        ItemStack cursor=p.getItemOnCursor(),current=inv.getItem(slot);
+        if(cursor==null||cursor.getType().isAir()){
+            if(current==null||current.getType().isAir())return;
+            p.setItemOnCursor(current.clone());inv.setItem(slot,null);return;
+        }
+        if(isContainerItem(cursor)||smelt(cursor)==null){
+            p.sendMessage(PREFIX+ChatColor.RED+"Esse item não possui receita de fundição nesta fornalha.");return;
+        }
+        if(current==null||current.getType().isAir()){
+            inv.setItem(slot,cursor.clone());p.setItemOnCursor(null);return;
+        }
+        if(current.isSimilar(cursor)){
+            int moved=Math.min(cursor.getAmount(),current.getMaxStackSize()-current.getAmount());
+            if(moved<=0)return;
+            current.setAmount(current.getAmount()+moved);
+            if(moved==cursor.getAmount())p.setItemOnCursor(null);
+            else{ItemStack left=cursor.clone();left.setAmount(cursor.getAmount()-moved);p.setItemOnCursor(left);}
+            return;
+        }
+        if(smelt(current)==null||isContainerItem(current))return;
+        inv.setItem(slot,cursor.clone());p.setItemOnCursor(current.clone());
+    }
+    private void handleStorageClick(Player p,Inventory inv,int slot,boolean fuel){
+        ItemStack cursor=p.getItemOnCursor(),current=inv.getItem(slot);
+        if(cursor==null||cursor.getType().isAir()){
+            if(current==null||current.getType().isAir())return;
+            p.setItemOnCursor(current.clone());inv.setItem(slot,null);return;
+        }
+        if(fuel&&fuelValue(cursor.getType())<=0){
+            p.sendMessage(PREFIX+ChatColor.RED+"Esse item não serve como combustível.");return;
+        }
+        if(current==null||current.getType().isAir()){
+            inv.setItem(slot,cursor.clone());p.setItemOnCursor(null);
+        }else if(current.isSimilar(cursor)){
+            int moved=Math.min(cursor.getAmount(),current.getMaxStackSize()-current.getAmount());
+            if(moved<=0)return;
+            current.setAmount(current.getAmount()+moved);
+            if(moved==cursor.getAmount())p.setItemOnCursor(null);
+            else{ItemStack left=cursor.clone();left.setAmount(cursor.getAmount()-moved);p.setItemOnCursor(left);}
+        }else{
+            if(fuel&&fuelValue(current.getType())<=0)return;
+            inv.setItem(slot,cursor.clone());p.setItemOnCursor(current.clone());
+        }
+    }
+    private void handleOutputClick(Player p,Inventory inv,int slot){
+        ItemStack output=inv.getItem(slot);
+        if(output==null||output.getType().isAir())return;
+        ItemStack cursor=p.getItemOnCursor();
+        if(cursor==null||cursor.getType().isAir()){
+            p.setItemOnCursor(output.clone());inv.setItem(slot,null);
+        }else if(cursor.isSimilar(output)){
+            int moved=Math.min(output.getAmount(),cursor.getMaxStackSize()-cursor.getAmount());
+            if(moved<=0)return;
+            cursor.setAmount(cursor.getAmount()+moved);
+            if(moved==output.getAmount())inv.setItem(slot,null);
+            else output.setAmount(output.getAmount()-moved);
+        }
+    }
+    private void addToSlot(Inventory inv,int slot,ItemStack moving,Player p){
+        ItemStack current=inv.getItem(slot);
+        if(current==null||current.getType().isAir()){
+            inv.setItem(slot,moving.clone());p.getInventory().setItem(p.getInventory().getHeldItemSlot(),null);return;
+        }
+        if(current.isSimilar(moving)&&current.getAmount()<current.getMaxStackSize()){
+            int moved=Math.min(moving.getAmount(),current.getMaxStackSize()-current.getAmount());
+            current.setAmount(current.getAmount()+moved);
+            moving.setAmount(moving.getAmount()-moved);
+            if(moving.getAmount()<=0)p.getInventory().setItem(p.getInventory().getHeldItemSlot(),null);
+        }
+    }
+    private void addToSlots(Inventory inv,int[] slots,ItemStack moving,Player p){
+        ItemStack remainder=moving.clone();
+        for(int slot:slots){
+            ItemStack current=inv.getItem(slot);
+            if(current==null||current.getType().isAir())continue;
+            if(current.isSimilar(remainder)&&current.getAmount()<current.getMaxStackSize()){
+                int moved=Math.min(remainder.getAmount(),current.getMaxStackSize()-current.getAmount());
+                current.setAmount(current.getAmount()+moved);remainder.setAmount(remainder.getAmount()-moved);
+                if(remainder.getAmount()<=0)break;
+            }
+        }
+        for(int slot:slots){
+            if(remainder.getAmount()<=0)break;
+            ItemStack current=inv.getItem(slot);
+            if(current!=null&&!current.getType().isAir())continue;
+            int moved=Math.min(remainder.getAmount(),remainder.getMaxStackSize());
+            ItemStack part=remainder.clone();part.setAmount(moved);inv.setItem(slot,part);remainder.setAmount(remainder.getAmount()-moved);
+        }
+        if(remainder.getAmount()<=0)p.getInventory().setItem(p.getInventory().getHeldItemSlot(),null);
+        else p.getInventory().setItem(p.getInventory().getHeldItemSlot(),remainder);
     }
     @EventHandler
     public void close(InventoryCloseEvent e){
@@ -217,41 +337,58 @@ public final class FurnaceCraftManager implements Listener {
             UUID uuid=p.getUniqueId();String id=openTypes.get(uuid);if(id==null)continue;
             Inventory inv=openFurnaces.get(uuid);
             if(inv==null||!p.getOpenInventory().getTitle().equals(FURNACE_PREFIX+id))continue;
-            Tier t=tier(id);ItemStack input=inv.getItem(INPUT);
-            if(input==null||input.getType().isAir())continue;
-            ItemStack result=smelt(input);if(result==null)continue;
-            ItemStack output=inv.getItem(OUTPUT);
-            if(output!=null&&!output.getType().isAir()&&(!output.isSimilar(result)||output.getAmount()+result.getAmount()>output.getMaxStackSize()))continue;
-            double accumulated=progress.getOrDefault(uuid,0.0)+(t.rate()/20.0);
-            int amount;
-            if(id.equals("OWNER"))amount=64;
-            else{amount=(int)Math.floor(accumulated);accumulated-=amount;}
-            if(amount<=0){progress.put(uuid,accumulated);continue;}
-            int available=output==null||output.getType().isAir()?64:Math.max(0,output.getMaxStackSize()-output.getAmount());
-            amount=Math.min(amount,available);
+            Tier t=tier(id);
+            double budget=progress.getOrDefault(uuid,0.0)+(id.equals("OWNER")?64.0:t.rate()/20.0);
+            int requested=(int)Math.floor(budget);
+            if(requested<=0){progress.put(uuid,budget);continue;}
             int cooked=0;
-            while(cooked<amount&&input!=null&&!input.getType().isAir()){
+            while(cooked<requested){
+                int inputSlot=-1;
+                ItemStack input=null,result=null;
+                for(int slot:INPUT_SLOTS){
+                    ItemStack candidate=inv.getItem(slot);
+                    if(candidate==null||candidate.getType().isAir()||isContainerItem(candidate))continue;
+                    ItemStack possible=smelt(candidate);
+                    if(possible==null)continue;
+                    if(findOutputSlot(inv,possible)<0)continue;
+                    inputSlot=slot;input=candidate;result=possible;break;
+                }
+                if(inputSlot<0)break;
                 if(t.fuel()){
                     int units=fuelUnits.getOrDefault(uuid,0);
                     if(units<=0){
-                        ItemStack fuel=inv.getItem(FUEL);int burn=fuel==null?0:fuelValue(fuel.getType());
-                        if(burn<=0)break;
-                        units=Math.max(1,burn);fuelUnits.put(uuid,units);
-                        if(fuel.getType()==Material.LAVA_BUCKET){fuel.setType(Material.BUCKET);fuel.setAmount(1);}
-                        else if(fuel.getAmount()<=1)inv.setItem(FUEL,null);else fuel.setAmount(fuel.getAmount()-1);
+                        ItemStack fuel=inv.getItem(FUEL);
+                        if(fuel==null||fuelValue(fuel.getType())<=0)break;
+                        units=fuelValue(fuel.getType());
+                        fuelUnits.put(uuid,units);
+                        if(fuel.getType()==Material.LAVA_BUCKET){
+                            fuel.setType(Material.BUCKET);fuel.setAmount(1);
+                        }else if(fuel.getAmount()<=1)inv.setItem(FUEL,null);
+                        else fuel.setAmount(fuel.getAmount()-1);
                     }
                     fuelUnits.put(uuid,fuelUnits.getOrDefault(uuid,0)-1);
                 }
-                input.setAmount(input.getAmount()-1);if(input.getAmount()<=0)inv.setItem(INPUT,null);
-                if(output==null||output.getType().isAir()){output=result.clone();inv.setItem(OUTPUT,output);}
+                input.setAmount(input.getAmount()-1);
+                if(input.getAmount()<=0)inv.setItem(inputSlot,null);
+                int outputSlot=findOutputSlot(inv,result);
+                if(outputSlot<0)break;
+                ItemStack output=inv.getItem(outputSlot);
+                if(output==null||output.getType().isAir())inv.setItem(outputSlot,result.clone());
                 else output.setAmount(output.getAmount()+result.getAmount());
-                cooked++;input=inv.getItem(INPUT);
-                if(input==null||input.getType().isAir())break;
-                result=smelt(input);if(result==null)break;
+                cooked++;
             }
-            progress.put(uuid,id.equals("OWNER")?0.0:accumulated+(amount-cooked));
+            progress.put(uuid,Math.max(0.0,budget-cooked));
             if(cooked>0)saveSlots(uuid,id,inv);
         }
+    }
+    private int findOutputSlot(Inventory inv,ItemStack result){
+        int empty=-1;
+        for(int slot:OUTPUT_SLOTS){
+            ItemStack current=inv.getItem(slot);
+            if(current==null||current.getType().isAir()){if(empty<0)empty=slot;continue;}
+            if(current.isSimilar(result)&&current.getAmount()+result.getAmount()<=current.getMaxStackSize())return slot;
+        }
+        return empty;
     }
     private void loadRecipes(){
         Iterator<Recipe> it=Bukkit.recipeIterator();
