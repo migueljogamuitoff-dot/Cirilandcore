@@ -74,7 +74,7 @@ commands:
     usage: /prazo
   rankgive:
     description: Doa os ranks VIP e SuperVIP para jogadores.
-    usage: /give cargo <vip|supervip> <tempo> <jogador> | /give TAG <CONTENT_CREATOR|AJUDANTE|MOD> <jogador>
+    usage: /give cargo <vip|supervip> <tempo> <jogador> | /give TAG <CONTENT_CREATOR|AJUDANTE|MOD> <jogador> | /give level <nível>
     aliases: [give, givekit]
   set:
     description: Ativa um Chunk Loader no chunk do seu terreno.
