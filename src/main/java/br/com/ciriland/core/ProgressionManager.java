@@ -284,11 +284,43 @@ public final class ProgressionManager implements Listener {
         List<String> granted = new ArrayList<>(data.getStringList(base));
         if (!granted.contains(id)) granted.add(id);
         data.set(base, granted);
-        save();
+        if (!save()) return false;
+        target.setAllowFlight(true);
+        target.setFlying(true);
         target.sendMessage(prefix() + color(id.equals("MOD")
-            ? "&c&lVocê recebeu a tag [MOD]! Use /tags para equipar."
-            : "&a&lVocê recebeu a tag [AJUDANTE]! Use /tags para equipar."));
+            ? "&c&lVocê recebeu a tag [MOD]! Suas permissões e voo foram ativados imediatamente."
+            : "&a&lVocê recebeu a tag [AJUDANTE]! Suas permissões e voo foram ativados imediatamente."));
+        target.sendMessage(prefix() + color("&eLimite de doações: &f10 kits VIP/SuperVIP por dia. Exceder o limite remove sua TAG."));
         return true;
+    }
+
+    public boolean revokeStaffTag(Player target, String role, String reason) {
+        String id = role.toUpperCase(Locale.ROOT);
+        if (!id.equals("AJUDANTE") && !id.equals("MOD")) return false;
+        String base = "players." + target.getUniqueId() + ".granted-tags";
+        List<String> granted = new ArrayList<>(data.getStringList(base));
+        if (!granted.remove(id)) return false;
+        data.set(base, granted);
+        if (!save()) return false;
+        if (!hasStaffTag(target, "AJUDANTE") && !hasStaffTag(target, "MOD")
+            && !target.isOp() && !target.hasPermission("ciriland.admin")) {
+            target.setFlying(false);
+            target.setAllowFlight(false);
+        }
+        target.sendMessage(prefix() + color("&cSua TAG [" + id + "] foi removida. Motivo: " + reason));
+        return true;
+    }
+
+    public String staffRole(Player player) {
+        if (hasStaffTag(player, "MOD")) return "MOD";
+        if (hasStaffTag(player, "AJUDANTE")) return "AJUDANTE";
+        return "";
+    }
+
+    public boolean isServerOwner(Player player) {
+        return player.getName().equalsIgnoreCase("Cirilo01")
+            || player.getName().equalsIgnoreCase("DreamPvP3617")
+            || player.getName().equalsIgnoreCase("Maedocirilo01");
     }
 
     public boolean isStaff(Player player) {
