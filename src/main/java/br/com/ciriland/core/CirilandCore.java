@@ -109,6 +109,14 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if(command.getName().equalsIgnoreCase("varredura")) {
+            boolean authorized=sender.isOp()||sender.hasPermission("ciriland.admin")
+                ||(sender instanceof Player player && progressionManager!=null && progressionManager.isServerOwner(player));
+            if(!authorized){sender.sendMessage(prefix()+color("&cSomente a equipe autorizada pode iniciar a varredura."));return true;}
+            if(maintenanceManager==null||!maintenanceManager.startManualScan(sender))
+                sender.sendMessage(prefix()+color("&eUma varredura já está em andamento."));
+            return true;
+        }
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
         if ((name.equals("rankgive") || name.equals("give") || usedLabel.equals("give") || usedLabel.equals("givekit"))
