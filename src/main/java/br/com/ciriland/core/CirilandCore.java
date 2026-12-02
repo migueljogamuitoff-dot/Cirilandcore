@@ -397,6 +397,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) {
             return;
         }
+        if (clicked.getType() == Material.BARRIER) {
+            player.closeInventory();
+            return;
+        }
         if (!clicked.getItemMeta().getLore().contains(MENU_TAG)) {
             return;
         }
@@ -408,7 +412,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             default -> null;
         };
 
-        if (destination == null) {
+        if (destination == null) return;
+        if (!getConfig().getBoolean("rtp.worlds." + destination, true)
+            || Bukkit.getWorld(getConfig().getString("worlds." + destination, "")) == null) {
+            player.sendMessage(prefix() + color("&cEste destino está indisponível no momento."));
             return;
         }
 
