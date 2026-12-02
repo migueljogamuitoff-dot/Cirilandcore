@@ -284,7 +284,15 @@ final class LargeMedievalLobbyBuilder implements Listener {
         tag.setShadowed(true); tag.setSeeThrough(true); tag.setDefaultBackground(false); tag.setPersistent(true);
     }
 
-    @EventHandler\n    public void onLobbyNpcClick(PlayerInteractEntityEvent event) {\n        String command = event.getRightClicked().getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);\n        if (command == null) return;\n        event.setCancelled(true);\n        Player player = event.getPlayer();\n        player.performCommand(command.startsWith(\"/\") ? command.substring(1) : command);\n    }\n\n    private void hologram(World w,Location loc,String text) {
+    @EventHandler
+    public void onLobbyNpcClick(PlayerInteractEntityEvent event) {
+        String command = event.getRightClicked().getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
+        if (command == null) return;
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        player.performCommand(command.startsWith("/") ? command.substring(1) : command);
+    }
+\n    private void hologram(World w,Location loc,String text) {
         TextDisplay d=w.spawn(loc,TextDisplay.class);
         d.setText(text); d.setBillboard(Display.Billboard.CENTER);
         d.setAlignment(TextDisplay.TextAlignment.CENTER); d.setShadowed(true);
