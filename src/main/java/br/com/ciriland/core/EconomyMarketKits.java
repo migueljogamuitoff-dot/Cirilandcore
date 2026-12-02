@@ -55,6 +55,18 @@ public final class EconomyMarketKits implements Listener {
 
     public boolean command(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase();
+        if (name.equals("prazo")) {
+            if (!(sender instanceof Player p)) {
+                sender.sendMessage(prefix() + color("&cUse /prazo dentro do jogo."));
+                return true;
+            }
+            if (args.length != 0) {
+                p.sendMessage(prefix() + color("&eUse: /prazo"));
+                return true;
+            }
+            showRankExpiry(p);
+            return true;
+        }
         if (name.equals("money") || name.equals("saldo")) {
             if (!(sender instanceof Player p)) return true;
             p.sendMessage(prefix() + color("&aSeu saldo: &e") + balance(p.getUniqueId()) + " moedas.");
@@ -1156,6 +1168,45 @@ public final class EconomyMarketKits implements Listener {
         String timeLabel = durationMillis == 0L ? "permanente" : "por " + args[2];
         sender.sendMessage(prefix() + color("&aVocê deu o rank " + label + " &apara &f" + target.getName() + " &apor " + timeLabel + "."));
         target.sendMessage(prefix() + color("&aVocê recebeu o rank " + label + "&a! Duração: &f" + timeLabel + "&a. Seus kits já estão liberados."));
+    }
+
+    private void showRankExpiry(Player player) {
+        String id = player.getUniqueId().toString();
+        String rank = storedRank(player);
+        if (rank.isEmpty()) {
+            player.sendMessage(prefix() + color("&cVocê não possui VIP ou SuperVIP ativo."));
+            return;
+        }
+        long expiresAt = economy.getLong("player-rank-expiry." + id, 0L);
+        String label = rank.equals("supervip") ? "&6SuperVIP" : "&eVIP";
+        if (expiresAt <= 0L) {
+            player.sendMessage(prefix() + color("&aSeu cargo " + label + " &aé permanente."));
+            return;
+        }
+        long remaining = Math.max(0L, expiresAt - System.currentTimeMillis());
+        if (remaining <= 0L) {
+            storedRank(player);
+            player.sendMessage(prefix() + color("&cSeu cargo expirou."));
+            return;
+        }
+        player.sendMessage(prefix() + color("&d&lPRAZO DO SEU CARGO"));
+        player.sendMessage(prefix() + color("&fCargo: " + label));
+        player.sendMessage(prefix() + color("&fTempo restante: &e" + formatRankRemaining(remaining)));
+        player.sendMessage(prefix() + color("&7Expira em: &f" + java.time.format.DateTimeFormatter
+            .ofPattern("dd/MM/yyyy HH:mm").withZone(java.time.ZoneId.systemDefault())
+            .format(java.time.Instant.ofEpochMilli(expiresAt))));
+    }
+
+    private String formatRankRemaining(long millis) {
+        long seconds = Math.max(0L, (millis + 999L) / 1000L);
+        long days = seconds / 86400L;
+        long hours = (seconds % 86400L) / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long secs = seconds % 60L;
+        if (days > 0) return days + "d " + hours + "h " + minutes + "min";
+        if (hours > 0) return hours + "h " + minutes + "min " + secs + "s";
+        if (minutes > 0) return minutes + "min " + secs + "s";
+        return secs + "s";
     }
 
     private long parseRankDuration(String input) {
