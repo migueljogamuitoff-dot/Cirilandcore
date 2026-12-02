@@ -26,6 +26,9 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityChangeBlockEvent;
+import org.bukkit.event.entity.EntityBreakDoorEvent;
+import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -468,6 +471,7 @@ public final class ClaimsManager implements Listener {
         data.set(path+".name", "Terreno " + (ownedBefore + 1));
         data.set(path+".max-area", maxArea);
         data.set(path+".minY", Math.max(a.getWorld().getMinHeight(), Math.min(a.getBlockY(), b.getBlockY())));
+        data.set(path+".depth-expansion", data.getInt(path+".depth-expansion",0));
         data.set(path+".maxY", Math.min(255, a.getWorld().getMaxHeight() - 1));
         data.set(path+".disable-explosions", false);
         data.set(path+".disable-mobs", false);
@@ -516,8 +520,10 @@ public final class ClaimsManager implements Listener {
         for (String id:section.getKeys(false)) {
             String path="claims."+id;
             if (!l.getWorld().getName().equalsIgnoreCase(data.getString(path+".world",""))) continue;
-            int minY = data.getInt(path + ".minY", l.getWorld().getMinHeight());
             int maxY = Math.min(255, l.getWorld().getMaxHeight() - 1);
+            int surfaceY = l.getWorld().getHighestBlockYAt(l.getBlockX(), l.getBlockZ());
+            int extraDepth = Math.max(0, data.getInt(path + ".depth-expansion", 0));
+            int minY = Math.max(l.getWorld().getMinHeight(), surfaceY - 30 - extraDepth);
             if (l.getBlockX()>=data.getInt(path+".minX") && l.getBlockX()<=data.getInt(path+".maxX")
                 && l.getBlockZ()>=data.getInt(path+".minZ") && l.getBlockZ()<=data.getInt(path+".maxZ")
                 && l.getBlockY() >= minY && l.getBlockY() <= maxY) return id;
@@ -529,8 +535,7 @@ public final class ClaimsManager implements Listener {
     public void restrictNaturalMobsInsideClaims(CreatureSpawnEvent event) {
         if (findClaim(event.getLocation()) == null) return;
         EntityType type = event.getEntityType();
-        boolean allowedSpawnerMob = event.getSpawnReason() == SpawnReason.SPAWNER
-            && (type == EntityType.IRON_GOLEM || type == EntityType.COW);
+        boolean allowedSpawnerMob = event.getSpawnReason() == SpawnReason.SPAWNER;
         // CUSTOM é reservado aqui para os pets criados pelo próprio Core.
         boolean petOrCoreEntity = event.getSpawnReason() == SpawnReason.CUSTOM;
         if (!allowedSpawnerMob && !petOrCoreEntity) event.setCancelled(true);
@@ -749,8 +754,34 @@ public final class ClaimsManager implements Listener {
 
     @EventHandler(ignoreCancelled=true)
     public void breakBlock(BlockBreakEvent e) {
-        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
+        if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())
+            && !isMineableOre(e.getBlock().getType())) deny(e.getPlayer(),e);
     }
+    private boolean isMineableOre(Material material) {
+        String name=material.name();
+        return name.endsWith("_ORE") || material==Material.ANCIENT_DEBRIS;
+    }
+
+    @EventHandler(ignoreCancelled=true)
+    public void protectEndermanBlocks(EntityChangeBlockEvent event) {
+        if(event.getEntityType()!=EntityType.ENDERMAN || !isSurvival(event.getBlock().getWorld()))return;
+        if(findClaim(event.getBlock().getLocation())!=null)event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled=true)
+    public void protectZombieDoors(EntityBreakDoorEvent event) {
+        if(isSurvival(event.getBlock().getWorld()) && findClaim(event.getBlock().getLocation())!=null)
+            event.setCancelled(true);
+    }
+
+    @EventHandler(ignoreCancelled=true)
+    public void protectDoorsFromMobInteraction(EntityInteractEvent event) {
+        if(!(event.getEntity() instanceof Monster) || !isSurvival(event.getBlock().getWorld()))return;
+        String name=event.getBlock().getType().name();
+        if((name.contains("DOOR") || name.contains("TRAPDOOR")) && findClaim(event.getBlock().getLocation())!=null)
+            event.setCancelled(true);
+    }
+
     @EventHandler(ignoreCancelled=true)
     public void placeBlock(BlockPlaceEvent e) {
         if (isSurvival(e.getBlock().getWorld()) && !canBuildAt(e.getPlayer(),e.getBlock().getLocation())) deny(e.getPlayer(),e);
@@ -812,7 +843,12 @@ public final class ClaimsManager implements Listener {
     @EventHandler(ignoreCancelled=true)
     public void damageEntity(EntityDamageByEntityEvent e) {
         if (!(e.getDamager() instanceof Player p) || !isSurvival(e.getEntity().getWorld())) return;
-        if (!canBuildAt(p,e.getEntity().getLocation())) e.setCancelled(true);
+        if (canBuildAt(p,e.getEntity().getLocation())) return;
+        Entity target=e.getEntity();
+        if(target instanceof Monster
+            && !target.getPersistentDataContainer().has(new NamespacedKey(plugin,"ciriland_spawner_mob"),PersistentDataType.BYTE))
+            return;
+        e.setCancelled(true);
     }
     @EventHandler(ignoreCancelled=true)
     public void explosion(EntityExplodeEvent e) {
