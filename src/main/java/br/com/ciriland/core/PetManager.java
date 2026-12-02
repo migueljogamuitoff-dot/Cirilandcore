@@ -783,16 +783,51 @@ public final class PetManager implements Listener {
     }
 
     private void openCosmetics(Player player) {
-        Inventory inv = Bukkit.createInventory(null, 27, COSMETICS);
-        inv.setItem(10, icon(Material.AMETHYST_SHARD, "&5Aura violeta", List.of("&7Partículas de portal"), "AURA:PURPLE"));
-        inv.setItem(12, icon(Material.GOLD_INGOT, "&6Aura dourada", List.of("&7Partículas douradas"), "AURA:GOLD"));
-        inv.setItem(14, icon(Material.PRISMARINE_CRYSTALS, "&bAura azul", List.of("&7Partículas azuis"), "AURA:BLUE"));
-        inv.setItem(16, icon(Material.BARRIER, "&7Sem aura", List.of(), "AURA:NONE"));
-        inv.setItem(18, icon(Material.PLAYER_HEAD, "&eSkin personalizada do Minecraft",
-            List.of("&7Use /pet skin <nick> para usar um nick"), "SKIN_COMMAND"));
-        inv.setItem(20, icon(Material.NETHER_STAR, "&dSkins de espécies + buffs",
-            List.of("&7Abrir catálogo de skins compráveis", "&7Cada skin desbloqueada dá seu buff"), "SKINS_MENU"));
-        inv.setItem(22, icon(Material.NAME_TAG, "&eRenomear", List.of("&7Use /pet nome <nome>"), "RENAME"));
+        Inventory inv = Bukkit.createInventory(null, 54, COSMETICS);
+        String selectedAura = data.getString(path(player, "aura"), "NONE");
+        inv.setItem(4, icon(Material.NETHER_STAR, "&d&lVISUAL DO COMPANHEIRO",
+            List.of("&7Personalize aparência, nome e efeitos", "&7As escolhas ficam salvas na sua conta"), "HEADER"));
+        String[] auraIds = {"PURPLE", "GOLD", "BLUE", "GREEN", "RED", "WHITE", "SOUL", "NONE"};
+        Material[] auraItems = {Material.AMETHYST_SHARD, Material.GOLD_INGOT, Material.PRISMARINE_CRYSTALS,
+            Material.EMERALD, Material.REDSTONE, Material.QUARTZ, Material.SOUL_LANTERN, Material.BARRIER};
+        String[] auraNames = {"&5Aura violeta", "&6Aura dourada", "&bAura azul", "&aAura verde",
+            "&cAura vermelha", "&fAura branca", "&8Aura das almas", "&7Sem aura"};
+        int[] auraSlots = {10, 11, 12, 13, 14, 15, 16, 19};
+        for (int i = 0; i < auraIds.length; i++) {
+            String id = auraIds[i];
+            inv.setItem(auraSlots[i], icon(auraItems[i], auraNames[i],
+                List.of("&7Efeito de partículas ao redor do pet",
+                    id.equals(selectedAura) ? "&aSelecionada" : "&eClique para selecionar"),
+                "AURA:" + id));
+        }
+        inv.setItem(28, icon(Material.NAME_TAG, "&e&lCOR DO NOME",
+            List.of("&7Escolha a cor exibida acima do pet"), "HEADER"));
+        String[] colorIds = {"WHITE", "AQUA", "GOLD", "RED", "GREEN", "LIGHT_PURPLE", "YELLOW"};
+        String[] colorNames = {"&fBranco", "&bCiano", "&6Dourado", "&cVermelho", "&aVerde", "&dRosa", "&eAmarelo"};
+        Material[] colorItems = {Material.WHITE_DYE, Material.LIGHT_BLUE_DYE, Material.ORANGE_DYE,
+            Material.RED_DYE, Material.LIME_DYE, Material.PINK_DYE, Material.YELLOW_DYE};
+        int[] colorSlots = {29, 30, 31, 32, 33, 34, 35};
+        String selectedColor = data.getString(path(player, "name-color"), "WHITE");
+        for (int i = 0; i < colorIds.length; i++) {
+            String id = colorIds[i];
+            inv.setItem(colorSlots[i], icon(colorItems[i], colorNames[i],
+                List.of(id.equals(selectedColor) ? "&aCor selecionada" : "&eClique para usar esta cor"),
+                "NAMECOLOR:" + id));
+        }
+        inv.setItem(40, icon(Material.GLOWSTONE_DUST, "&eBrilho do companheiro",
+            List.of(data.getBoolean(path(player, "glowing"), false) ? "&aAtivado" : "&7Desativado",
+                "&7Alterna o contorno brilhante"), "TOGGLE_GLOW"));
+        inv.setItem(41, icon(Material.NAME_TAG, "&bMostrar nome acima do pet",
+            List.of(data.getBoolean(path(player, "name-visible"), true) ? "&aVisível" : "&7Oculto"),
+            "TOGGLE_NAMETAG"));
+        inv.setItem(49, icon(Material.WRITABLE_BOOK, "&eRenomear companheiro",
+            List.of("&7Use: &f/pet nome <nome>", "&7Máximo de 20 caracteres"), "RENAME"));
+        inv.setItem(50, icon(Material.PLAYER_HEAD, "&dSkin personalizada",
+            List.of("&7Use: &f/pet skin <nick>"), "SKIN_COMMAND"));
+        inv.setItem(51, icon(Material.NETHER_STAR, "&dSkins e habilidades",
+            List.of("&7Abrir catálogo de espécies e habilidades"), "SKINS_MENU"));
+        inv.setItem(53, icon(Material.ARROW, "&eVoltar", List.of(), "BACK"));
+        frame(inv);
         player.openInventory(inv);
     }
 
@@ -975,8 +1010,34 @@ public final class PetManager implements Listener {
         if (action.startsWith("AURA:")) {
             data.set(path(player, "aura"), action.substring(5));
             save();
-            player.sendMessage(prefix() + color("&aVisual atualizado."));
-            player.closeInventory();
+            Mob pet = getPet(player);
+            if (pet != null) updateName(player, pet);
+            player.sendMessage(prefix() + color("&aAura do companheiro atualizada."));
+            openCosmetics(player);
+            return;
+        }
+        if (action.startsWith("NAMECOLOR:")) {
+            data.set(path(player, "name-color"), action.substring(10));
+            save();
+            Mob pet = getPet(player);
+            if (pet != null) updateName(player, pet);
+            openCosmetics(player);
+            return;
+        }
+        if (action.equals("TOGGLE_GLOW")) {
+            data.set(path(player, "glowing"), !data.getBoolean(path(player, "glowing"), false));
+            save();
+            Mob pet = getPet(player);
+            if (pet != null) updateName(player, pet);
+            openCosmetics(player);
+            return;
+        }
+        if (action.equals("TOGGLE_NAMETAG")) {
+            data.set(path(player, "name-visible"), !data.getBoolean(path(player, "name-visible"), true));
+            save();
+            Mob pet = getPet(player);
+            if (pet != null) updateName(player, pet);
+            openCosmetics(player);
             return;
         }
         if (action.equals("SKIN_COMMAND")) {
@@ -2510,7 +2571,18 @@ public final class PetManager implements Listener {
             : energy(owner) < 18 ? " &7zZ"
             : mode(owner).equals("SLEEP") || mode(owner).equals("REST") ? " &bzZ"
             : mode(owner).equals("GUARD") ? " &c!" : " &a♥";
-        pet.setCustomName(color("&8[&dPet&8] &f" + name(owner) + suffix));
+        String nameColor = switch (data.getString(path(owner, "name-color"), "WHITE")) {
+            case "AQUA" -> "&b";
+            case "GOLD" -> "&6";
+            case "RED" -> "&c";
+            case "GREEN" -> "&a";
+            case "LIGHT_PURPLE" -> "&d";
+            case "YELLOW" -> "&e";
+            default -> "&f";
+        };
+        pet.setCustomName(color("&8[&dPet&8] " + nameColor + name(owner) + suffix));
+        pet.setCustomNameVisible(data.getBoolean(path(owner, "name-visible"), true));
+        pet.setGlowing(data.getBoolean(path(owner, "glowing"), false));
     }
 
     private void emote(Mob pet, String emote) {
@@ -2552,9 +2624,13 @@ public final class PetManager implements Listener {
             case "PURPLE" -> Particle.PORTAL;
             case "GOLD" -> Particle.FLAME;
             case "BLUE" -> Particle.END_ROD;
+            case "GREEN" -> Particle.HAPPY_VILLAGER;
+            case "RED" -> Particle.HEART;
+            case "WHITE" -> Particle.CLOUD;
+            case "SOUL" -> Particle.SOUL_FIRE_FLAME;
             default -> null;
         };
-        if (particle != null) pet.getWorld().spawnParticle(particle, pet.getLocation().add(0, 1, 0), 1, 0.25, 0.4, 0.25, 0.01);
+        if (particle != null) pet.getWorld().spawnParticle(particle, pet.getLocation().add(0, 1, 0), 2, 0.3, 0.45, 0.3, 0.01);
     }
 
     private boolean sunSensitivePet(Entity entity) {
