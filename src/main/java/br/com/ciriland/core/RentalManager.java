@@ -9,6 +9,9 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
+import org.bukkit.boss.BarColor;
+import org.bukkit.boss.BarStyle;
+import org.bukkit.boss.BossBar;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -66,6 +69,7 @@ public final class RentalManager implements Listener {
     };
     private final java.util.Map<UUID, String> pending = new java.util.HashMap<>();
     private final Set<String> trackedRentalBlocks = new HashSet<>();
+    private final Map<UUID, BossBar> rentalBars = new java.util.HashMap<>();
 
     public RentalManager(CirilandCore plugin, EconomyMarketKits economy, ClaimsManager claims) {
         this.plugin = plugin;
@@ -407,6 +411,8 @@ public final class RentalManager implements Listener {
             data.set(active + ".rate", rate);
             data.set(active + ".renter-name", renter.getName());
             data.set(active + ".item", item.clone());
+            data.set(active + ".startedAt", System.currentTimeMillis());
+            data.set(active + ".startedAt", System.currentTimeMillis());
             data.set(active + ".endsAt", endsAt);
             if (!save()) {
                 data.set(active, null);
@@ -746,7 +752,48 @@ public final class RentalManager implements Listener {
         long now = System.currentTimeMillis();
         for (Player player : Bukkit.getOnlinePlayers()) {
             for (ItemStack item : player.getInventory().getContents()) updateRentalClock(item, now);
+            updateRentalBossBar(player, now);
         }
+    }
+
+    private void updateRentalBossBar(Player player, long now) {
+        String selectedPath = null;
+        String selectedKind = null;
+        long selectedEnd = Long.MAX_VALUE;
+        long selectedStart = 0L;
+        String id = player.getUniqueId().toString();
+        ConfigurationSection items = data.getConfigurationSection("active-items");
+        if (items != null) for (String key : items.getKeys(false)) {
+            String path = "active-items." + key;
+            if (!id.equals(data.getString(path + ".renter"))) continue;
+            long end = data.getLong(path + ".endsAt");
+            if (end < selectedEnd) { selectedEnd=end; selectedStart=data.getLong(path+".startedAt",end-900000L); selectedPath=path; selectedKind="Item"; }
+        }
+        ConfigurationSection properties = data.getConfigurationSection("active-properties");
+        if (properties != null) for (String key : properties.getKeys(false)) {
+            String path = "active-properties." + key;
+            if (!id.equals(data.getString(path + ".renter"))) continue;
+            long end = data.getLong(path + ".endsAt");
+            if (end < selectedEnd) { selectedEnd=end; selectedStart=data.getLong(path+".startedAt",end-900000L); selectedPath=path; selectedKind="Terreno"; }
+        }
+        if (selectedPath == null) {
+            BossBar old = rentalBars.remove(player.getUniqueId());
+            if (old != null) old.removeAll();
+            return;
+        }
+        long total = Math.max(1000L, selectedEnd - selectedStart);
+        long remaining = Math.max(0L, selectedEnd - now);
+        BossBar bar = rentalBars.computeIfAbsent(player.getUniqueId(), key -> {
+            BossBar created = Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SOLID);
+            created.addPlayer(player); created.setVisible(true); return created;
+        });
+        bar.setTitle(color("&d⌛ ALUGUEL &8• &f" + selectedKind + " &8• &e" + formatRemaining(remaining)));
+        bar.setProgress(Math.max(0.0, Math.min(1.0, remaining / (double) total)));
+    }
+
+    public void shutdown() {
+        rentalBars.values().forEach(BossBar::removeAll);
+        rentalBars.clear();
     }
 
     private void updateRentalClock(ItemStack item, long now) {
