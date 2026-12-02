@@ -18,6 +18,10 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.ArmorMeta;
+import org.bukkit.inventory.meta.trim.ArmorTrim;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
+import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.NamespacedKey;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.command.Command;
@@ -948,7 +952,7 @@ public final class EconomyMarketKits implements Listener {
             case "vip" -> "ciriland.rank.vip";
             case "supervip" -> "ciriland.rank.supervip";
             case "dono" -> "ciriland.kit.dono";
-            case "ajudante", "mod" -> null;
+            case "ajudante", "mod", "pro" -> null;
             default -> null;
         };
         boolean ownerAccess = ownerIdentity || p.hasPermission("ciriland.kit.dono")
@@ -956,7 +960,15 @@ public final class EconomyMarketKits implements Listener {
         boolean staffKitAllowed = (kit.equals("ajudante") && (role.equals("AJUDANTE") || role.equals("MOD")))
             || (kit.equals("mod") && role.equals("MOD"));
         boolean staffGeneralKit = !role.isEmpty() && !kit.equals("dono");
-        if (permission == null && !kit.equals("ajudante") && !kit.equals("mod")) {
+        if (kit.equals("pro") && (plugin.getProgressionManager() == null
+            || !plugin.getProgressionManager().hasProKitRequirements(p))) {
+            long mobs = plugin.getProgressionManager() == null ? 0L : plugin.getProgressionManager().getStat(p, "mobs-killed");
+            long players = plugin.getProgressionManager() == null ? 0L : plugin.getProgressionManager().getStat(p, "players-killed");
+            p.sendMessage(prefix() + color("&cKit PRO bloqueado. Requisitos: &f1000 mobs &7(&e" + mobs
+                + "&7/1000) e &f50 jogadores diferentes no PvP &7(&e" + players + "&7/50)."));
+            return;
+        }
+        if (permission == null && !kit.equals("ajudante") && !kit.equals("mod") && !kit.equals("pro")) {
             p.sendMessage(prefix() + color("&cKit não encontrado.")); return;
         }
         if (kit.equals("dono") && !ownerAccess) {
@@ -976,6 +988,7 @@ public final class EconomyMarketKits implements Listener {
                 case "protecao" -> 1800L;
                 case "vip" -> 604800L;
                 case "supervip" -> 1209600L;
+                case "pro" -> 86400L;
                 default -> plugin.getConfig().getLong("kits.cooldown-seconds", 86400L);
             });
         // As contas proprietárias Cirilo01 e Maedocirilo01 não têm cooldown de kits.
@@ -996,10 +1009,12 @@ public final class EconomyMarketKits implements Listener {
         }
         switch (kit) {
             case "inicial" -> {
-                giveArmor(p, kit, Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS, 1, 1);
                 giveKitEnchanted(p, kit, Material.STONE_SWORD, 1, "sharpness:1", "unbreaking:1");
                 giveKitEnchanted(p, kit, Material.IRON_PICKAXE, 1, "efficiency:1", "unbreaking:1");
                 giveKitEnchanted(p, kit, Material.IRON_AXE, 1, "efficiency:1", "unbreaking:1");
+                giveKitEnchanted(p, kit, Material.IRON_SHOVEL, 1, "efficiency:1", "unbreaking:1");
+                giveKitEnchanted(p, kit, Material.IRON_HOE, 1, "efficiency:1", "unbreaking:1");
+                giveArmor(p, kit, Material.IRON_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS, 1, 1);
                 giveKitItem(p, Material.BREAD, 24, kit);
                 giveKitItem(p, Material.COOKED_BEEF, 16, kit);
                 giveKitByMaterialName(p, kit, "WOODEN_SPEAR", 1, "sharpness:1", "unbreaking:1");
@@ -1009,10 +1024,12 @@ public final class EconomyMarketKits implements Listener {
             case "comida" -> { giveKitItem(p, Material.COOKED_BEEF, 32, kit); giveKitItem(p, Material.GOLDEN_CARROT, 16, kit); }
             case "protecao" -> { p.getInventory().addItem(createProtectionShovel()); }
             case "vip" -> {
-                giveArmor(p, kit, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
                 giveKitEnchanted(p, kit, Material.DIAMOND_SWORD, 1, "sharpness:3", "unbreaking:2", "fire_aspect:1", "looting:2");
                 giveKitEnchanted(p, kit, Material.DIAMOND_PICKAXE, 1, "efficiency:3", "unbreaking:2", "fortune:2");
                 giveKitEnchanted(p, kit, Material.DIAMOND_AXE, 1, "efficiency:3", "unbreaking:2");
+                giveKitEnchanted(p, kit, Material.DIAMOND_SHOVEL, 1, "efficiency:3", "unbreaking:2");
+                giveKitEnchanted(p, kit, Material.DIAMOND_HOE, 1, "efficiency:3", "unbreaking:2");
+                giveArmor(p, kit, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 3, 2);
                 giveKitItem(p, Material.GOLDEN_APPLE, 8, kit);
                 giveKitItem(p, Material.ENDER_PEARL, 8, kit);
                 giveKitItem(p, Material.TOTEM_OF_UNDYING, 1, kit);
@@ -1021,10 +1038,12 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.WIND_CHARGE, 8, kit);
             }
             case "supervip" -> {
-                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
                 giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:5", "unbreaking:3", "fire_aspect:2", "looting:3", "mending:1");
                 giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:5", "unbreaking:3", "fortune:3", "mending:1");
                 giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
                 giveKitEnchanted(p, kit, Material.MACE, 1, "density:4", "wind_burst:2", "unbreaking:3", "mending:1");
                 giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:5", "loyalty:3", "channeling:1", "unbreaking:3", "mending:1");
                 giveKitItem(p, Material.SHULKER_BOX, 1, kit);
@@ -1037,16 +1056,32 @@ public final class EconomyMarketKits implements Listener {
             }
             case "ajudante" -> giveStaffKitLoadout(p, kit, 6);
             case "mod" -> giveStaffKitLoadout(p, kit, 8);
+            case "pro" -> {
+                // Kit PRO: mesmo patamar de encantamentos do SuperVIP, liberado por feitos de PvE e PvP.
+                giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:5", "unbreaking:3", "fire_aspect:2", "looting:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:5", "unbreaking:3", "fortune:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:5", "unbreaking:3", "mending:1");
+                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 4, 3);
+                giveKitEnchanted(p, kit, Material.MACE, 1, "density:4", "wind_burst:2", "unbreaking:3", "mending:1");
+                giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:5", "loyalty:3", "channeling:1", "unbreaking:3", "mending:1");
+                giveKitItem(p, Material.TOTEM_OF_UNDYING, 1, kit);
+                giveKitItem(p, Material.GOLDEN_APPLE, 16, kit);
+                giveKitItem(p, Material.ENDER_PEARL, 16, kit);
+                giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);
+                giveKitItem(p, Material.WIND_CHARGE, 16, kit);
+            }
             case "dono" -> {
-                giveKitEnchanted(p, kit, Material.NETHERITE_HELMET, 1, "protection:10", "unbreaking:10", "mending:10", "respiration:10", "aqua_affinity:10");
-                giveKitEnchanted(p, kit, Material.NETHERITE_CHESTPLATE, 1, "protection:10", "unbreaking:10", "mending:10", "thorns:10");
-                giveKitEnchanted(p, kit, Material.NETHERITE_LEGGINGS, 1, "protection:10", "unbreaking:10", "mending:10", "swift_sneak:10");
-                giveKitEnchanted(p, kit, Material.NETHERITE_BOOTS, 1, "protection:10", "unbreaking:10", "mending:10", "feather_falling:10", "depth_strider:10", "soul_speed:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:10", "unbreaking:10", "fire_aspect:10", "looting:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:10", "unbreaking:10", "fortune:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:10", "unbreaking:10", "sharpness:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:10", "unbreaking:10", "silk_touch:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:10", "unbreaking:10", "fortune:10", "mending:10");
+                giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_HELMET, 1, "SILENCE", "AMETHYST", "protection:10", "unbreaking:10", "mending:10", "respiration:10", "aqua_affinity:10");
+                giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_CHESTPLATE, 1, "SILENCE", "AMETHYST", "protection:10", "unbreaking:10", "mending:10", "thorns:10");
+                giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_LEGGINGS, 1, "SILENCE", "AMETHYST", "protection:10", "unbreaking:10", "mending:10", "swift_sneak:10");
+                giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_BOOTS, 1, "SILENCE", "AMETHYST", "protection:10", "unbreaking:10", "mending:10", "feather_falling:10", "depth_strider:10", "soul_speed:10");
                 giveKitEnchanted(p, kit, Material.MACE, 1, "density:10", "wind_burst:4", "breach:10", "unbreaking:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:10", "loyalty:10", "channeling:10", "unbreaking:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.BOW, 1, "power:10", "punch:10", "flame:10", "infinity:10", "unbreaking:10");
@@ -1071,17 +1106,16 @@ public final class EconomyMarketKits implements Listener {
 
     private void giveStaffKitLoadout(Player p, String kit, int level) {
         String ench = Integer.toString(level);
-        // Mesma composição e equipamentos do Kit Dono, com nível de encantamento
-        // 6 para Ajudante e 8 para Mod. Lunge e Wind Burst mantêm os limites 3 e 4.
-        giveKitEnchanted(p, kit, Material.NETHERITE_HELMET, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "respiration:"+ench, "aqua_affinity:"+ench);
-        giveKitEnchanted(p, kit, Material.NETHERITE_CHESTPLATE, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "thorns:"+ench);
-        giveKitEnchanted(p, kit, Material.NETHERITE_LEGGINGS, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "swift_sneak:"+ench);
-        giveKitEnchanted(p, kit, Material.NETHERITE_BOOTS, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "feather_falling:"+ench, "depth_strider:"+ench, "soul_speed:"+ench);
+        // Ferramentas primeiro, na ordem dos slots, seguidas pela armadura com Silence + ametista.
         giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:"+ench, "unbreaking:"+ench, "fire_aspect:"+ench, "looting:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:"+ench, "unbreaking:"+ench, "fortune:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:"+ench, "unbreaking:"+ench, "sharpness:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:"+ench, "unbreaking:"+ench, "silk_touch:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:"+ench, "unbreaking:"+ench, "fortune:"+ench, "mending:"+ench);
+        giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_HELMET, 1, "SILENCE", "AMETHYST", "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "respiration:"+ench, "aqua_affinity:"+ench);
+        giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_CHESTPLATE, 1, "SILENCE", "AMETHYST", "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "thorns:"+ench);
+        giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_LEGGINGS, 1, "SILENCE", "AMETHYST", "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "swift_sneak:"+ench);
+        giveTrimmedKitEnchanted(p, kit, Material.NETHERITE_BOOTS, 1, "SILENCE", "AMETHYST", "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "feather_falling:"+ench, "depth_strider:"+ench, "soul_speed:"+ench);
         giveKitEnchanted(p, kit, Material.MACE, 1, "density:"+ench, "wind_burst:4", "breach:"+ench, "unbreaking:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:"+ench, "loyalty:"+ench, "channeling:"+ench, "unbreaking:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.BOW, 1, "power:"+ench, "punch:"+ench, "flame:"+ench, "infinity:"+ench, "unbreaking:"+ench);
@@ -1135,55 +1169,44 @@ public final class EconomyMarketKits implements Listener {
             sender.sendMessage(prefix() + color("&cA equipe só pode doar VIP e SuperVIP. TAGs e kits de equipe são exclusivos do dono."));
             return;
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("TAG")
-            && (args[1].equalsIgnoreCase("AJUDANTE") || args[1].equalsIgnoreCase("MOD"))) {
+        if (args.length >= 2 && args[0].equalsIgnoreCase("TAG")) {
             boolean ownerOnly = sender instanceof Player owner
                 && plugin.getProgressionManager() != null
                 && plugin.getProgressionManager().isServerOwner(owner);
             if (!ownerOnly) {
-                sender.sendMessage(prefix() + color("&cSomente o dono pode escolher Ajudantes e Mods."));
-                return;
-            }
-            Player target = Bukkit.getPlayerExact(args[2]);
-            if (target == null) {
-                sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber o cargo."));
-                return;
-            }
-            plugin.getProgressionManager().grantStaffTag(target, args[1]);
-            sender.sendMessage(prefix() + color("&aCargo &f[" + args[1].toUpperCase(java.util.Locale.ROOT)
-                + "] &aconcedido para &f" + target.getName() + "&a."));
-            return;
-        }
-        if (args.length == 2 && args[0].equalsIgnoreCase("TAG")) {
-            Player target = Bukkit.getPlayerExact(args[1]);
-            if (target == null) {
-                sender.sendMessage(prefix() + color("&cO criador precisa estar online para receber a tag."));
+                sender.sendMessage(prefix() + color("&cSomente o dono pode conceder TAGs."));
                 return;
             }
             if (plugin.getProgressionManager() == null) {
                 sender.sendMessage(prefix() + color("&cO sistema de tags não está disponível."));
                 return;
             }
-            plugin.getProgressionManager().grantContentCreatorTag(target);
-            sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
-            return;
-        }
-        if (args.length == 3 && args[0].equalsIgnoreCase("TAG")) {
-            if (!args[1].equalsIgnoreCase("CONTENT_CREATOR") && !args[1].equalsIgnoreCase("CONTENTCREATOR")) {
-                sender.sendMessage(prefix() + color("&cA tag especial disponível é CONTENT_CREATOR."));
+            String requestedTag;
+            String targetName;
+            if (args.length == 2) {
+                requestedTag = "CONTENT_CREATOR";
+                targetName = args[1];
+            } else if (args.length == 3) {
+                requestedTag = args[1].equalsIgnoreCase("CONTENTCREATOR") ? "CONTENT_CREATOR"
+                    : args[1].toUpperCase(java.util.Locale.ROOT);
+                targetName = args[2];
+            } else {
+                sender.sendMessage(prefix() + color("&eUse: /give TAG <TAG_ID> <jogador>. Para Content Creator: /give TAG <jogador>."));
                 return;
             }
-            Player target = Bukkit.getPlayerExact(args[2]);
+            Player target = Bukkit.getPlayerExact(targetName);
             if (target == null) {
-                sender.sendMessage(prefix() + color("&cO criador precisa estar online para receber a tag."));
+                sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber a tag."));
                 return;
             }
-            if (plugin.getProgressionManager() == null) {
-                sender.sendMessage(prefix() + color("&cO sistema de tags não está disponível."));
+            boolean granted = requestedTag.equals("AJUDANTE") || requestedTag.equals("MOD")
+                ? plugin.getProgressionManager().grantStaffTag(target, requestedTag)
+                : plugin.getProgressionManager().grantTag(target, requestedTag);
+            if (!granted) {
+                sender.sendMessage(prefix() + color("&cTAG inválida ou não foi possível salvar: &f" + requestedTag));
                 return;
             }
-            plugin.getProgressionManager().grantContentCreatorTag(target);
-            sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
+            sender.sendMessage(prefix() + color("&aTAG &f[" + requestedTag + "] &aconcedida para &f" + target.getName() + "&a."));
             return;
         }
         boolean cargoSyntax = args.length == 4 && args[0].equalsIgnoreCase("cargo");
@@ -1308,10 +1331,57 @@ public final class EconomyMarketKits implements Listener {
 
     private void giveArmor(Player p, String kit, Material helmet, Material chestplate, Material leggings, Material boots,
                            int protection, int durability) {
-        giveKitEnchanted(p, kit, helmet, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "respiration:3", "aqua_affinity:1");
-        giveKitEnchanted(p, kit, chestplate, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "thorns:2");
-        giveKitEnchanted(p, kit, leggings, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "swift_sneak:3");
-        giveKitEnchanted(p, kit, boots, 1, "protection:" + protection, "unbreaking:" + durability, "mending:1", "feather_falling:4", "depth_strider:3", "soul_speed:3");
+        String pattern = switch (kit) {
+            case "dono", "ajudante", "mod" -> "SILENCE";
+            case "vip" -> "DUNE";
+            case "supervip" -> "WARD";
+            default -> null;
+        };
+        String trim = switch (kit) {
+            case "dono", "ajudante", "mod" -> "AMETHYST";
+            case "vip" -> "QUARTZ";
+            case "supervip" -> "DIAMOND";
+            default -> null;
+        };
+        giveArmorPiece(p, kit, helmet, pattern, trim, "protection:" + protection, "unbreaking:" + durability, "mending:1", "respiration:3", "aqua_affinity:1");
+        giveArmorPiece(p, kit, chestplate, pattern, trim, "protection:" + protection, "unbreaking:" + durability, "mending:1", "thorns:2");
+        giveArmorPiece(p, kit, leggings, pattern, trim, "protection:" + protection, "unbreaking:" + durability, "mending:1", "swift_sneak:3");
+        giveArmorPiece(p, kit, boots, pattern, trim, "protection:" + protection, "unbreaking:" + durability, "mending:1", "feather_falling:4", "depth_strider:3", "soul_speed:3");
+    }
+
+    private void giveArmorPiece(Player p, String kit, Material material, String pattern, String trim, String... enchantments) {
+        if (pattern == null || trim == null) {
+            giveKitEnchanted(p, kit, material, 1, enchantments);
+        } else {
+            giveTrimmedKitEnchanted(p, kit, material, 1, pattern, trim, enchantments);
+        }
+    }
+
+    private void giveTrimmedKitEnchanted(Player p, String kit, Material material, int amount,
+                                         String pattern, String trim, String... enchantments) {
+        ItemStack item = new ItemStack(material, amount);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(color(kitPrefix(kit) + "&f" + prettyMaterial(material)));
+            for (String entry : enchantments) {
+                String[] pair = entry.split(":", 2);
+                org.bukkit.enchantments.Enchantment enchantment = org.bukkit.Registry.ENCHANTMENT.get(
+                    NamespacedKey.minecraft(pair[0]));
+                if (enchantment != null) {
+                    try { meta.addEnchant(enchantment, Integer.parseInt(pair[1]), true); }
+                    catch (RuntimeException ex) { plugin.getLogger().warning("Encantamento ignorado: " + entry); }
+                }
+            }
+            if (meta instanceof ArmorMeta armorMeta) {
+                try {
+                    armorMeta.setTrim(new ArmorTrim(TrimMaterial.valueOf(trim), TrimPattern.valueOf(pattern)));
+                } catch (IllegalArgumentException ex) {
+                    plugin.getLogger().warning("Molde de armadura indisponível: " + pattern + "/" + trim);
+                }
+            }
+            item.setItemMeta(meta);
+        }
+        give(p, item);
     }
 
     private String kitPrefix(String kit) {
@@ -1321,6 +1391,7 @@ public final class EconomyMarketKits implements Listener {
             case "supervip" -> "&8[&6SUPERVIP&8] ";
             case "comida" -> "&8[&6COMIDA&8] ";
             case "protecao" -> "&8[&bPROTEÇÃO&8] ";
+            case "pro" -> "&8[&bPRO&8] ";
             case "ajudante" -> "&8[&aAJUDANTE&8] ";
             case "mod" -> "&8[&cMOD&8] ";
             default -> "&8[&dDONO&8] ";
@@ -1370,6 +1441,8 @@ public final class EconomyMarketKits implements Listener {
         inv.setItem(10, kitIcon(Material.IRON_CHESTPLATE, "inicial", "&a&lKIT INICIANTE", "&7Armadura de ferro e ferramentas encantadas"));
         inv.setItem(12, kitIcon(Material.DIAMOND_CHESTPLATE, "vip", "&e&lKIT VIP", "&7Armadura e ferramentas de diamante"));
         inv.setItem(14, kitIcon(Material.NETHERITE_CHESTPLATE, "supervip", "&6&lKIT SUPERVIP", "&7Netherita, maça, tridente e totem"));
+        inv.setItem(4, kitIcon(Material.NETHERITE_SWORD, "pro", "&b&lKIT PRO",
+            "&7Desbloqueio: 1000 mobs derrotados + 50 jogadores diferentes no PvP"));
         String role = plugin.getProgressionManager() == null ? "" : plugin.getProgressionManager().staffRole(p);
         boolean owner = plugin.getProgressionManager() != null && plugin.getProgressionManager().isServerOwner(p);
         if (!role.isEmpty() || owner) inv.setItem(16, kitIcon(Material.DIAMOND_CHESTPLATE, "ajudante", "&a&lKIT AJUDANTE", "&7Equipamento de equipe • encantamentos nível 6"));

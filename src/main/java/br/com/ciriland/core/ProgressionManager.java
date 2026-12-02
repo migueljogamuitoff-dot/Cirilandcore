@@ -26,6 +26,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerFishEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -129,6 +130,8 @@ public final class ProgressionManager implements Listener {
         List<String[]> tags = new ArrayList<>();
         tags.addAll(List.of(
             new String[]{"NOVATO","Novato","&7","0","always","PAPER"},
+            new String[]{"VIP","VIP","&e","rank","rank","GOLD_INGOT"},
+            new String[]{"SUPERVIP","SuperVIP","&6","rank","rank","NETHERITE_INGOT"},
             new String[]{"AVENTUREIRO","Aventureiro","&a","5","level","IRON_SWORD"},
             new String[]{"EXPLORADOR","Explorador","&b","15","level","COMPASS"},
             new String[]{"MESTRE","Mestre","&d","25","level","ENCHANTED_BOOK"},
@@ -192,10 +195,13 @@ public final class ProgressionManager implements Listener {
 
     private boolean tagUnlocked(Player player, String tag) {
         UUID id = player.getUniqueId();
-        if (tag.equals("CONTENT_CREATOR") || tag.equals("AJUDANTE") || tag.equals("MOD") || tag.startsWith("CUSTOM_"))
-            return data.getStringList("players." + id + ".granted-tags").contains(tag);
+        if (data.getStringList("players." + id + ".granted-tags").contains(tag)) return true;
+        if (tag.equals("CONTENT_CREATOR") || tag.equals("AJUDANTE") || tag.equals("MOD")) return false;
+        if (tag.startsWith("CUSTOM_")) return customTagUnlocked(player, tag);
         return switch (tag) {
             case "NOVATO" -> true;
+            case "VIP" -> hasRankTag(player, "vip");
+            case "SUPERVIP" -> hasRankTag(player, "supervip");
             case "MAE_DO_CIRILO01" -> player.getName().equalsIgnoreCase("Maedocirilo01");
             case "AVENTUREIRO" -> overallLevel(id) >= 5;
             case "EXPLORADOR" -> overallLevel(id) >= 15;
@@ -214,9 +220,83 @@ public final class ProgressionManager implements Listener {
         };
     }
 
+    private boolean hasRankTag(Player player, String rank) {
+        if (player.hasPermission("ciriland.rank." + rank)) return true;
+        EconomyMarketKits economy = plugin.getEconomyMarketKits();
+        if (economy == null) return false;
+        String current = economy.storedRank(player);
+        return rank.equalsIgnoreCase(current) || (rank.equals("vip") && current.equalsIgnoreCase("supervip"));
+    }
+
+    private String customTagStatKey(int index) {
+        return switch (index % 10) {
+            case 0 -> "overall-level";
+            case 1 -> "mining-blocks";
+            case 2 -> "mobs-killed";
+            case 3 -> "players-killed";
+            case 4 -> "blocks-broken";
+            case 5 -> "fish-caught";
+            case 6 -> "crops-harvested";
+            case 7 -> "wood-chopped";
+            case 8 -> "bosses-killed";
+            default -> "blocks-placed";
+        };
+    }
+
+    private long customTagAmount(int index) {
+        int tier = index / 10 + 1;
+        return (long) tier * switch (index % 10) {
+            case 0, 3, 8 -> 1;
+            case 1, 7 -> 50;
+            case 2 -> 25;
+            case 4 -> 250;
+            case 5 -> 10;
+            case 6 -> 25;
+            default -> 100;
+        };
+    }
+
+    private boolean customTagUnlocked(Player player, String tag) {
+        try {
+            int index = Integer.parseInt(tag.substring("CUSTOM_".length())) - 1;
+            if (index < 0 || index >= 500) return false;
+            String key = customTagStatKey(index);
+            long current = key.equals("overall-level") ? overallLevel(player.getUniqueId())
+                : stat(player.getUniqueId(), key);
+            return current >= customTagAmount(index);
+        } catch (RuntimeException ex) {
+            return false;
+        }
+    }
+
     private String tagRequirement(String tag) {
+        if (tag.startsWith("CUSTOM_")) {
+            try {
+                int index = Integer.parseInt(tag.substring("CUSTOM_".length())) - 1;
+                if (index < 0 || index >= 500) return "tag inexistente";
+                String key = customTagStatKey(index);
+                long amount = customTagAmount(index);
+                String action = switch (key) {
+                    case "overall-level" -> "alcançar nível geral";
+                    case "mining-blocks" -> "minerar blocos";
+                    case "mobs-killed" -> "derrotar mobs";
+                    case "players-killed" -> "vencer jogadores diferentes no PvP";
+                    case "blocks-broken" -> "quebrar blocos";
+                    case "fish-caught" -> "pescar itens";
+                    case "crops-harvested" -> "colher plantações";
+                    case "wood-chopped" -> "cortar madeiras";
+                    case "bosses-killed" -> "derrotar bosses";
+                    default -> "colocar blocos";
+                };
+                return action + " (" + amount + ")";
+            } catch (RuntimeException ex) {
+                return "requisito inválido";
+            }
+        }
         return switch (tag) {
             case "NOVATO" -> "sem requisito";
+            case "VIP" -> "ter o cargo VIP ativo";
+            case "SUPERVIP" -> "ter o cargo SuperVIP ativo";
             case "MAE_DO_CIRILO01" -> "exclusiva da conta Maedocirilo01";
             case "AVENTUREIRO" -> "nível geral 5";
             case "EXPLORADOR" -> "nível geral 15";
@@ -231,6 +311,9 @@ public final class ProgressionManager implements Listener {
             case "LENDARIO_BOSS" -> "derrotar 10 bosses";
             case "PESCADOR" -> "pescar 100 itens";
             case "AGRICULTOR" -> "colher 250 plantações";
+            case "CONTENT_CREATOR" -> "concedida pelo dono";
+            case "AJUDANTE" -> "concedida pelo dono";
+            case "MOD" -> "concedida pelo dono";
             default -> "requisito especial";
         };
     }
@@ -270,6 +353,36 @@ public final class ProgressionManager implements Listener {
             if(index<0||index>=500)return "Novato";
             return prefixes[index/20]+" "+nouns[index%20];
         } catch (Exception ex) { return "Novato"; }
+    }
+
+    public long getStat(Player player, String key) { return stat(player.getUniqueId(), key); }
+
+    public boolean hasProKitRequirements(Player player) {
+        return stat(player.getUniqueId(), "mobs-killed") >= 1000
+            && stat(player.getUniqueId(), "players-killed") >= 50;
+    }
+
+    private boolean isKnownTag(String tag) {
+        if (tag == null) return false;
+        if (List.of("NOVATO","VIP","SUPERVIP","AVENTUREIRO","EXPLORADOR","MESTRE","LENDA","IMORTAL",
+            "MINERADOR","CONSTRUTOR","CACADOR","EXTERMINADOR","MATADOR_BOSS","LENDARIO_BOSS",
+            "PESCADOR","AGRICULTOR","MAE_DO_CIRILO01","CONTENT_CREATOR","AJUDANTE","MOD").contains(tag)) return true;
+        if (!tag.startsWith("CUSTOM_")) return false;
+        try { int n = Integer.parseInt(tag.substring(7)); return n >= 1 && n <= 500; }
+        catch (NumberFormatException ex) { return false; }
+    }
+
+    public boolean grantTag(Player target, String rawTag) {
+        if (target == null || rawTag == null) return false;
+        String tag = rawTag.trim().toUpperCase(Locale.ROOT);
+        if (!isKnownTag(tag)) return false;
+        String base = "players." + target.getUniqueId() + ".granted-tags";
+        List<String> granted = new ArrayList<>(data.getStringList(base));
+        if (!granted.contains(tag)) granted.add(tag);
+        data.set(base, granted);
+        if (!save()) return false;
+        target.sendMessage(prefix() + color("&dVocê recebeu a tag &f[" + tag + "]&d. Use /tags para equipar."));
+        return true;
     }
 
     public boolean hasStaffTag(Player player, String role) {
@@ -434,7 +547,7 @@ public final class ProgressionManager implements Listener {
         else if (action.startsWith("SKILL:")) openTree(player,action.substring(6));
         else if (action.startsWith("TAG:")) {
             String tag = action.substring(4);
-            if (tag.startsWith("CUSTOM_") || tag.equals("CONTENT_CREATOR") || tag.equals("AJUDANTE") || tag.equals("MOD")) {
+            if (tag.equals("CONTENT_CREATOR") || tag.equals("AJUDANTE") || tag.equals("MOD")) {
                 if (!tagUnlocked(player, tag)) {
                     player.sendMessage(prefix() + color("&cEsta tag só pode ser concedida pela administração."));
                     return;
@@ -467,7 +580,15 @@ public final class ProgressionManager implements Listener {
         incrementStat(player, "blocks-broken", 1);
         if (isMiningBlock(m)) incrementStat(player, "mining-blocks", 1);
         if (isCrop(m)) incrementStat(player, "crops-harvested", 1);
+        if (isLog(m)) incrementStat(player, "wood-chopped", 1);
         if (skill != null) award(player, skill, amount);
+    }
+
+    @EventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void onBlockPlace(BlockPlaceEvent event) {
+        Player player = event.getPlayer();
+        if (plugin.getClaimsManager() != null && !plugin.getClaimsManager().canEarnProgressAt(player, event.getBlock().getLocation())) return;
+        incrementStat(player, "blocks-placed", 1);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -478,9 +599,21 @@ public final class ProgressionManager implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
+    @EventHandler
     public void onMobKill(EntityDeathEvent event) {
         Player killer = event.getEntity().getKiller();
+        if (event.getEntity() instanceof Player victim) {
+            if (killer == null || killer.equals(victim)) return;
+            String key = "players." + killer.getUniqueId() + ".unique-player-kills";
+            List<String> victims = new ArrayList<>(data.getStringList(key));
+            String victimId = victim.getUniqueId().toString();
+            if (victims.contains(victimId)) return;
+            victims.add(victimId);
+            data.set(key, victims);
+            save();
+            incrementStat(killer, "players-killed", 1);
+            return;
+        }
         if (killer == null) return;
         if (event.getEntity() instanceof EnderDragon || event.getEntity() instanceof Wither
             || event.getEntity() instanceof Warden) {
