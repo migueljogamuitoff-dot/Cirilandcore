@@ -1355,6 +1355,8 @@ public final class PetManager implements Listener {
                 continue;
             }
             String currentMode = mode(owner);
+            if (!currentMode.equals("MINE") && !currentMode.equals("WOOD")) restoreTunnel(owner);
+            else if (tunnelIsFarFromPet(owner, pet, 12.0)) restoreTunnel(owner);
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
@@ -1939,11 +1941,12 @@ public final class PetManager implements Listener {
             target = null;
         }
 
-        // A expedição só escolhe blocos que o pet consegue enxergar diretamente.
-        // Não procura recursos através de paredes, no subsolo ou em cavernas distantes.
+        // Prioriza blocos visíveis e depois procura minério próximo, inclusive enterrado.
         if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
             workScanAt.put(id, now + 900L);
             target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
+            if (target == null && mining)
+                target = findWorkBlock(owner, pet.getLocation(), selected, 10 + intelligence(owner));
             if (target != null) workTargets.put(id, target.getLocation());
         }
 
@@ -1957,9 +1960,10 @@ public final class PetManager implements Listener {
         }
         Location approach = workApproach(target, pet.getLocation());
         if (approach == null) {
-            // Não tenta quebrar através de paredes ou de posições inacessíveis.
+            // Abre um túnel temporário até o minério, sem quebrar o próprio minério.
+            if (mining && digTunnelToward(owner, pet, target, now)) return;
             workTargets.remove(id);
-            workScanAt.put(id, now + 1200L);
+            workScanAt.put(id, now + 1800L);
             Location roam = randomWalkable(pet.getLocation(), 3, 7);
             if (roam != null) movePetTo(pet, roam, 0.9 + intelligence(owner) * 0.025);
             return;
@@ -2035,6 +2039,105 @@ public final class PetManager implements Listener {
         emote(pet, "work");
     }
 
+
+    private boolean isTunnelMaterial(Block block) {
+        if (block == null || !block.getChunk().isLoaded() || block.getType().isAir()
+            || !block.getType().isSolid() || block.isLiquid() || block.getState() instanceof org.bukkit.block.TileState)
+            return false;
+        String n = block.getType().name();
+        return java.util.Set.of("STONE","DEEPSLATE","TUFF","ANDESITE","DIORITE","GRANITE",
+            "DIRT","ROOTED_DIRT","COARSE_DIRT","GRAVEL","COBBLESTONE","COBBLED_DEEPSLATE",
+            "SANDSTONE","RED_SANDSTONE","NETHERRACK","BLACKSTONE","BASALT","END_STONE",
+            "CLAY","MOSS_BLOCK","CALCITE","DRIPSTONE_BLOCK").contains(n);
+    }
+
+    private boolean digTunnelBlock(Player owner, Block block) {
+        if (!isTunnelMaterial(block) || !claims.canBuildAt(owner, block.getLocation())) return false;
+        BlockBreakEvent event = new BlockBreakEvent(block, owner);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return false;
+        String entry = block.getWorld().getUID() + "," + block.getX() + "," + block.getY() + "," + block.getZ();
+        List<String> tunnel = new ArrayList<>(data.getStringList(path(owner, "temporary-tunnel")));
+        if (!tunnel.contains(entry)) tunnel.add(entry);
+        data.set(path(owner, "temporary-tunnel"), tunnel);
+        block.setType(Material.AIR, false);
+        save();
+        return true;
+    }
+
+    private boolean digTunnelToward(Player owner, Mob pet, Block target, long now) {
+        if (target == null || !target.getChunk().isLoaded() || !claims.canBuildAt(owner, target.getLocation())) return false;
+        Location eye = pet.getEyeLocation();
+        Vector ray = target.getLocation().add(0.5, 0.5, 0.5).toVector().subtract(eye.toVector());
+        double distance = ray.length();
+        if (distance < 1.0 || distance > 16.0) return false;
+        var hit = pet.getWorld().rayTraceBlocks(eye, ray.normalize(), distance, FluidCollisionMode.NEVER, true);
+        if (hit == null || hit.getHitBlock() == null || hit.getHitBlock().equals(target)) return false;
+        Block obstruction = hit.getHitBlock();
+        if (!digTunnelBlock(owner, obstruction)) return false;
+        Block head = obstruction.getRelative(0, 1, 0);
+        if (!head.equals(target) && !head.isPassable()) digTunnelBlock(owner, head);
+        Location step = obstruction.getLocation().add(0.5, 0, 0.5);
+        if (step.getBlock().isPassable() && step.clone().add(0, 1, 0).getBlock().isPassable()
+            && !step.clone().add(0, -1, 0).getBlock().isPassable())
+            movePetTo(pet, step, 1.0 + intelligence(owner) * 0.025);
+        cooldowns.put(owner.getUniqueId(), now + 850L);
+        drainEnergy(owner, 0.2);
+        playModel(pet, "work", false);
+        return true;
+    }
+
+    private boolean tunnelIsFarFromPet(Player owner, Mob pet, double radius) {
+        List<String> tunnel = data.getStringList(path(owner, "temporary-tunnel"));
+        if (tunnel.isEmpty()) return false;
+        String[] first = tunnel.get(0).split(",");
+        if (first.length != 4) return false;
+        try {
+            World world = Bukkit.getWorld(UUID.fromString(first[0]));
+            if (world == null || world != pet.getWorld()) return true;
+            Location origin = new Location(world, Integer.parseInt(first[1]), Integer.parseInt(first[2]), Integer.parseInt(first[3]));
+            return pet.getLocation().distanceSquared(origin) > radius * radius;
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private void restoreTunnel(Player owner) {
+        List<String> tunnel = new ArrayList<>(data.getStringList(path(owner, "temporary-tunnel")));
+        if (tunnel.isEmpty()) return;
+        List<String> pending = new ArrayList<>();
+        for (String entry : tunnel) {
+            String[] part = entry.split(",");
+            if (part.length != 4) continue;
+            try {
+                World world = Bukkit.getWorld(UUID.fromString(part[0]));
+                if (world == null) { pending.add(entry); continue; }
+                int x = Integer.parseInt(part[1]), y = Integer.parseInt(part[2]), z = Integer.parseInt(part[3]);
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) { pending.add(entry); continue; }
+                Block block = world.getBlockAt(x, y, z);
+                if (!block.getType().isAir()) continue;
+                boolean occupied = false;
+                for (Entity entity : world.getNearbyEntities(block.getLocation().add(0.5, 0.5, 0.5), 0.45, 0.45, 0.45)) {
+                    if (entity instanceof LivingEntity) { occupied = true; break; }
+                }
+                if (occupied) { pending.add(entry); continue; }
+                block.setType(Material.SMOOTH_STONE, false);
+            } catch (IllegalArgumentException ignored) { }
+        }
+        data.set(path(owner, "temporary-tunnel"), pending);
+        save();
+    }
+
+    public void shutdown() {
+        for (String key : new ArrayList<>(data.getKeys(false))) {
+            try {
+                Player owner = Bukkit.getPlayer(UUID.fromString(key));
+                if (owner != null) restoreTunnel(owner);
+            } catch (IllegalArgumentException ignored) { }
+        }
+        save();
+    }
+
     private boolean isWorkTarget(Block block, String selected) {
         if (block == null || block.getType().isAir()) return false;
         String n = block.getType().name();
@@ -2065,7 +2168,7 @@ public final class PetManager implements Listener {
         return best;
     }
 
-    private Block findWorkBlock(Location center, String selected, int radius) {
+    private Block findWorkBlock(Player owner, Location center, String selected, int radius) {
         World world = center.getWorld();
         Block best = null;
         double bestDistance = Double.MAX_VALUE;
@@ -2082,15 +2185,7 @@ public final class PetManager implements Listener {
                     int by = center.getBlockY() + y;
                     if (by < world.getMinHeight() || by >= world.getMaxHeight()) continue;
                     Block block = world.getBlockAt(bx, by, bz);
-                    if (!isWorkTarget(block, selected)) continue;
-
-                    boolean exposed = block.getRelative(1,0,0).isPassable()
-                        || block.getRelative(-1,0,0).isPassable()
-                        || block.getRelative(0,1,0).isPassable()
-                        || block.getRelative(0,-1,0).isPassable()
-                        || block.getRelative(0,0,1).isPassable()
-                        || block.getRelative(0,0,-1).isPassable();
-                    if (!exposed || workApproach(block, center) == null) continue;
+                    if (!isWorkTarget(block, selected) || !claims.canBuildAt(owner, block.getLocation())) continue;
 
                     double distance = block.getLocation().distanceSquared(center);
                     if (distance < bestDistance) {
@@ -2651,6 +2746,7 @@ public final class PetManager implements Listener {
         angryUntil.remove(id);
         BukkitTask task = slamTasks.remove(id);
         if (task != null) task.cancel();
+        restoreTunnel(event.getPlayer());
     }
 
     private void save() {
