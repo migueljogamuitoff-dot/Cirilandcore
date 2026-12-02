@@ -38,6 +38,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private HomeManager homeManager;
     private EnchantManager enchantManager;
     private TpaManager tpaManager;
+    private FurnaceCraftManager furnaceCraftManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -57,6 +58,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(new CirilandScoreboard(this), this);
         economyMarketKits = new EconomyMarketKits(this);
         Bukkit.getPluginManager().registerEvents(economyMarketKits, this);
+        furnaceCraftManager = new FurnaceCraftManager(this, economyMarketKits);
+        Bukkit.getPluginManager().registerEvents(furnaceCraftManager, this);
         spawnerManager = new SpawnerManager(this, economyMarketKits);
         economyMarketKits.setSpawnerManager(spawnerManager);
         Bukkit.getPluginManager().registerEvents(spawnerManager, this);
@@ -84,6 +87,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
+        if (furnaceCraftManager != null) furnaceCraftManager.shutdown();
         if (combatManager != null) combatManager.shutdown();
         if (tpaManager != null) tpaManager.shutdown();
         if (rentalManager != null) rentalManager.shutdown();
@@ -94,6 +98,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
+        if (sender instanceof Player player && furnaceCraftManager != null
+            && (name.equals("craft") || name.equals("fornalha")))
+            return furnaceCraftManager.command(player, name);
         if (sender instanceof Player player && tpaManager != null
             && java.util.Set.of("tpa","tpaccept","tpdeny","tpacancel").contains(name))
             return tpaManager.command(player, name, args);
