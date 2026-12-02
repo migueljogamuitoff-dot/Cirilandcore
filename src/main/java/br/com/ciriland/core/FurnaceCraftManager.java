@@ -125,7 +125,7 @@ public final class FurnaceCraftManager implements Listener {
         if(fuel!=null) inv.setItem(FUEL,fuel);
         // Migra a entrada e a saída do formato antigo, sem descartar nenhum item.
         ItemStack legacyInput=data.getItemStack(base+"11");
-        if(legacyInput!=null && smelt(legacyInput)!=null && inv.getItem(11)==null) inv.setItem(11,legacyInput);
+        if(legacyInput!=null && inv.getItem(11)==null) inv.setItem(11,legacyInput);
         ItemStack legacyOutput=data.getItemStack(base+"15");
         if(legacyOutput!=null && inv.getItem(14)==null) inv.setItem(14,legacyOutput);
     }
@@ -141,6 +141,10 @@ public final class FurnaceCraftManager implements Listener {
         }
         ItemStack fuel=inv.getItem(FUEL);
         data.set(base+"fuel",fuel==null||fuel.getType().isAir()?null:fuel.clone());
+        // Remove as chaves do formato antigo somente depois de migrar os itens para os novos espaços.
+        data.set(base+"11",null);
+        data.set(base+"13",null);
+        data.set(base+"15",null);
         save();
     }
     private void save(){try{data.save(file);}catch(Exception ex){plugin.getLogger().severe("Falha ao salvar fornalhas.yml: "+ex.getMessage());}}
