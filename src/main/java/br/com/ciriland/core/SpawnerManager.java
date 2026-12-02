@@ -469,6 +469,18 @@ public final class SpawnerManager implements Listener {
         int remaining=fullStackKill?0:Math.max(0,stacked-1);
         data.set("spawners."+id+".mob-uuid",null);
         data.set("spawners."+id+".pending-mob-count",remaining);
+        // O próximo golem reaparece exatamente onde o anterior foi derrotado.
+        if(remaining>0){
+            data.set("spawners."+id+".respawn-world",at.getWorld().getName());
+            data.set("spawners."+id+".respawn-x",at.getX());
+            data.set("spawners."+id+".respawn-y",at.getY());
+            data.set("spawners."+id+".respawn-z",at.getZ());
+        }else{
+            data.set("spawners."+id+".respawn-world",null);
+            data.set("spawners."+id+".respawn-x",null);
+            data.set("spawners."+id+".respawn-y",null);
+            data.set("spawners."+id+".respawn-z",null);
+        }
         data.set("spawners."+id+".next-spawn-at",System.currentTimeMillis()+3000L);
         data.set("spawners."+id+".stack-next-increase-at",0L);
         if(!data.getBoolean("spawners."+id+".drop-ground",false)){
@@ -722,7 +734,20 @@ public final class SpawnerManager implements Listener {
             }
 
             if(now<nextSpawnAt)continue;
-            Location spawn=findSpawnLocation(at,entityType);
+            Location spawn=null;
+            if(pending>0){
+                String respawnWorld=data.getString("spawners."+id+".respawn-world","");
+                World savedWorld=Bukkit.getWorld(respawnWorld);
+                if(savedWorld!=null){
+                    Location saved=new Location(savedWorld,
+                        data.getDouble("spawners."+id+".respawn-x"),
+                        data.getDouble("spawners."+id+".respawn-y"),
+                        data.getDouble("spawners."+id+".respawn-z"));
+                    if(savedWorld.isChunkLoaded(saved.getBlockX()>>4,saved.getBlockZ()>>4))
+                        spawn=saved;
+                }
+            }
+            if(spawn==null)spawn=findSpawnLocation(at,entityType);
             if(spawn==null){
                 if(blockedSpawnWarnings.add(id))
                     plugin.getLogger().warning("Spawner "+id+" sem espaço válido para "+entityType+". Abra uma plataforma sólida de 2x2 com 3 blocos livres acima para o Iron Golem.");
@@ -742,6 +767,10 @@ public final class SpawnerManager implements Listener {
             if(entity instanceof LivingEntity living && entity.isValid() && !entity.isDead()){
                 blockedSpawnWarnings.remove(id);
                 tagMob(living,id,stackAmount);
+                data.set("spawners."+id+".respawn-world",null);
+                data.set("spawners."+id+".respawn-x",null);
+                data.set("spawners."+id+".respawn-y",null);
+                data.set("spawners."+id+".respawn-z",null);
                 data.set("spawners."+id+".next-spawn-at",now+3000L);
                 data.set("spawners."+id+".stack-next-increase-at",now+3000L);
                 if(living instanceof IronGolem golem){

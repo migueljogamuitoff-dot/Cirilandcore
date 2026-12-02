@@ -88,7 +88,7 @@ public final class RentalManager implements Listener {
         if (args.length == 0) { openMain(player); return true; }
         String sub = args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
-            case "item", "anunciar" -> listHeldItem(player, args);
+            case "vender", "item", "anunciar" -> listHeldItem(player, args);
             case "terreno", "casa" -> listProperty(player, args);
             case "meus" -> openMine(player);
             case "prazo" -> showRentalDeadlines(player);
@@ -110,7 +110,7 @@ public final class RentalManager implements Listener {
     }
 
     private void listHeldItem(Player player, String[] args) {
-        if (args.length < 2) { player.sendMessage(msg("&cUse /aluguel item <preçoPorHora>.")); return; }
+        if (args.length < 2) { player.sendMessage(msg("&cSegure o item e use /aluguel vender <valor>.")); return; }
         ItemStack hand = player.getInventory().getItemInMainHand();
         boolean bagItem = plugin.getBagManager() != null && plugin.getBagManager().isOwnedBagToken(hand, player);
         if (hand == null || hand.getType().isAir() || isRentalItem(hand)
