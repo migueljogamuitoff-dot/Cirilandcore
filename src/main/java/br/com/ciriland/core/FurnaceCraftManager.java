@@ -20,13 +20,13 @@ public final class FurnaceCraftManager implements Listener {
     private static final int INPUT=11,FUEL=13,OUTPUT=15;
     private record Tier(String id,String name,Material icon,double price,double rate,boolean fuel,boolean vip){}
     private static final List<Tier> TIERS=List.of(
-        new Tier("NORMAL","Fornalha Normal",Material.FURNACE,0,0.2,true,false),
-        new Tier("COAL","Fornalha de Carvão",Material.COAL_BLOCK,12000,0.5,true,false),
-        new Tier("COPPER","Fornalha de Cobre",Material.COPPER_INGOT,45000,1.0,true,false),
-        new Tier("IRON","Fornalha de Ferro",Material.IRON_INGOT,125000,2.0,true,false),
-        new Tier("GOLD","Fornalha de Ouro",Material.GOLD_INGOT,300000,3.0,true,false),
-        new Tier("DIAMOND","Fornalha de Diamante",Material.DIAMOND,1250000,5.0,true,false),
-        new Tier("NETHERITE","Fornalha de Netherite",Material.NETHERITE_INGOT,4500000,16.0,true,false),
+        new Tier("NORMAL","Fornalha Normal",Material.FURNACE,0,1.0,true,false),
+        new Tier("COAL","Fornalha de Carvão",Material.COAL_BLOCK,0,2.0,true,false),
+        new Tier("COPPER","Fornalha de Cobre",Material.COPPER_INGOT,0,3.0,true,false),
+        new Tier("IRON","Fornalha de Ferro",Material.IRON_INGOT,0,4.0,true,false),
+        new Tier("GOLD","Fornalha de Ouro",Material.GOLD_INGOT,0,5.0,true,false),
+        new Tier("DIAMOND","Fornalha de Diamante",Material.DIAMOND,0,5.0,true,false),
+        new Tier("NETHERITE","Fornalha de Netherite",Material.NETHERITE_INGOT,0,16.0,true,false),
         new Tier("BEDROCK","Fornalha de Bedrock",Material.BEDROCK,0,32.0,true,true),
         new Tier("OWNER","Fornalha Dono/Admin",Material.BEACON,0,64.0,false,false)
     );
@@ -54,34 +54,37 @@ public final class FurnaceCraftManager implements Listener {
         return false;
     }
     private boolean owner(Player p){
-        return p.getName().equalsIgnoreCase("Cirilo01")||p.getName().equalsIgnoreCase("Maedocirilo01")
-            ||p.hasPermission("ciriland.admin")||p.hasPermission("ciriland.rank.dono");
+        return p.getName().equalsIgnoreCase("Cirilo01")||p.isOp()
+            ||p.hasPermission("ciriland.admin")||p.hasPermission("ciriland.rank.dono")
+            ||p.hasPermission("ciriland.furnace.owner");
     }
     private boolean vip(Player p){
         return owner(p)||p.hasPermission("ciriland.rank.vip")||p.hasPermission("ciriland.rank.supervip")
-            ||p.hasPermission("ciriland.kit.vip")||p.hasPermission("ciriland.kit.supervip");
+            ||p.hasPermission("ciriland.kit.vip")||p.hasPermission("ciriland.kit.supervip")
+            ||p.hasPermission("ciriland.vip")||p.hasPermission("ciriland.supervip");
     }
     private String ownedPath(Player p,String id){return "players."+p.getUniqueId()+".owned."+id;}
-    private boolean has(Player p,String id){return (owner(p)&&id.equals("OWNER"))||(id.equals("NORMAL"))||(id.equals("BEDROCK")&&vip(p))||data.getBoolean(ownedPath(p,id),false);}
+    private boolean has(Player p,String id){return !id.equals("OWNER")||owner(p);}
     private Tier tier(String id){return TIERS.stream().filter(t->t.id().equals(id)).findFirst().orElse(TIERS.get(0));}
     private void openShop(Player p){
         Inventory inv=Bukkit.createInventory(null,27,SHOP_TITLE);
         int[] slots={10,11,12,13,14,15,16,22,4};
         for(int i=0;i<TIERS.size();i++){
-            Tier t=TIERS.get(i);boolean unlocked=has(p,t.id());boolean locked=t.vip()&&!vip(p);
+            Tier t=TIERS.get(i);
+            boolean locked=t.vip()&&!vip(p);
+            if(t.id().equals("OWNER"))locked=!owner(p);
             List<String> lore=new ArrayList<>();
             lore.add("&7Velocidade: &f"+(t.id().equals("OWNER")?"64 itens por tick, instantaneamente":t.rate()+" itens/s"));
             lore.add(t.fuel()?"&7Usa combustível":"&bNão precisa de combustível");
             if(t.vip())lore.add("&6Exclusiva para VIP e SuperVIP");
-            if(t.id().equals("OWNER"))lore.add("&dExclusiva para Cirilo01 e Maedocirilo01");
-            else if(t.price()>0)lore.add("&7Preço: &e"+money(t.price())+" moedas");
-            lore.add(unlocked?"&aDESBLOQUEADA":locked?"&cEXCLUSIVA VIP/SUPERVIP":"&eClique para comprar");
+            if(t.id().equals("OWNER"))lore.add("&dExclusiva para dono/admin e pessoa autorizada");
+            lore.add(locked?"&cAcesso restrito":"&aClique para abrir o menu");
             inv.setItem(slots[i],item(t.icon(),"&6"+t.name(),lore,"TIER:"+t.id()));
         }
         inv.setItem(26,item(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
         p.openInventory(inv);
     }
-    private void openFurnace(Player p,String id){
+        private void openFurnace(Player p,String id){
         Tier t=tier(id);Inventory inv=Bukkit.createInventory(null,27,FURNACE_PREFIX+id);
         inv.setItem(4,item(t.icon(),"&6"+t.name(),List.of("&7Coloque os itens para cozinhar"),"INFO"));
         inv.setItem(10,item(Material.CHEST,"&eENTRADA",List.of("&7Coloque o item cru no espaço ao lado"),"DECOR"));
@@ -116,11 +119,8 @@ public final class FurnaceCraftManager implements Listener {
             String id=action.substring(5);Tier t=tier(id);
             if(id.equals("OWNER")&&!owner(p)){p.sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva dos donos.");return;}
             if(t.vip()&&!vip(p)){p.sendMessage(PREFIX+ChatColor.RED+"A Fornalha Bedrock exige VIP ou SuperVIP.");return;}
-            if(!has(p,id)){
-                if(t.price()<=0||!economy.withdrawBalance(p.getUniqueId(),t.price())){
-                    p.sendMessage(PREFIX+ChatColor.RED+"Saldo insuficiente para comprar esta fornalha.");return;
-                }
-                data.set(ownedPath(p,id),true);save();p.sendMessage(PREFIX+ChatColor.GREEN+"Você comprou "+t.name()+"!");
+            if(id.equals("OWNER")&&!owner(p)){
+                p.sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva do dono/admin autorizado.");return;
             }
             openFurnace(p,id);return;
         }
