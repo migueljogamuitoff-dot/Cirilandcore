@@ -1334,7 +1334,7 @@ public final class EconomyMarketKits implements Listener {
                 sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber a tag."));
                 return;
             }
-            boolean granted = requestedTag.equals("AJUDANTE") || requestedTag.equals("MOD")
+            boolean granted = requestedTag.equals("AJUDANTE") || requestedTag.equals("MOD") || requestedTag.equals("PROMOTOR")
                 ? plugin.getProgressionManager().grantStaffTag(target, requestedTag)
                 : plugin.getProgressionManager().grantTag(target, requestedTag);
             if (!granted) {
