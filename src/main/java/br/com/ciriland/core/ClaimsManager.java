@@ -607,8 +607,8 @@ public final class ClaimsManager implements Listener {
     }
 
     public boolean canBuildAt(Player p, Location l) {
-        if (workOrders != null && workOrders.isContractor(p)) return workOrders.canWorkAt(p, l);
         if (hasFullClaimAccess(p)) return true;
+        if (workOrders != null && workOrders.isContractor(p)) return workOrders.canWorkAt(p, l);
         String id=findClaim(l);
         if (id==null) return true;
         String uuid=p.getUniqueId().toString();
