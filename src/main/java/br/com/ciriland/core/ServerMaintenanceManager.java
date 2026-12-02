@@ -21,6 +21,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockFadeEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -75,6 +76,16 @@ public final class ServerMaintenanceManager implements Listener {
         remember(block);
     }
 
+    // Registra folhas naturais antes de desaparecerem por decaimento após a queda dos troncos.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onNaturalLeafDecay(BlockFadeEvent event) {
+        Block block = event.getBlock();
+        if (isRepairWorld(block.getWorld()) && !isInsideClaim(block)
+            && block.getType().name().endsWith("_LEAVES")) {
+            remember(block);
+        }
+    }
+
     // Registra os blocos que creepers e outras explosões vão destruir fora dos terrenos.
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onEntityExplosion(EntityExplodeEvent event) {
@@ -104,9 +115,12 @@ public final class ServerMaintenanceManager implements Listener {
 
     private boolean isNaturalTerrainBlock(Material material) {
         String name = material.name();
-        if (!material.isBlock() || !material.isSolid()) return false;
+        if (!material.isBlock()) return false;
+        // Folhas são blocos não sólidos; precisam ser aceitas explicitamente.
+        if (name.endsWith("_LEAVES")) return true;
+        if (!material.isSolid()) return false;
         return name.endsWith("_LOG") || name.endsWith("_WOOD") || name.endsWith("_STEM")
-            || name.endsWith("_HYPHAE") || name.endsWith("_LEAVES")
+            || name.endsWith("_HYPHAE")
             || name.equals("STONE") || name.equals("DEEPSLATE") || name.equals("GRANITE")
             || name.equals("DIORITE") || name.equals("ANDESITE") || name.equals("TUFF")
             || name.equals("CALCITE") || name.equals("DRIPSTONE_BLOCK") || name.equals("BASALT")
