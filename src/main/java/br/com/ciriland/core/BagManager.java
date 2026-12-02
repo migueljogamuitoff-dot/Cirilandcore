@@ -10,6 +10,11 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.Chest;
+import org.bukkit.inventory.BlockInventoryHolder;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
@@ -37,7 +42,9 @@ public final class BagManager implements Listener {
     private final YamlConfiguration data;
     private final NamespacedKey bagKey;
     private final NamespacedKey ownerKey;
+    private final NamespacedKey rentalBagKey;
     private final Map<UUID, Integer> pageByPlayer = new java.util.HashMap<>();
+    private final java.util.Set<UUID> guidedPlayers = new java.util.HashSet<>();
 
     private static final int[] CAPACITIES = {1, 5, 10, 15, 20};
     private static final long[] PRICES = {2_000_000L, 22_000_000L, 48_000_000L, 74_000_000L, 100_000_000L};
@@ -49,6 +56,13 @@ public final class BagManager implements Listener {
         this.data = YamlConfiguration.loadConfiguration(file);
         this.bagKey = new NamespacedKey(plugin, "player_bag");
         this.ownerKey = new NamespacedKey(plugin, "player_bag_owner");
+        this.rentalBagKey = new NamespacedKey(plugin, "rental_bag_id");
+        Bukkit.getScheduler().runTaskTimer(plugin, this::updateDeliveryGuides, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                if (!loadPending(online.getUniqueId()).isEmpty()) tryDeliverPending(online);
+            }
+        }, 1200L, 1200L);
     }
 
     public void openShopMenu(Player player) {
@@ -111,8 +125,11 @@ public final class BagManager implements Listener {
             player.sendMessage(prefix() + color("&cNão foi possível cobrar o valor. Compra cancelada."));
             return;
         }
+        data.set(base + ".bag-disabled", false);
+        data.set(base + ".bag-token-issued", false);
         giveBagToken(player);
         player.sendMessage(prefix() + color("&aBag desbloqueada com capacidade de &f" + capacity + " baús&a!"));
+        sendBagCommands(player);
         openShopMenu(player);
     }
 
@@ -146,6 +163,7 @@ public final class BagManager implements Listener {
 
     private void giveBagToken(Player player) {
         String issuedPath = base(player.getUniqueId()) + ".bag-token-issued";
+        if (data.getBoolean(base(player.getUniqueId()) + ".bag-disabled", false)) return;
         if (hasBagToken(player)) {
             data.set(issuedPath, true);
             save();
@@ -172,7 +190,7 @@ public final class BagManager implements Listener {
         save();
     }
 
-    private boolean isBagToken(ItemStack item) {
+    public boolean isBagToken(ItemStack item) {
         if (item == null || item.getType() != Material.CHEST || !item.hasItemMeta()) return false;
         return item.getItemMeta().getPersistentDataContainer().has(bagKey, PersistentDataType.BYTE);
     }
@@ -183,7 +201,65 @@ public final class BagManager implements Listener {
         return player.getUniqueId().toString().equals(owner);
     }
 
+    private String rentalId(Player player) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (!isOwnedBagToken(item, player)) continue;
+            String id = item.getItemMeta().getPersistentDataContainer().get(rentalBagKey, PersistentDataType.STRING);
+            if (id != null && !id.isBlank()) return id;
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (isOwnedBagToken(offhand, player))
+            return offhand.getItemMeta().getPersistentDataContainer().get(rentalBagKey, PersistentDataType.STRING);
+        return null;
+    }
+
+    private String storagePath(Player player) {
+        String rental = rentalId(player);
+        return rental == null ? base(player.getUniqueId()) : "rentals." + rental;
+    }
+
+    /** Prepara a Bag alugada para armazenar separadamente os drops do locatário. */
+    public void prepareRentalBag(ItemStack item, String rental, UUID owner, UUID renter) {
+        if (!isBagToken(item) || rental == null || owner == null || renter == null) return;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return;
+        meta.getPersistentDataContainer().set(ownerKey, PersistentDataType.STRING, renter.toString());
+        meta.getPersistentDataContainer().set(rentalBagKey, PersistentDataType.STRING, rental);
+        item.setItemMeta(meta);
+        int capacity = data.getInt(base(owner) + ".capacity", 1);
+        data.set("rentals." + rental + ".capacity", capacity < 0 ? -1 : Math.max(1, capacity));
+        data.set("rentals." + rental + ".renter", renter.toString());
+        data.set("rentals." + rental + ".owner", owner.toString());
+        save();
+    }
+
+    /** Move a Bag alugada encerrada para a fila de entrega persistente do locatário. */
+    public void finishBagRental(String rental, UUID renter) {
+        if (rental == null || renter == null) return;
+        String path = "rentals." + rental;
+        List<ItemStack> collected = loadItemsAt(path + ".items");
+        if (!collected.isEmpty()) {
+            String queue = "pending-deliveries." + renter + ".items";
+            List<ItemStack> pending = loadItemsAt(queue);
+            for (ItemStack item : collected) pending.add(item.clone());
+            data.set(queue, pending);
+        }
+        data.set(path, null);
+        save();
+        Player online = Bukkit.getPlayer(renter);
+        if (online != null) tryDeliverPending(online);
+    }
+
+    private void sendBagCommands(Player player) {
+        player.sendMessage(prefix() + color("&6&lCONFIGURAÇÕES DA BAG"));
+        player.sendMessage(color("&e/bag off &7- guarda/remove a Bag do inventário e pausa a coleta."));
+        player.sendMessage(color("&e/bag on &7- coloca a Bag no inventário e reativa a coleta."));
+        player.sendMessage(color("&e/bag particle off &7- esconde a trilha até os baús de entrega."));
+        player.sendMessage(color("&e/bag particle on &7- mostra novamente a trilha de partículas."));
+    }
+
     private boolean hasBagToken(Player player) {
+        if (data.getBoolean(base(player.getUniqueId()) + ".bag-disabled", false)) return false;
         for (ItemStack item : player.getInventory().getContents()) {
             if (isOwnedBagToken(item, player)) return true;
         }
@@ -205,6 +281,8 @@ public final class BagManager implements Listener {
     }
 
     private int effectiveCapacity(Player player) {
+        String rental = rentalId(player);
+        if (rental != null) return Math.max(1, data.getInt("rentals." + rental + ".capacity", 1));
         int stored = data.getInt(base(player.getUniqueId()) + ".capacity", 0);
         if (stored < 0) return -1;
         String role = plugin.getProgressionManager() == null ? "" : plugin.getProgressionManager().staffRole(player);
@@ -232,6 +310,7 @@ public final class BagManager implements Listener {
                 giveBagToken(player);
             }
         }
+        tryDeliverPending(player);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -259,8 +338,9 @@ public final class BagManager implements Listener {
         if (!hasBagToken(player) || effectiveCapacity(player) == 0) return;
         if (plugin.getClaimsManager() != null
             && !plugin.getClaimsManager().canEarnProgressAt(player, event.getBlock().getLocation())) return;
+        String storage = storagePath(player);
         String category = categoryFor(event.getBlockState().getType());
-        List<ItemStack> stored = loadItems(player.getUniqueId());
+        List<ItemStack> stored = loadItemsAt(storage + ".items");
         int limit = capacitySlots(player);
         for (var iterator = event.getItems().iterator(); iterator.hasNext();) {
             Item drop = iterator.next();
@@ -268,7 +348,7 @@ public final class BagManager implements Listener {
             ItemStack leftover = insert(stored, before, limit);
             int moved = before.getAmount() - (leftover == null ? 0 : leftover.getAmount());
             if (moved > 0) {
-                addCollected(player.getUniqueId(), category, moved);
+                addCollected(storage, category, moved);
                 if (leftover == null) {
                     drop.remove();
                     iterator.remove();
@@ -277,7 +357,7 @@ public final class BagManager implements Listener {
                 }
             }
         }
-        saveItems(player.getUniqueId(), stored);
+        saveItemsAt(storage + ".items", stored);
     }
 
     @EventHandler
@@ -285,7 +365,8 @@ public final class BagManager implements Listener {
         if (event.getEntity() instanceof Player) return;
         Player killer = event.getEntity().getKiller();
         if (killer == null || !hasBagToken(killer) || effectiveCapacity(killer) == 0) return;
-        List<ItemStack> stored = loadItems(killer.getUniqueId());
+        String storage = storagePath(killer);
+        List<ItemStack> stored = loadItemsAt(storage + ".items");
         int limit = capacitySlots(killer);
         List<ItemStack> drops = event.getDrops();
         for (var iterator = drops.listIterator(); iterator.hasNext();) {
@@ -293,12 +374,12 @@ public final class BagManager implements Listener {
             ItemStack leftover = insert(stored, before, limit);
             int moved = before.getAmount() - (leftover == null ? 0 : leftover.getAmount());
             if (moved > 0) {
-                addCollected(killer.getUniqueId(), "MOBS", moved);
+                addCollected(storage, "MOBS", moved);
                 if (leftover == null) iterator.remove();
                 else iterator.set(leftover);
             }
         }
-        saveItems(killer.getUniqueId(), stored);
+        saveItemsAt(storage + ".items", stored);
     }
 
     private String categoryFor(Material material) {
@@ -341,26 +422,263 @@ public final class BagManager implements Listener {
         return remaining.getAmount() <= 0 ? null : remaining;
     }
 
-    private List<ItemStack> loadItems(UUID id) {
+    private List<ItemStack> loadItemsAt(String path) {
         List<ItemStack> result = new ArrayList<>();
-        for (Object value : data.getList(base(id) + ".items", List.of())) {
+        for (Object value : data.getList(path, List.of())) {
             if (value instanceof ItemStack item && !item.getType().isAir()) result.add(item.clone());
         }
         return result;
     }
 
-    private void saveItems(UUID id, List<ItemStack> items) {
-        data.set(base(id) + ".items", items);
+    private void saveItemsAt(String path, List<ItemStack> items) {
+        data.set(path, items);
         save();
     }
 
-    private void addCollected(UUID id, String category, int amount) {
-        String path = base(id) + ".collected." + category;
+    private void addCollected(String storage, String category, int amount) {
+        String path = storage + ".collected." + category;
         data.set(path, data.getLong(path, 0L) + amount);
     }
 
+    /** Comandos de ativação da Bag e das partículas de localização. */
+    public boolean command(Player player, String[] args) {
+        String base = base(player.getUniqueId());
+        if (args.length == 0) { sendBagCommands(player); return true; }
+        if (args[0].equalsIgnoreCase("off")) {
+            data.set(base + ".bag-disabled", true);
+            removeOwnBagToken(player);
+            save();
+            player.closeInventory();
+            player.sendMessage(prefix() + color("&eSua Bag foi guardada e a coleta automática foi pausada. Use &f/bag on &epara reativar."));
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("on")) {
+            data.set(base + ".bag-disabled", false);
+            data.set(base + ".bag-token-issued", false);
+            save();
+            giveBagToken(player);
+            player.sendMessage(prefix() + color("&aSua Bag foi ativada novamente."));
+            sendBagCommands(player);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("particle") && args.length >= 2) {
+            if (args[1].equalsIgnoreCase("off")) {
+                data.set(base + ".particle-enabled", false);
+                save();
+                player.sendMessage(prefix() + color("&eTrilha de partículas da Bag desativada."));
+                return true;
+            }
+            if (args[1].equalsIgnoreCase("on")) {
+                data.set(base + ".particle-enabled", true);
+                save();
+                player.sendMessage(prefix() + color("&aTrilha de partículas da Bag ativada."));
+                return true;
+            }
+        }
+        sendBagCommands(player);
+        return true;
+    }
+
+    private void removeOwnBagToken(Player player) {
+        for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+            ItemStack item = player.getInventory().getItem(slot);
+            if (!isOwnedBagToken(item, player)) continue;
+            if (item.getItemMeta().getPersistentDataContainer().has(rentalBagKey, PersistentDataType.STRING)) continue;
+            player.getInventory().setItem(slot, null);
+        }
+        ItemStack offhand = player.getInventory().getItemInOffHand();
+        if (isOwnedBagToken(offhand, player)
+            && !offhand.getItemMeta().getPersistentDataContainer().has(rentalBagKey, PersistentDataType.STRING))
+            player.getInventory().setItemInOffHand(null);
+    }
+
+    private List<ItemStack> loadPending(UUID owner) {
+        return loadItemsAt("pending-deliveries." + owner + ".items");
+    }
+
+    /** Procura baús existentes e, se necessário, coloca novos baús livres no centro do terreno do jogador. */
+    private void tryDeliverPending(Player player) {
+        UUID owner = player.getUniqueId();
+        String queuePath = "pending-deliveries." + owner + ".items";
+        List<ItemStack> pending = loadPending(owner);
+        if (pending.isEmpty()) return;
+        ClaimsManager claims = plugin.getClaimsManager();
+        Location center = claims == null ? null : claims.getOwnedClaimCenter(owner);
+        if (center == null || center.getWorld() == null) {
+            if (!data.getBoolean("pending-deliveries." + owner + ".notice", false)) {
+                player.sendMessage(prefix() + color("&eSua entrega está guardada com segurança. Crie um terreno para o sistema colocar os baús de entrega."));
+                data.set("pending-deliveries." + owner + ".notice", true);
+                save();
+            }
+            return;
+        }
+
+        center.getWorld().getChunkAt(center.getBlockX() >> 4, center.getBlockZ() >> 4);
+        List<ItemStack> remaining = new ArrayList<>();
+        for (ItemStack item : pending) remaining.add(item.clone());
+
+        // Primeiro usa os baús existentes do próprio terreno.
+        for (Location chestLocation : claims.getOwnedClaimChestLocations(owner)) {
+            if (remaining.isEmpty()) break;
+            Block block = chestLocation.getBlock();
+            if (!(block.getState() instanceof Chest chest)) continue;
+            Inventory inventory = chest.getBlockInventory();
+            List<ItemStack> next = new ArrayList<>();
+            for (ItemStack item : remaining) next.addAll(inventory.addItem(item.clone()).values());
+            remaining = next;
+        }
+
+        // O que não couber recebe baús novos, sem substituir blocos ou construções.
+        int created = 0;
+        while (!remaining.isEmpty()) {
+            Location spot = findFreeDeliverySpot(owner);
+            if (spot == null) break;
+            Block block = spot.getBlock();
+            if (!block.getType().isAir()) break;
+            block.setType(Material.CHEST, false); // bypass controlado: só dentro da claim do próprio dono
+            if (!(block.getState() instanceof Chest chest)) {
+                block.setType(Material.AIR, false);
+                break;
+            }
+            Inventory inventory = chest.getBlockInventory();
+            List<ItemStack> next = new ArrayList<>();
+            for (ItemStack item : remaining) next.addAll(inventory.addItem(item.clone()).values());
+            int beforeAmount = remaining.stream().mapToInt(ItemStack::getAmount).sum();
+            int afterAmount = next.stream().mapToInt(ItemStack::getAmount).sum();
+            if (afterAmount >= beforeAmount) {
+                block.setType(Material.AIR, false);
+                break;
+            }
+            trackDeliveryChest(owner, spot);
+            created++;
+            remaining = next;
+            spot.getWorld().save();
+        }
+
+        data.set(queuePath, remaining.isEmpty() ? null : remaining);
+        data.set("pending-deliveries." + owner + ".notice", false);
+        save();
+        if (remaining.isEmpty()) {
+            if (created > 0) {
+                player.sendMessage(prefix() + color("&aEntrega concluída: &f" + created + " baú(s) novo(s) &aforam colocados no centro do seu terreno."));
+                player.sendMessage(prefix() + color("&eEntre no terreno e siga a trilha de partículas. Use &f/bag particle off &epara ocultá-la."));
+            } else {
+                player.sendMessage(prefix() + color("&aSeus itens foram entregues nos baús que você já possui no terreno."));
+            }
+        } else {
+            player.sendMessage(prefix() + color("&eParte da entrega continua guardada. Não havia espaço seguro suficiente; o sistema tentará novamente sem perder os itens."));
+        }
+    }
+
+    private Location findFreeDeliverySpot(UUID owner) {
+        ClaimsManager claims = plugin.getClaimsManager();
+        Location center = claims == null ? null : claims.getOwnedClaimCenter(owner);
+        if (center == null || center.getWorld() == null) return null;
+        World world = center.getWorld();
+        int cx = center.getBlockX(), cz = center.getBlockZ();
+        for (int radius = 0; radius <= 32; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int side : new int[]{-1, 1}) {
+                    int dz = radius * side;
+                    Location found = deliverySpotAt(owner, world, cx + dx, cz + dz);
+                    if (found != null) return found;
+                }
+            }
+            for (int dz = -radius + 1; dz < radius; dz++) {
+                for (int side : new int[]{-1, 1}) {
+                    int dx = radius * side;
+                    Location found = deliverySpotAt(owner, world, cx + dx, cz + dz);
+                    if (found != null) return found;
+                }
+            }
+            if (radius == 0) {
+                Location found = deliverySpotAt(owner, world, cx, cz);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private Location deliverySpotAt(UUID owner, World world, int x, int z) {
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return null;
+        int y = world.getHighestBlockYAt(x, z) + 1;
+        if (y <= world.getMinHeight() || y + 1 >= world.getMaxHeight()) return null;
+        Location location = new Location(world, x, y, z);
+        ClaimsManager claims = plugin.getClaimsManager();
+        if (claims == null || !claims.isOwnedClaimLocation(owner, location)) return null;
+        Block floor = world.getBlockAt(x, y - 1, z);
+        Block place = world.getBlockAt(x, y, z);
+        Block above = world.getBlockAt(x, y + 1, z);
+        if (!floor.getType().isSolid() || floor.isLiquid() || !place.getType().isAir() || !above.getType().isAir()) return null;
+        return location;
+    }
+
+    private void trackDeliveryChest(UUID owner, Location location) {
+        List<String> tracked = new ArrayList<>(data.getStringList("delivery-chests." + owner));
+        String key = location.getWorld().getName() + "|" + location.getBlockX() + "|" + location.getBlockY() + "|" + location.getBlockZ();
+        if (!tracked.contains(key)) tracked.add(key);
+        data.set("delivery-chests." + owner, tracked);
+        save();
+    }
+
+    private List<Location> deliveryChestLocations(UUID owner) {
+        List<String> tracked = new ArrayList<>(data.getStringList("delivery-chests." + owner));
+        List<String> valid = new ArrayList<>();
+        List<Location> result = new ArrayList<>();
+        for (String key : tracked) {
+            String[] parts = key.split("\\|", 4);
+            if (parts.length != 4) continue;
+            World world = Bukkit.getWorld(parts[0]);
+            if (world == null) continue;
+            try {
+                Location loc = new Location(world, Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+                if (!world.isChunkLoaded(loc.getBlockX() >> 4, loc.getBlockZ() >> 4)) { valid.add(key); continue; }
+                if (!(loc.getBlock().getState() instanceof Chest chest)) continue;
+                if (chest.getBlockInventory().isEmpty()) continue;
+                valid.add(key);
+                result.add(loc);
+            } catch (NumberFormatException ignored) { }
+        }
+        if (!valid.equals(tracked)) { data.set("delivery-chests." + owner, valid); save(); }
+        return result;
+    }
+
+    private void updateDeliveryGuides() {
+        ClaimsManager claims = plugin.getClaimsManager();
+        if (claims == null) return;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            UUID id = player.getUniqueId();
+            if (!claims.isOwnedClaimLocation(id, player.getLocation())) {
+                guidedPlayers.remove(id);
+                continue;
+            }
+            List<Location> targets = deliveryChestLocations(id);
+            if (targets.isEmpty()) { guidedPlayers.remove(id); continue; }
+            if (guidedPlayers.add(id)) {
+                player.sendMessage(prefix() + color("&6Você tem itens em baús de entrega neste terreno. Siga as partículas até eles."));
+                player.sendMessage(color("&e/bag particle off &7para ocultar a trilha; &e/bag particle on &7para mostrar novamente."));
+                player.sendMessage(color("&e/bag off &7guarda sua Bag; &e/bag on &7ativa novamente."));
+            }
+            if (!data.getBoolean(base(id) + ".particle-enabled", true)) continue;
+            Location from = player.getLocation().clone().add(0, 0.8, 0);
+            for (Location target : targets) {
+                Location to = target.clone().add(0.5, 0.8, 0.5);
+                double distance = from.distance(to);
+                int steps = Math.max(2, Math.min(36, (int) (distance * 1.5)));
+                for (int step = 1; step <= steps; step++) {
+                    double t = step / (double) steps;
+                    Location point = from.clone().add(
+                        (to.getX() - from.getX()) * t,
+                        (to.getY() - from.getY()) * t,
+                        (to.getZ() - from.getZ()) * t);
+                    player.spawnParticle(Particle.END_ROD, point, 1, 0, 0, 0, 0);
+                }
+            }
+        }
+    }
+
     private void openStorage(Player player, int requestedPage) {
-        List<ItemStack> items = loadItems(player.getUniqueId());
+        List<ItemStack> items = loadItemsAt(storagePath(player) + ".items");
         int maxPage = Math.max(0, (items.size() - 1) / 45);
         int page = Math.max(0, Math.min(requestedPage, maxPage));
         pageByPlayer.put(player.getUniqueId(), page);
@@ -389,10 +707,7 @@ public final class BagManager implements Listener {
         int slot = event.getRawSlot();
         if (slot < 0 || slot >= event.getView().getTopInventory().getSize()) return;
         if (title.equals(SHOP_TITLE)) {
-            if (slot == 26) {
-                player.closeInventory();
-                return;
-            }
+            if (slot == 26) { player.closeInventory(); return; }
             ItemStack clicked = event.getCurrentItem();
             if (clicked == null || !clicked.hasItemMeta() || clicked.getItemMeta().getLore() == null) return;
             for (String line : clicked.getItemMeta().getLore()) {
@@ -409,16 +724,14 @@ public final class BagManager implements Listener {
         if (slot == 53) { openStorage(player, page + 1); return; }
         if (slot >= 45) return;
         int index = page * 45 + slot;
-        List<ItemStack> items = loadItems(player.getUniqueId());
+        String storage = storagePath(player);
+        List<ItemStack> items = loadItemsAt(storage + ".items");
         if (index >= items.size()) return;
         ItemStack stored = items.get(index);
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(stored.clone());
-        if (leftovers.isEmpty()) {
-            items.remove(index);
-        } else {
-            items.set(index, leftovers.values().iterator().next());
-        }
-        saveItems(player.getUniqueId(), items);
+        if (leftovers.isEmpty()) items.remove(index);
+        else items.set(index, leftovers.values().iterator().next());
+        saveItemsAt(storage + ".items", items);
         openStorage(player, page);
     }
 

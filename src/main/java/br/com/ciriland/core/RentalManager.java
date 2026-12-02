@@ -112,10 +112,11 @@ public final class RentalManager implements Listener {
     private void listHeldItem(Player player, String[] args) {
         if (args.length < 2) { player.sendMessage(msg("&cUse /aluguel item <preçoPorHora>.")); return; }
         ItemStack hand = player.getInventory().getItemInMainHand();
+        boolean bagItem = plugin.getBagManager() != null && plugin.getBagManager().isBagToken(hand);
         if (hand == null || hand.getType().isAir() || isRentalItem(hand)
             || !isRentableItem(hand.getType())
-            || (hand.hasItemMeta() && !hand.getItemMeta().getPersistentDataContainer().getKeys().isEmpty())) {
-            player.sendMessage(msg("&cAlugue somente ferramentas, armas, armaduras e equipamentos duráveis sem marcas especiais."));
+            || (!bagItem && hand.hasItemMeta() && !hand.getItemMeta().getPersistentDataContainer().getKeys().isEmpty())) {
+            player.sendMessage(msg("&cAlugue somente ferramentas, armas, armaduras, equipamentos duráveis e Bags pessoais."));
             return;
         }
         double rate = parseRate(player, args[1]);
@@ -421,7 +422,10 @@ public final class RentalManager implements Listener {
                 renter.sendMessage(msg("&cFalha ao registrar o aluguel. O pagamento foi devolvido."));
                 return;
             }
-            Map<Integer, ItemStack> overflow = renter.getInventory().addItem(markRented(item, id));
+            ItemStack rentedCopy = item.clone();
+            if (plugin.getBagManager() != null && plugin.getBagManager().isBagToken(item))
+                plugin.getBagManager().prepareRentalBag(rentedCopy, id.toString(), owner, renter.getUniqueId());
+            Map<Integer, ItemStack> overflow = renter.getInventory().addItem(markRented(rentedCopy, id.toString()));
             for (ItemStack extra : overflow.values()) renter.getWorld().dropItemNaturally(renter.getLocation(), extra);
             renter.sendMessage(msg("&aAluguel iniciado por &f" + DURATION_LABELS[durationIndex] + "&a. ID: &f" + id.substring(0, 8) + "&a. Devolução automática ao vencer."));
             Player onlineOwner = Bukkit.getPlayer(owner);
@@ -551,8 +555,14 @@ public final class RentalManager implements Listener {
                 } else {
                     String path = "active-items." + id;
                     removePlacedRentalBlocks(id);
+                    ItemStack original = data.getItemStack(path + ".item");
+                    if (original != null && plugin.getBagManager() != null
+                        && plugin.getBagManager().isBagToken(original)
+                        && !data.getBoolean(path + ".bag-delivery-finished", false)) {
+                        plugin.getBagManager().finishBagRental(id, renter);
+                        data.set(path + ".bag-delivery-finished", true);
+                    }
                     if (!data.getBoolean(path + ".owner-returned", false)) {
-                        ItemStack original = data.getItemStack(path + ".item");
                         UUID owner;
                         try { owner = UUID.fromString(data.getString(path + ".owner", "")); }
                         catch (IllegalArgumentException ex) { owner = null; }
@@ -578,6 +588,15 @@ public final class RentalManager implements Listener {
         if (renter != null) removeRentalCopies(renter, id);
         removePlacedRentalBlocks(id);
         ItemStack original = data.getItemStack(path + ".item");
+        UUID renterId = null;
+        try { renterId = UUID.fromString(data.getString(path + ".renter", "")); }
+        catch (Exception ignored) { }
+        if (original != null && plugin.getBagManager() != null
+            && plugin.getBagManager().isBagToken(original) && renterId != null
+            && !data.getBoolean(path + ".bag-delivery-finished", false)) {
+            plugin.getBagManager().finishBagRental(id, renterId);
+            data.set(path + ".bag-delivery-finished", true);
+        }
         boolean ownerAlreadyReturned = data.getBoolean(path + ".owner-returned", false);
         UUID owner;
         try { owner = UUID.fromString(data.getString(path + ".owner")); }

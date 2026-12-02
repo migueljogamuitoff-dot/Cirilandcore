@@ -102,6 +102,10 @@ commands:
     description: Cria e gerencia clãs do servidor.
     usage: /clan [criar|convidar|aceitar|info|chat|sair]
     aliases: [clans, cla]
+  bag:
+    description: Configura sua Bag pessoal e as partículas dos baús de entrega.
+    usage: /bag <on|off|particle on|particle off>
+
   pet:
     description: Chama e gerencia seu companheiro inteligente.
     usage: /pet [loja|tipo <especie>|skin <nick>|guardar]

@@ -514,6 +514,47 @@ public final class ClaimsManager implements Listener {
         return findClaim(location) != null;
     }
 
+    /** Retorna o centro aproximado do terreno que pertence ao jogador. */
+    public Location getOwnedClaimCenter(UUID owner) {
+        if (owner == null) return null;
+        var section = data.getConfigurationSection("claims");
+        if (section == null) return null;
+        for (String id : section.getKeys(false)) {
+            String path = "claims." + id;
+            if (!owner.toString().equals(data.getString(path + ".owner"))) continue;
+            World world = Bukkit.getWorld(data.getString(path + ".world", ""));
+            if (world == null) continue;
+            int x = (data.getInt(path + ".minX") + data.getInt(path + ".maxX")) / 2;
+            int z = (data.getInt(path + ".minZ") + data.getInt(path + ".maxZ")) / 2;
+            int y = Math.max(world.getMinHeight() + 1, world.getHighestBlockYAt(x, z) + 1);
+            return new Location(world, x, y, z);
+        }
+        return null;
+    }
+
+    /** Lista os baús normais já existentes no terreno do dono, somente em chunks carregados. */
+    public List<Location> getOwnedClaimChestLocations(UUID owner) {
+        List<Location> result = new ArrayList<>();
+        if (owner == null) return result;
+        for (World world : Bukkit.getWorlds()) {
+            for (org.bukkit.Chunk chunk : world.getLoadedChunks()) {
+                for (org.bukkit.block.BlockState state : chunk.getTileEntities()) {
+                    if (!(state instanceof org.bukkit.block.Chest)) continue;
+                    Location location = state.getLocation();
+                    if (isOwnedClaimLocation(owner, location)) result.add(location.clone());
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Confirma que a posição pertence a uma claim cujo proprietário é este UUID. */
+    public boolean isOwnedClaimLocation(UUID owner, Location location) {
+        if (owner == null || location == null || location.getWorld() == null) return false;
+        String id = findClaim(location);
+        return id != null && owner.toString().equals(data.getString("claims." + id + ".owner"));
+    }
+
     private String findClaim(Location l) {
         if (l.getWorld()==null) return null;
         var section=data.getConfigurationSection("claims");

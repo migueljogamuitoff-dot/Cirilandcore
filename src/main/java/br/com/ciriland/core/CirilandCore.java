@@ -149,6 +149,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             && staffToolsManager.command(player, name, args)) return true;
         if (sender instanceof Player player && progressionManager != null
             && progressionManager.command(player, name)) return true;
+        if (sender instanceof Player player && bagManager != null && name.equals("bag"))
+            return bagManager.command(player, args);
         if (sender instanceof Player player && petManager != null && name.equals("pet"))
             return petManager.command(player, args);
         if (sender instanceof Player player && clanManager != null && name.equals("clan"))
