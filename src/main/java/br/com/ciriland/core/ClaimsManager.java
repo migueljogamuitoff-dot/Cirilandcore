@@ -1157,6 +1157,8 @@ public final class ClaimsManager implements Listener {
             "&0ACTION:VISITORS"));
         inv.setItem(38, menuItem(Material.NAME_TAG, "&fRenomear terreno",
             "&7Você poderá digitar o nome no chat", "&0ACTION:RENAME"));
+        inv.setItem(40, menuItem(Material.DEEPSLATE, "&bExpansão para Baixo",
+            "&7Aumente a proteção vertical do terreno", "&0ACTION:DEPTH_SHOP"));
         inv.setItem(42, menuItem(Material.BARRIER, "&cExcluir terreno",
             "&7Remove permanentemente esta proteção", "&0ACTION:DELETE"));
         inv.setItem(49, menuItem(Material.ARROW, "&fVoltar aos terrenos", "&0ACTION:BACK"));
@@ -1536,9 +1538,19 @@ public final class ClaimsManager implements Listener {
         if (item == null || !item.hasItemMeta()) return;
 
         if (DEPTH_SHOP_TITLE.equals(title)) {
-            String depth=itemTag(item,"DEPTH:");
-            if(depth!=null){try{purchaseDepth(player,id,Integer.parseInt(depth));}catch(NumberFormatException ignored){}return;}
-            if("BACK".equals(itemTag(item,"ACTION:"))){player.closeInventory();player.performCommand("loja");}
+            String claimId = settingsView.get(player.getUniqueId());
+            if (claimId == null || !data.contains("claims." + claimId) || !isClaimOwner(player, claimId)) {
+                player.closeInventory();
+                player.sendMessage(msg("&cNão foi possível localizar seu terreno para essa expansão."));
+                return;
+            }
+            String depth = itemTag(item, "DEPTH:");
+            if (depth != null) {
+                try { purchaseDepth(player, claimId, Integer.parseInt(depth)); }
+                catch (NumberFormatException ignored) { }
+                return;
+            }
+            if ("BACK".equals(itemTag(item, "ACTION:"))) openSettings(player, claimId);
             return;
         }
 
@@ -1625,6 +1637,7 @@ public final class ClaimsManager implements Listener {
                 case "VISITORS" -> openVisitors(player, id);
                 case "INVITE" -> openInviteMenu(player, id);
                 case "EXPANSION" -> openExpansion(player, id);
+                case "DEPTH_SHOP" -> openDepthShop(player);
                 case "RESIZE" -> beginResize(player, id);
                 case "RENAME" -> {
                     renameClaims.put(player.getUniqueId(), id);
