@@ -86,6 +86,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (petManager != null) petManager.shutdown();
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
         if (furnaceCraftManager != null) furnaceCraftManager.shutdown();
         if (combatManager != null) combatManager.shutdown();
