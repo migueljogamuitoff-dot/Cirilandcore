@@ -27,6 +27,7 @@ public final class SpawnerManager implements Listener {
     private final Map<UUID,String> opened = new HashMap<>();
     private final Map<UUID,List<ItemStack>> overflow = new HashMap<>();
     private final Map<UUID,String> pendingClose = new HashMap<>();
+    private final Set<String> blockedSpawnWarnings = new HashSet<>();
     private static final String SHOP = color("&8Loja de Spawners");
     private static final String CATEGORY_MENU = color("&8Categorias de Spawners");
     private static final String PRODUCTS_MENU = color("&8Spawners disponíveis");
@@ -248,8 +249,9 @@ public final class SpawnerManager implements Listener {
         b.getWorld().dropItemNaturally(b.getLocation(),spawnerItem(type,count));
         removeHologram(id);data.set("spawners."+id,null);save();
     }
-    @EventHandler(ignoreCancelled=true)
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=false)
     public void interact(PlayerInteractEvent e){
+        if(e.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND)return;
         if(e.getAction()!=Action.RIGHT_CLICK_BLOCK||e.getClickedBlock()==null)return;
         if(!(e.getClickedBlock().getState() instanceof CreatureSpawner sp))return;
         String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
@@ -489,39 +491,39 @@ public final class SpawnerManager implements Listener {
 
     private Location findSpawnLocation(Location spawner,EntityType type){
         World world=spawner.getWorld();
-        // Procura em uma área maior e em alguns níveis de altura: o bloco do spawner
-        // pode estar em uma sala baixa ou cercado, mas o golem precisa de espaço real.
-        int height=type==EntityType.IRON_GOLEM?3:2;
-        int baseX=spawner.getBlockX(), baseY=spawner.getBlockY(), baseZ=spawner.getBlockZ();
-        for(int radius=0;radius<=3;radius++){
+        boolean golem=type==EntityType.IRON_GOLEM;
+        int height=golem?3:2;
+        int baseX=spawner.getBlockX(),baseY=spawner.getBlockY(),baseZ=spawner.getBlockZ();
+
+        // Procura ao redor e acima/abaixo do spawner. A posição é o centro dos pés.
+        for(int radius=0;radius<=5;radius++){
             for(int dx=-radius;dx<=radius;dx++){
                 for(int dz=-radius;dz<=radius;dz++){
                     if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
                     int x=baseX+dx,z=baseZ+dz;
                     if(!world.isChunkLoaded(x>>4,z>>4))continue;
-                    for(int dy=0;dy<=2;dy++){
+                    for(int dy=-1;dy<=3;dy++){
                         int y=baseY+dy;
+                        if(y<=world.getMinHeight()||y+height>=world.getMaxHeight())continue;
                         Block floor=world.getBlockAt(x,y-1,z);
                         if(!floor.getType().isSolid()&&floor.getType()!=Material.SPAWNER)continue;
+
                         boolean clear=true;
-                        for(int h=0;h<height;h++){
-                            Block space=world.getBlockAt(x,y+h,z);
-                            if(!space.isPassable()){clear=false;break;}
-                        }
-                        if(!clear)continue;
-                        Location candidate=new Location(world,x+.5,y,z+.5);
-                        if(type==EntityType.IRON_GOLEM){
-                            // Evita nascer colado em paredes: a hitbox larga do golem
-                            // precisa de folga lateral, não apenas de ar no bloco central.
-                            boolean sides=true;
-                            for(int[] side:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){
-                                if(!world.getBlockAt(x+side[0],y,z+side[1]).isPassable()
-                                    ||!world.getBlockAt(x+side[0],y+1,z+side[1]).isPassable()){
-                                    sides=false;break;
+                        // O Golem tem hitbox larga: verifica uma área 2x2 e 3 blocos de altura.
+                        int minX=golem?x-1:x, minZ=golem?z-1:z;
+                        int maxX=x, maxZ=z;
+                        for(int bx=minX;bx<=maxX&&clear;bx++){
+                            for(int bz=minZ;bz<=maxZ&&clear;bz++){
+                                if(!world.isChunkLoaded(bx>>4,bz>>4)){clear=false;break;}
+                                for(int h=0;h<height;h++){
+                                    Block space=world.getBlockAt(bx,y+h,bz);
+                                    if(!space.isPassable()||space.isLiquid()){clear=false;break;}
                                 }
                             }
-                            if(!sides)continue;
                         }
+                        if(!clear)continue;
+                        Location candidate=new Location(world,x+0.5,y,z+0.5);
+                        if(candidate.getBlock().isLiquid()||candidate.getBlock().getType().isSolid())continue;
                         return candidate;
                     }
                 }
@@ -584,21 +586,31 @@ public final class SpawnerManager implements Listener {
             }
 
             Location spawn=findSpawnLocation(at,entityType);
-            if(spawn==null)continue;
+            if(spawn==null){
+                if(blockedSpawnWarnings.add(id))
+                    plugin.getLogger().warning("Spawner "+id+" sem espaço válido para "+entityType+". Abra uma área de pelo menos 2x2 e 3 blocos de altura para o Iron Golem.");
+                continue;
+            }
             Entity entity;
             try{
                 entity=at.getWorld().spawnEntity(spawn,entityType,CreatureSpawnEvent.SpawnReason.CUSTOM);
             }catch(RuntimeException ex){
-                plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+": "+ex.getMessage());
+                plugin.getLogger().warning("Falha ao gerar criatura do spawner "+id+" em "+spawn+": "+ex.getClass().getSimpleName()+": "+ex.getMessage());
                 continue;
             }
-            if(entity instanceof LivingEntity living){
+            if(entity instanceof LivingEntity living && entity.isValid() && !entity.isDead()){
+                blockedSpawnWarnings.remove(id);
                 tagMob(living,id,stackAmount);
                 if(living instanceof IronGolem golem){
                     golem.setAI(true);
+                    golem.setAware(true);
                     golem.setRemoveWhenFarAway(false);
                 }
-            }else entity.remove();
+                plugin.getLogger().info("Spawner "+id+" gerou "+entityType+" em "+spawn);
+            }else{
+                if(entity!=null)entity.remove();
+                plugin.getLogger().warning("Spawner "+id+" tentou gerar "+entityType+", mas a entidade foi cancelada/removida por outro listener.");
+            }
         }
         save();
     }
