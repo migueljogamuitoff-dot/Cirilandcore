@@ -40,7 +40,31 @@ public final class SpawnerManager implements Listener {
     private static final List<Profile> PROFILES=createProfiles();
     private static List<Profile> createProfiles(){
         List<Profile> list=new ArrayList<>();
-        addProfile(list,"IRON_GOLEM","MINERALS","Ferro (legado)",EntityType.IRON_GOLEM,"IRON_INGOT",1,4,65000);
+        addProfile(list,"IRON_GOLEM","MOBS","Iron Golem",EntityType.IRON_GOLEM,"IRON_INGOT",1,4,65000);
+        String[][] mobs={
+            {"ZOMBIE","Zombie","ZOMBIE","ROTTEN_FLESH","25000"},
+            {"SKELETON","Esqueleto","SKELETON","BONE","28000"},
+            {"CREEPER","Creeper","CREEPER","GUNPOWDER","35000"},
+            {"SPIDER","Aranha","SPIDER","STRING","22000"},
+            {"CAVE_SPIDER","Aranha das Cavernas","CAVE_SPIDER","STRING","30000"},
+            {"ENDERMAN","Enderman","ENDERMAN","ENDER_PEARL","95000"},
+            {"BLAZE","Blaze","BLAZE","BLAZE_ROD","110000"},
+            {"WITCH","Bruxa","WITCH","REDSTONE","80000"},
+            {"SLIME","Slime","SLIME","SLIME_BALL","65000"},
+            {"MAGMA_CUBE","Cubo de Magma","MAGMA_CUBE","MAGMA_CREAM","90000"},
+            {"DROWNED","Afogado","DROWNED","ROTTEN_FLESH","42000"},
+            {"HUSK","Zumbi do Deserto","HUSK","ROTTEN_FLESH","32000"},
+            {"STRAY","Esqueleto Glacial","STRAY","BONE","38000"},
+            {"PHANTOM","Phantom","PHANTOM","PHANTOM_MEMBRANE","125000"},
+            {"PILLAGER","Saqueador","PILLAGER","CROSSBOW","105000"},
+            {"VINDICATOR","Vindicador","VINDICATOR","EMERALD","145000"},
+            {"GUARDIAN","Guardião","GUARDIAN","PRISMARINE_SHARD","135000"},
+            {"SILVERFISH","Traça","SILVERFISH","STONE","18000"},
+            {"ENDERMITE","Endermite","ENDERMITE","ENDER_PEARL","75000"},
+            {"ZOMBIFIED_PIGLIN","Piglin Zumbificado","ZOMBIFIED_PIGLIN","GOLD_NUGGET","55000"},
+            {"GHAST","Ghast","GHAST","GHAST_TEAR","190000"}
+        };
+        for(String[] m:mobs)addProfile(list,m[0],"MOBS",m[1],EntityType.valueOf(m[2]),m[3],1,3,Double.parseDouble(m[4]));
         String[][] woods={
             {"OAK","Carvalho","OAK_LOG"},{"SPRUCE","Pinheiro","SPRUCE_LOG"},{"BIRCH","Bétula","BIRCH_LOG"},
             {"JUNGLE","Selva","JUNGLE_LOG"},{"ACACIA","Acácia","ACACIA_LOG"},{"DARK_OAK","Carvalho escuro","DARK_OAK_LOG"},
@@ -122,6 +146,7 @@ public final class SpawnerManager implements Listener {
     }
     private String profileName(Profile profile) {
         if (profile == null) return "Criatura";
+        if(profile.category().equals("MOBS"))return profile.label();
         String mob = profile.entity() == EntityType.IRON_GOLEM ? "Iron Golem" : "Vaca";
         return mob + " de " + profile.label();
     }
@@ -146,8 +171,9 @@ public final class SpawnerManager implements Listener {
     private double price(String id){Profile p=profile(id);return p==null?65000.0:p.price();}
     public void openShop(Player p){
         Inventory inv=Bukkit.createInventory(null,27,CATEGORY_MENU);
-        inv.setItem(11,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Madeira, pedra e minerais","&7Produz o material escolhido","&eClique para abrir"),"CAT:RESOURCES"));
-        inv.setItem(15,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Vaca como criatura representante","&7Carnes e alimentos variados","&eClique para abrir"),"CAT:FOOD"));
+        inv.setItem(10,icon(Material.IRON_BLOCK,"&b&lRECURSOS",List.of("&7Madeira, pedra e minerais","&7Produz o material escolhido","&eClique para abrir"),"CAT:RESOURCES"));
+        inv.setItem(13,icon(Material.ZOMBIE_HEAD,"&2&lMOBS",List.of("&7Um spawner para cada criatura","&7Zombie, Creeper, Esqueleto, Golem...","&eClique para abrir"),"CAT:MOBS"));
+        inv.setItem(16,icon(Material.COOKED_BEEF,"&6&lCOMIDA",List.of("&7Vaca, frango, porco e alimentos","&7Carnes e comidas variadas","&eClique para abrir"),"CAT:FOOD"));
         inv.setItem(22,icon(Material.GOLD_INGOT,"&6Seu saldo",List.of("&7"+String.format(Locale.US,"%,.0f",economy.balance(p.getUniqueId()))+" moedas"),"NONE"));
         inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
     }
@@ -158,11 +184,12 @@ public final class SpawnerManager implements Listener {
             inv.setItem(13,icon(Material.COBBLESTONE,"&7Pedra",List.of("&7Spawners de pedras e rochas","&eClique para abrir"),"SUB:STONE"));
             inv.setItem(16,icon(Material.DIAMOND,"&bMinerais",List.of("&7Spawners de minérios e materiais","&eClique para abrir"),"SUB:MINERALS"));
         }else{
-            for(Profile profile:PROFILES)if(profile.category().equals(category))
+            for(Profile profile:PROFILES)if(profile.category().equals(category) && slot<45)
                 inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profileName(profile),
                     List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",profile.price())+" moedas",
                         "&7Produção: &f"+profile.drop().name(),
-                        "&7Um Iron Golem ou uma vaca representa a pilha","&aClique para comprar"),"BUY:"+profile.id()));
+                        category.equals("MOBS") ? "&7Criatura gerada: &f"+profile.entity().name() : "&7Produção automática em pilha",
+                        "&aClique para comprar"),"BUY:"+profile.id()));
         }
         inv.setItem(49,icon(Material.ARROW,"&eVoltar",List.of(),"BACK"));
         inv.setItem(53,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));p.openInventory(inv);
