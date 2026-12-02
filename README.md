@@ -52,7 +52,7 @@ O limite de 100.000 páginas é uma capacidade técnica muito alta, não infinit
 
 - Kit Proteção entrega uma pá dourada marcada por identificador interno; renomear na bigorna não remove sua função.
 - Clique esquerdo no bloco para o primeiro canto e direito para o segundo. A prévia da área é atualizada por partículas enquanto a seleção está ativa. Depois use /terreno criar.
-- /kit abre o painel visual. Os itens recebidos têm o nome do kit no próprio item. O dono Cirilo01 (comparação sem diferenciar maiúsculas/minúsculas) tem acesso ao Kit Dono sem depender de uma permissão LuckPerms e sem cooldown. O cooldown padrão dos demais kits é configurável em kits.cooldown-seconds.
+- /kit abre o painel visual. Os itens recebidos têm o nome do kit no próprio item. O dono Cirilo01 (comparação sem diferenciar maiúsculas/minúsculas) e as contas proprietárias reconhecidas pelo ProgressionManager têm acesso a todos os kits, inclusive PRO, sem exigir requisitos de progressão, sem depender de LuckPerms e sem cooldown. Admin/OP também recebe bypass dos requisitos do PRO e dos cooldowns. O cooldown padrão dos demais kits é configurável em kits.cooldown-seconds.
 - Os lobbies principal, Nether e End são mundos distintos, separados do Survival. Cada um recebe um NPC cartógrafo protegido no centro; clique nele para abrir o menu RTP. /theworld gerarlobbies cria apenas os mundos ausentes; /theworld regenerarlobbies cria novas versões e preserva os mundos antigos. Faça backup antes de regenerar. /theworld exportlobbies exporta os três ZIPs individuais e também Lobby-Ultimate.zip, que reúne as três pastas de mundo no mesmo arquivo sem fundi-las.
 
 ## Obras contratadas
