@@ -722,7 +722,7 @@ public final class ProgressionManager implements Listener {
 
     private void applySkillAbilities() {
         for(Player player:Bukkit.getOnlinePlayers()){
-            if(plugin.getCombatManager()!=null&&plugin.getCombatManager().isInCombat(player)){
+            if(plugin.getCombatManager()!=null&&plugin.getCombatManager().isCombatTagged(player)){
                 removeJobEffects(player);
                 continue;
             }
