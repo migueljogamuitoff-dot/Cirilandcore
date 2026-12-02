@@ -236,6 +236,16 @@ public final class FurnaceCraftManager implements Listener {
         }
         if(raw==FUEL || contains(INPUT_SLOTS,raw)){
             e.setCancelled(true);
+            if(e.isShiftClick()){
+                ItemStack stored=inv.getItem(raw);
+                if(stored!=null&&!stored.getType().isAir()){
+                    Map<Integer,ItemStack> leftovers=p.getInventory().addItem(stored.clone());
+                    if(leftovers.isEmpty())inv.setItem(raw,null);
+                    else inv.setItem(raw,leftovers.values().iterator().next());
+                    saveSlots(p.getUniqueId(),id,inv);
+                }
+                return;
+            }
             if(raw==FUEL){
                 if(!tier(id).fuel()){
                     p.sendMessage(PREFIX+ChatColor.RED+"Esta fornalha não usa combustível.");
@@ -518,13 +528,18 @@ public final class FurnaceCraftManager implements Listener {
         if(input==null||input.getType().isAir())return null;
         ItemStack result=smeltResults.get(input.getType());
         if(result!=null)return result.clone();
-        try{
-            for(Recipe recipe:Bukkit.getRecipesFor(input.clone())){
-                if(recipe instanceof FurnaceRecipe furnace)return furnace.getResult().clone();
-                if(recipe instanceof BlastingRecipe blasting)return blasting.getResult().clone();
-                if(recipe instanceof SmokingRecipe smoking)return smoking.getResult().clone();
-            }
-        }catch(RuntimeException ignored){}
+        // Procura pela entrada da receita (e não pelo resultado), inclusive receitas
+        // registradas depois da inicialização desta fornalha.
+        Iterator<Recipe> recipes=Bukkit.recipeIterator();
+        while(recipes.hasNext()){
+            Recipe recipe=recipes.next();
+            if(recipe instanceof FurnaceRecipe furnace
+                &&furnace.getInput().getType()==input.getType())return furnace.getResult().clone();
+            if(recipe instanceof BlastingRecipe blasting
+                &&blasting.getInput().getType()==input.getType())return blasting.getResult().clone();
+            if(recipe instanceof SmokingRecipe smoking
+                &&smoking.getInput().getType()==input.getType())return smoking.getResult().clone();
+        }
         return null;
     }
     private int fuelValue(Material m){
