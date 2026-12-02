@@ -102,6 +102,12 @@ public final class WorldRulesListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onCreatureSpawn(CreatureSpawnEvent event) {
+        // Libera somente o local exato de spawn solicitado pelo SpawnerManager.
+        // Assim, spawners continuam funcionando mesmo quando mobs naturais estão desativados.
+        SpawnerManager spawnerManager = plugin.getSpawnerManager();
+        if (spawnerManager != null && spawnerManager.isPendingSpawnerSpawn(event.getLocation())) {
+            return;
+        }
         if (!rule(event.getLocation().getWorld(), "mobs", true)) {
             event.setCancelled(true);
         }
