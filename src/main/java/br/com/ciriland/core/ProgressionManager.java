@@ -675,7 +675,39 @@ public final class ProgressionManager implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        applyTag(event.getPlayer());
+        Player player = event.getPlayer();
+        applyTag(player);
+        syncAchievementTags(player);
+    }
+
+    private void syncAchievementTags(Player player) {
+        List<String> eligible = new ArrayList<>(List.of(
+            "AVENTUREIRO", "EXPLORADOR", "MESTRE", "LENDA", "IMORTAL",
+            "MINERADOR", "CONSTRUTOR", "CACADOR", "EXTERMINADOR",
+            "MATADOR_BOSS", "LENDARIO_BOSS", "PESCADOR", "AGRICULTOR"
+        ));
+        List<String> unlockedNow = new ArrayList<>();
+        for (String tag : eligible) {
+            if (tagUnlocked(player, tag) && markAchievementNotified(player, tag)) unlockedNow.add(tag);
+        }
+        for (int i = 0; i < 500; i++) {
+            String tag = "CUSTOM_" + String.format(Locale.ROOT, "%03d", i + 1);
+            if (customTagUnlocked(player, tag) && markAchievementNotified(player, tag))
+                unlockedNow.add(generatedTagName(tag));
+        }
+        if (unlockedNow.isEmpty()) return;
+        save();
+        String preview = String.join(", ", unlockedNow.subList(0, Math.min(3, unlockedNow.size())));
+        player.sendMessage(prefix() + color("&d&lCONQUISTAS SINCRONIZADAS! &f" + unlockedNow.size()
+            + " tag(s) desbloqueada(s). &7" + preview + (unlockedNow.size() > 3 ? "..." : "") + " Abra /tags."));
+        player.playSound(player.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1.1f);
+    }
+
+    private boolean markAchievementNotified(Player player, String tag) {
+        String notified = path(player, "tag-notified." + tag);
+        if (data.getBoolean(notified, false)) return false;
+        data.set(notified, true);
+        return true;
     }
 
     private void incrementStat(Player player, String key, long amount) {
