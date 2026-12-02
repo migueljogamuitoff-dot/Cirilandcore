@@ -164,13 +164,24 @@ public final class ServerMaintenanceManager implements Listener {
     }
 
     private void startCleanupCountdown() {
-        final int[] seconds = {60};
         Bukkit.broadcastMessage(prefix() + color("&eVarredura do mundo: itens dropados serão limpos e blocos naturais destruídos fora dos terrenos serão restaurados em &f60 segundos&e."));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Bukkit.broadcastMessage(prefix() + color("&eLimpeza e restauração do mapa em &f30 &esegundos."));
+        }, 20L * 30L);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Bukkit.broadcastMessage(prefix() + color("&eLimpeza e restauração do mapa em &f15 &esegundos."));
+        }, 20L * 45L);
+        Bukkit.getScheduler().runTaskLater(plugin, this::startFinalCountdown, 20L * 50L);
+    }
+
+    private void startFinalCountdown() {
+        final int[] seconds = {10};
+        Bukkit.broadcastMessage(prefix() + color("&c&l10"));
         Bukkit.getScheduler().runTaskTimer(plugin, task -> {
             int left = --seconds[0];
-            if (left == 30 || left == 15 || left == 10 || left <= 9) {
-                Bukkit.broadcastMessage(prefix() + color("&eLimpeza e restauração do mapa em &f" + left + " &esegundos."));
-            }
+            Bukkit.broadcastMessage(prefix() + color(left == 0
+                ? "&c&l0 &e— iniciando a varredura e restauração completa!"
+                : "&eVarredura do mapa em &c&l" + left + "&e..."));
             if (left <= 0) {
                 int removedItems = 0;
                 for (World world : Bukkit.getWorlds()) {
