@@ -113,6 +113,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
         if ((name.equals("rankgive") || name.equals("give") || usedLabel.equals("give") || usedLabel.equals("givekit"))
             && args.length > 0 && args[0].equalsIgnoreCase("level")) return handleGiveLevel(sender,args);
+        if ((name.equals("rankgive") || name.equals("give") || usedLabel.equals("give") || usedLabel.equals("givekit"))
+            && args.length > 1 && args[0].equalsIgnoreCase("pet") && args[1].equalsIgnoreCase("level"))
+            return handleGivePetLevel(sender,args);
         if (sender instanceof Player player && furnaceCraftManager != null
             && (name.equals("craft") || name.equals("fornalha")))
             return furnaceCraftManager.command(player, name);
@@ -195,12 +198,34 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             sender.sendMessage(prefix()+color("&eUse: /give level <nível> | /give level <jogador> <nível> | /give level <jogador> <trabalho> <nível>"));return true;
         }
         if(target==null){sender.sendMessage(prefix()+color("&cJogador não encontrado. Ele precisa estar online."));return true;}
-        int level;try{level=Integer.parseInt(rawLevel);}catch(NumberFormatException ex){sender.sendMessage(prefix()+color("&cO nível precisa ser um número de 1 a 100."));return true;}
-        if(level<1 || level>100){sender.sendMessage(prefix()+color("&cO nível permitido vai de 1 a 100."));return true;}
+        int level;
+        if(rawLevel.equalsIgnoreCase("all") || rawLevel.equalsIgnoreCase("max")) level=100;
+        else try{level=Integer.parseInt(rawLevel);}catch(NumberFormatException ex){sender.sendMessage(prefix()+color("&cUse um nível de 1 a 100 ou all."));return true;}
+        if(level<1 || level>100){sender.sendMessage(prefix()+color("&cO nível permitido vai de 1 a 100 ou all."));return true;}
         if(progressionManager==null || !progressionManager.setLevelsForTesting(target,skill,level)){
             sender.sendMessage(prefix()+color("&cNão foi possível alterar a progressão deste jogador."));return true;
         }
         if(!sender.equals(target))sender.sendMessage(prefix()+color("&aProgressão de &f"+target.getName()+" &aatualizada para o nível &e"+level+"&a."));
+        return true;
+    }
+
+
+    private boolean handleGivePetLevel(CommandSender sender,String[] args) {
+        boolean authorized=sender.hasPermission("ciriland.admin") || sender.isOp()
+            || (sender instanceof Player player && progressionManager!=null && progressionManager.isServerOwner(player));
+        if(!authorized){sender.sendMessage(prefix()+color("&cSomente o dono ou um administrador pode definir levels de pets."));return true;}
+        Player target;String raw;
+        if(args.length==3 && sender instanceof Player self){target=self;raw=args[2];}
+        else if(args.length==4){target=Bukkit.getPlayerExact(args[2]);raw=args[3];}
+        else {sender.sendMessage(prefix()+color("&eUse: /give pet level <nível|all> ou /give pet level <jogador> <nível|all>"));return true;}
+        if(target==null){sender.sendMessage(prefix()+color("&cJogador não encontrado. Ele precisa estar online."));return true;}
+        int level;
+        if(raw.equalsIgnoreCase("all")||raw.equalsIgnoreCase("max"))level=100;
+        else try{level=Integer.parseInt(raw);}catch(NumberFormatException ex){sender.sendMessage(prefix()+color("&cUse um nível de 1 a 100 ou all."));return true;}
+        if(level<1||level>100){sender.sendMessage(prefix()+color("&cO nível permitido vai de 1 a 100 ou all."));return true;}
+        if(petManager==null||!petManager.setPetLevelForTesting(target,level)){sender.sendMessage(prefix()+color("&cNão foi possível alterar o nível do pet."));return true;}
+        sender.sendMessage(prefix()+color("&aPet de &f"+target.getName()+" &aatualizado para o nível &e"+level+"&a."));
+        if(!sender.equals(target))target.sendMessage(prefix()+color("&aSeu pet recebeu nível &e"+level+"&a."));
         return true;
     }
 
