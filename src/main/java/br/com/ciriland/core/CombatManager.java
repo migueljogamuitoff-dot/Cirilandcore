@@ -51,7 +51,12 @@ public final class CombatManager implements Listener {
     }
 
     public boolean isInCombat(Player player) {
-        if (player == null || bypass(player)) return false;
+        return player!=null && !bypass(player) && isCombatTagged(player);
+    }
+
+    /** Estado real do vínculo PvP, inclusive para jogadores com bypass administrativo. */
+    public boolean isCombatTagged(Player player) {
+        if(player==null)return false;
         Map<UUID,Fight> opponents=fights.get(player.getUniqueId());
         return opponents!=null&&!opponents.isEmpty();
     }
@@ -100,7 +105,7 @@ public final class CombatManager implements Listener {
     }
 
     private void startCombatEffects(Player player) {
-        if(player==null||bypass(player))return;
+        if(player==null||!player.isOnline())return;
         ProgressionManager progression=plugin.getProgressionManager();
         if(progression!=null)progression.onCombatStarted(player);
         PetManager pets=plugin.getPetManager();
@@ -108,7 +113,7 @@ public final class CombatManager implements Listener {
     }
 
     private void endCombatEffects(Player player) {
-        if(player==null||!player.isOnline()||bypass(player))return;
+        if(player==null||!player.isOnline())return;
         ProgressionManager progression=plugin.getProgressionManager();
         if(progression!=null)progression.onCombatEnded(player);
         PetManager pets=plugin.getPetManager();
@@ -226,7 +231,7 @@ public final class CombatManager implements Listener {
             }
         }
         for(Player player:Bukkit.getOnlinePlayers()){
-            if(!isInCombat(player)){
+            if(!isCombatTagged(player)){
                 BossBar old=combatBars.remove(player.getUniqueId());
                 if(old!=null)old.removeAll();
                 continue;
