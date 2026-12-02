@@ -814,9 +814,12 @@ public final class ProgressionManager implements Listener {
         return "players." + p.getUniqueId() + "." + suffix;
     }
 
-    private void save() {
-        try { data.save(file); }
-        catch (Exception ex) { plugin.getLogger().severe("Falha ao salvar progression.yml: " + ex.getMessage()); }
+    private boolean save() {
+        try { data.save(file); return true; }
+        catch (Exception ex) {
+            plugin.getLogger().severe("Falha ao salvar progression.yml: " + ex.getMessage());
+            return false;
+        }
     }
 
     private String label(String skill) {
