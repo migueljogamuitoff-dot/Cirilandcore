@@ -40,11 +40,13 @@ public final class LobbyWorldGenerator implements Listener {
 
     private final NamespacedKey rtpNpcKey;
     private final NamespacedKey rtpNpcTagKey;
+    private final LargeMedievalLobbyBuilder largeMedievalBuilder;
 
     public LobbyWorldGenerator(CirilandCore plugin) {
         this.plugin = plugin;
         this.rtpNpcKey = new NamespacedKey(plugin, "lobby_rtp_npc");
         this.rtpNpcTagKey = new NamespacedKey(plugin, "lobby_rtp_label");
+        this.largeMedievalBuilder = new LargeMedievalLobbyBuilder(plugin);
         Bukkit.getPluginManager().registerEvents(this, plugin);
         Bukkit.getScheduler().runTaskLater(plugin, this::updateAllNpcTags, 1L);
         // Também instala o NPC em lobbies que já existiam antes desta atualização.
@@ -192,7 +194,7 @@ public final class LobbyWorldGenerator implements Listener {
         world.setTime(6000);
         world.setStorm(false);
         world.setSpawnFlags(false, false);
-        if (style == 1) buildMain(world);
+        if (style == 1) { buildMain(world); largeMedievalBuilder.build(world); }
         else if (style == 2) buildNether(world);
         else buildEnd(world);
         Location spawn = new Location(world, 0.5, style == 1 ? 76 : (style == 2 ? 74 : 75), 18.5, 180f, 12f);
