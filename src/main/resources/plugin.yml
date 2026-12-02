@@ -71,7 +71,7 @@ commands:
     aliases: [kits]
   rankgive:
     description: Doa os ranks VIP e SuperVIP para jogadores.
-    usage: /give cargo <vip|supervip> <jogador> | /give TAG <jogador>
+    usage: /give cargo <vip|supervip> <tempo> <jogador> | /give TAG <CONTENT_CREATOR|AJUDANTE|MOD> <jogador>
     aliases: [give, givekit]
   terreno:
     description: Cria e gerencia proteções no Survival.
@@ -99,6 +99,16 @@ commands:
     description: Abre o painel de tags do jogador.
     usage: /tags
     aliases: [tag]
+  x-ray:
+    description: Ativa o X-ray de fiscalização para a equipe autorizada.
+    usage: /x-ray
+    aliases: [xray]
+  report:
+    description: Envia uma denúncia para a equipe.
+    usage: /report <jogador> <motivo>
+  reports:
+    description: Lista reports abertos para a equipe.
+    usage: /reports
   encantar:
     description: Encanta o item que está na sua mão (VIP, SuperVIP e Dono).
     usage: /encantar
