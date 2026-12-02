@@ -961,15 +961,6 @@ public final class PetManager implements Listener {
         }
     }
 
-    @EventHandler
-    public void onSneakLeftClick(PlayerAnimationEvent event) {
-        Player player = event.getPlayer();
-        Mob pet = findPetInSight(player);
-        if (pet == null || !player.isSneaking()) return;
-        if (isOwner(player)) openOwnerForms(player);
-        else openCosmetics(player);
-    }
-
     private Mob findPetInSight(Player player) {
         Vector direction = player.getEyeLocation().getDirection().normalize();
         Mob bestPet = null;
