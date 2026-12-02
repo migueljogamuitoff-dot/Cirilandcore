@@ -400,6 +400,19 @@ public final class SpawnerManager implements Listener {
         overflow.remove(p.getUniqueId());
         data.set("spawners."+id+".items",items);save();
     }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
+    public void protectSpawnerFromEntityExplosion(EntityExplodeEvent e){
+        e.blockList().removeIf(block->block.getType()==Material.SPAWNER
+            && block.getState() instanceof CreatureSpawner sp
+            && sp.getPersistentDataContainer().has(blockKey,PersistentDataType.STRING));
+    }
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
+    public void protectSpawnerFromBlockExplosion(BlockExplodeEvent e){
+        e.blockList().removeIf(block->block.getType()==Material.SPAWNER
+            && block.getState() instanceof CreatureSpawner sp
+            && sp.getPersistentDataContainer().has(blockKey,PersistentDataType.STRING));
+    }
+
     @EventHandler(ignoreCancelled=true)
     public void preventNativeSpawnerSpawn(SpawnerSpawnEvent e){
         CreatureSpawner sp=e.getSpawner();
@@ -412,7 +425,7 @@ public final class SpawnerManager implements Listener {
         if(id==null||!data.contains("spawners."+id))return;
         int stacked=Math.max(1,e.getEntity().getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1));
         Player killer=e.getEntity().getKiller();
-        int killed=killer!=null&&killer.isSneaking()?stacked:1;
+        int killed=stacked;
         String type=canonicalProfile(data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM")));
         data.set("spawners."+id+".profile",type);data.set("spawners."+id+".type",type);
         Profile profile=profile(type);Location at=e.getEntity().getLocation().clone();
@@ -606,7 +619,21 @@ public final class SpawnerManager implements Listener {
         return null;
     }
 
+    private void cleanupOrphanHolograms(){
+        for(World world:Bukkit.getWorlds()){
+            for(Entity entity:world.getEntities()){
+                if(!(entity instanceof TextDisplay||entity instanceof ArmorStand))continue;
+                String id=entity.getPersistentDataContainer().get(holoKey,PersistentDataType.STRING);
+                if(id==null)continue;
+                Location block=location(id);
+                if(!data.contains("spawners."+id)||block==null||block.getBlock().getType()!=Material.SPAWNER)
+                    entity.remove();
+            }
+        }
+    }
+
     private void spawnTick(){
+        cleanupOrphanHolograms();
         var section=data.getConfigurationSection("spawners");
         if(section==null)return;
         for(String id:new ArrayList<>(section.getKeys(false))){
