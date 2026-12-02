@@ -29,6 +29,7 @@ public final class SpawnerManager implements Listener {
     private final Map<UUID,String> opened = new HashMap<>();
     private final Map<UUID,List<ItemStack>> overflow = new HashMap<>();
     private final Map<UUID,String> pendingClose = new HashMap<>();
+    private final Map<UUID,Boolean> lastSpawnerHitSneaking = new HashMap<>();
     private final Set<String> blockedSpawnWarnings = new HashSet<>();
     // Só libera o evento de spawn na posição exata solicitada por um spawner do plugin.
     private final Set<String> pendingSpawnerSpawns = new HashSet<>();
@@ -269,6 +270,7 @@ public final class SpawnerManager implements Listener {
         data.set("spawners."+id+".spawner-count",incoming);
         data.set("spawners."+id+".pending-mob-count",0);
         data.set("spawners."+id+".next-spawn-at",System.currentTimeMillis()+3000L);
+        data.set("spawners."+id+".stack-next-increase-at",0L);
         data.set("spawners."+id+".drop-ground",false);data.set("spawners."+id+".public-drops",false);
         data.set("spawners."+id+".items",new ArrayList<ItemStack>());
         save();Bukkit.getScheduler().runTask(plugin,()->updateHologram(id));
@@ -302,6 +304,7 @@ public final class SpawnerManager implements Listener {
                 data.set("spawners."+id+".spawner-count",1);
                 data.set("spawners."+id+".pending-mob-count",0);
                 data.set("spawners."+id+".next-spawn-at",System.currentTimeMillis()+3000L);
+                data.set("spawners."+id+".stack-next-increase-at",0L);
                 data.set("spawners."+id+".drop-ground",false);
                 data.set("spawners."+id+".public-drops",false);
                 data.set("spawners."+id+".items",new ArrayList<ItemStack>());
@@ -422,13 +425,30 @@ public final class SpawnerManager implements Listener {
         String id=sp.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
         if(id!=null&&data.contains("spawners."+id))e.setCancelled(true);
     }
+    private Player playerAttacker(Entity damager){
+        if(damager instanceof Player player)return player;
+        if(damager instanceof Projectile projectile && projectile.getShooter() instanceof Player player)return player;
+        return null;
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void rememberSpawnerHit(EntityDamageByEntityEvent e){
+        if(!e.getEntity().getPersistentDataContainer().has(mobKey,PersistentDataType.STRING))return;
+        UUID entityId=e.getEntity().getUniqueId();
+        Player attacker=playerAttacker(e.getDamager());
+        if(attacker==null)lastSpawnerHitSneaking.remove(entityId);
+        else lastSpawnerHitSneaking.put(entityId,attacker.isSneaking());
+    }
+
     @EventHandler(ignoreCancelled=true)
     public void death(EntityDeathEvent e){
         String id=e.getEntity().getPersistentDataContainer().get(mobKey,PersistentDataType.STRING);
         if(id==null||!data.contains("spawners."+id))return;
         int stacked=Math.max(1,e.getEntity().getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,1));
         Player killer=e.getEntity().getKiller();
-        int killed=(killer!=null && killer.isSneaking())?stacked:1;
+        Boolean lastHitSneaking=lastSpawnerHitSneaking.remove(e.getEntity().getUniqueId());
+        boolean fullStackKill=lastHitSneaking!=null?lastHitSneaking:(killer!=null&&killer.isSneaking());
+        int killed=fullStackKill?stacked:1;
         String type=canonicalProfile(data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM")));
         data.set("spawners."+id+".profile",type);data.set("spawners."+id+".type",type);
         Profile profile=profile(type);Location at=e.getEntity().getLocation().clone();
@@ -446,10 +466,11 @@ public final class SpawnerManager implements Listener {
             }
         }
         e.getDrops().clear();e.setDroppedExp(Math.max(0,e.getDroppedExp())*killed);
-        int remaining=Math.max(0,stacked-killed);
+        int remaining=fullStackKill?0:Math.max(0,stacked-1);
         data.set("spawners."+id+".mob-uuid",null);
         data.set("spawners."+id+".pending-mob-count",remaining);
         data.set("spawners."+id+".next-spawn-at",System.currentTimeMillis()+3000L);
+        data.set("spawners."+id+".stack-next-increase-at",0L);
         if(!data.getBoolean("spawners."+id+".drop-ground",false)){
             List<ItemStack> stored=new ArrayList<>();
             for(Object value:data.getList("spawners."+id+".items",List.of()))if(value instanceof ItemStack item)stored.add(item.clone());
@@ -661,22 +682,37 @@ public final class SpawnerManager implements Listener {
             EntityType entityType=selected.entity();
             int desired=Math.min(64,Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
             int pending=Math.max(0,data.getInt("spawners."+id+".pending-mob-count",0));
-            int stackAmount=pending>0?Math.min(desired,pending):desired;
+            int stackAmount=pending>0?pending:desired;
             long now=System.currentTimeMillis();
             long nextSpawnAt=data.getLong("spawners."+id+".next-spawn-at",0L);
 
             LivingEntity representative=null;
+            String trackedUuid=data.getString("spawners."+id+".mob-uuid","");
+            try{
+                Entity tracked=trackedUuid.isBlank()?null:Bukkit.getEntity(UUID.fromString(trackedUuid));
+                if(tracked instanceof LivingEntity living&&living.isValid()&&!living.isDead()
+                    &&id.equals(living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING))){
+                    representative=living;
+                }
+            }catch(IllegalArgumentException ignored){}
             List<Entity> duplicates=new ArrayList<>();
             for(Entity candidate:at.getWorld().getNearbyEntities(at.clone().add(.5,.5,.5),32,16,32)){
-                if(!(candidate instanceof LivingEntity living))continue;
+                if(!(candidate instanceof LivingEntity living)||!living.isValid()||living.isDead())continue;
                 if(!id.equals(living.getPersistentDataContainer().get(mobKey,PersistentDataType.STRING)))continue;
                 if(representative==null)representative=living;
-                else duplicates.add(living);
+                else if(!representative.getUniqueId().equals(living.getUniqueId()))duplicates.add(living);
             }
             for(Entity duplicate:duplicates)duplicate.remove();
 
             if(representative!=null){
                 int actualStack=Math.max(1,representative.getPersistentDataContainer().getOrDefault(stackKey,PersistentDataType.INTEGER,desired));
+                long nextIncrease=data.getLong("spawners."+id+".stack-next-increase-at",0L);
+                if(nextIncrease<=0L){
+                    data.set("spawners."+id+".stack-next-increase-at",now+3000L);
+                }else if(now>=nextIncrease){
+                    actualStack=(int)Math.min(Integer.MAX_VALUE,(long)actualStack+(long)desired);
+                    data.set("spawners."+id+".stack-next-increase-at",now+3000L);
+                }
                 tagMob(representative,id,actualStack);
                 if(representative instanceof IronGolem golem){
                     golem.setAI(true);
@@ -707,6 +743,7 @@ public final class SpawnerManager implements Listener {
                 blockedSpawnWarnings.remove(id);
                 tagMob(living,id,stackAmount);
                 data.set("spawners."+id+".next-spawn-at",now+3000L);
+                data.set("spawners."+id+".stack-next-increase-at",now+3000L);
                 if(living instanceof IronGolem golem){
                     golem.setAI(true);
                     golem.setAware(true);

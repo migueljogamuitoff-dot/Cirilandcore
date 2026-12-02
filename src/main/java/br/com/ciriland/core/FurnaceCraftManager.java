@@ -104,6 +104,11 @@ public final class FurnaceCraftManager implements Listener {
         inv.setItem(FUEL,item(t.fuel()?Material.COAL:Material.BLAZE_POWDER,
             t.fuel()?"&6COMBUSTÍVEL":"&bSEM COMBUSTÍVEL",
             List.of(t.fuel()?"&7Coloque combustível aqui":"&7Esta fornalha não precisa de combustível"),"FUEL_INFO"));
+        inv.setItem(8,item(Material.GOLD_INGOT,"&a&lVENDER TUDO",List.of(
+            "&7Vende todos os itens prontos na saída",
+            "&7Entrada e combustível não são vendidos",
+            "&eClique para receber as moedas"
+        ),"SELL_ALL"));
         loadSlots(p,id,inv);
         // Registra após abrir para o evento de fechar o menu anterior não apagar a nova sessão.
         p.openInventory(inv);
@@ -129,7 +134,7 @@ public final class FurnaceCraftManager implements Listener {
         ItemStack legacyOutput=data.getItemStack(base+"15");
         if(legacyOutput!=null && inv.getItem(14)==null) inv.setItem(14,legacyOutput);
     }
-    private void saveSlots(UUID uuid,String id,Inventory inv){
+    private boolean saveSlots(UUID uuid,String id,Inventory inv){
         String base="players."+uuid+".owned."+id+".inventory.";
         for(int slot:INPUT_SLOTS){
             ItemStack stack=inv.getItem(slot);
@@ -145,9 +150,12 @@ public final class FurnaceCraftManager implements Listener {
         data.set(base+"11",null);
         data.set(base+"13",null);
         data.set(base+"15",null);
-        save();
+        return save();
     }
-    private void save(){try{data.save(file);}catch(Exception ex){plugin.getLogger().severe("Falha ao salvar fornalhas.yml: "+ex.getMessage());}}
+    private boolean save(){
+        try{data.save(file);return true;}
+        catch(Exception ex){plugin.getLogger().severe("Falha ao salvar fornalhas.yml: "+ex.getMessage());return false;}
+    }
 
     private ItemStack createFurnaceItem(Tier t){
         ItemStack stack=new ItemStack(t.icon());
@@ -205,6 +213,11 @@ public final class FurnaceCraftManager implements Listener {
         Inventory inv=e.getView().getTopInventory();
         int raw=e.getRawSlot();
         if(raw<0)return;
+        if(raw==8){
+            e.setCancelled(true);
+            sellAllOutputs(p,inv,id);
+            return;
+        }
         if(raw>=inv.getSize()){
             e.setCancelled(true);
             if(!e.isShiftClick())return;
@@ -245,6 +258,39 @@ public final class FurnaceCraftManager implements Listener {
             saveSlots(p.getUniqueId(),id,inv);
         }
     }
+    private void sellAllOutputs(Player p,Inventory inv,String id){
+        Map<Integer,ItemStack> backup=new LinkedHashMap<>();
+        double total=0.0;
+        int units=0;
+        for(int slot:OUTPUT_SLOTS){
+            ItemStack stack=inv.getItem(slot);
+            if(stack==null||stack.getType().isAir())continue;
+            double value=economy.saleValue(stack);
+            if(value<=0.0)continue;
+            backup.put(slot,stack.clone());
+            total+=value;
+            units+=stack.getAmount();
+        }
+        if(backup.isEmpty()||!Double.isFinite(total)||total<=0.0){
+            p.sendMessage(PREFIX+ChatColor.RED+"Não há itens prontos permitidos para vender.");
+            return;
+        }
+        for(int slot:backup.keySet())inv.setItem(slot,null);
+        if(!saveSlots(p.getUniqueId(),id,inv)){
+            for(Map.Entry<Integer,ItemStack> entry:backup.entrySet())inv.setItem(entry.getKey(),entry.getValue());
+            p.sendMessage(PREFIX+ChatColor.RED+"Não foi possível salvar a fornalha. Venda cancelada.");
+            return;
+        }
+        if(!economy.depositBalance(p.getUniqueId(),total)){
+            for(Map.Entry<Integer,ItemStack> entry:backup.entrySet())inv.setItem(entry.getKey(),entry.getValue());
+            saveSlots(p.getUniqueId(),id,inv);
+            p.sendMessage(PREFIX+ChatColor.RED+"A venda falhou. Os itens foram devolvidos à saída.");
+            return;
+        }
+        p.sendMessage(PREFIX+ChatColor.GREEN+"Saída vendida por "+ChatColor.YELLOW+money(total)
+            +" moedas "+ChatColor.GRAY+"("+units+" itens).");
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST)
     public void drag(InventoryDragEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;

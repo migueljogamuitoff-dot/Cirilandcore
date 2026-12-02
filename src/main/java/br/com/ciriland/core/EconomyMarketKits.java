@@ -507,6 +507,16 @@ public final class EconomyMarketKits implements Listener {
         return stack.getItemMeta().getPersistentDataContainer().getKeys().isEmpty();
     }
 
+    /** Shared sale policy for stored inventories such as Bags and custom furnaces. */
+    public boolean isSellableItem(ItemStack stack) {
+        return isPlainSellable(stack);
+    }
+
+    /** Full sale value of a stack using the same prices as /vender. */
+    public double saleValue(ItemStack stack) {
+        return isPlainSellable(stack) ? sellPrice(stack) * stack.getAmount() : 0.0;
+    }
+
     private void openSellMenu(Player p) {
         Inventory inv = Bukkit.createInventory(null, 54, SELL_TITLE);
         ItemStack[] contents = p.getInventory().getStorageContents();

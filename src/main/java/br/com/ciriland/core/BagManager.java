@@ -687,6 +687,15 @@ public final class BagManager implements Listener {
         int to = Math.min(items.size(), from + 45);
         for (int i = from; i < to; i++) inv.setItem(i - from, items.get(i).clone());
         int capacity = effectiveCapacity(player);
+        EconomyMarketKits economy = plugin.getEconomyMarketKits();
+        double estimatedSale = 0.0;
+        if (economy != null) for (ItemStack stack : items) estimatedSale += economy.saleValue(stack);
+        inv.setItem(48, named(Material.GOLD_INGOT, "&a&lVENDER TUDO", List.of(
+            "&7Vende todos os itens permitidos da Bag",
+            "&7Itens especiais/protegidos permanecem guardados",
+            "&7Valor estimado: &e" + money(estimatedSale) + " moedas",
+            "&eClique para vender"
+        )));
         inv.setItem(49, named(Material.BOOK, "&d&lBAG PESSOAL", List.of(
             "&7Página: &f" + (page + 1) + "&7/&f" + (maxPage + 1),
             "&7Stacks guardadas: &f" + items.size(),
@@ -696,6 +705,47 @@ public final class BagManager implements Listener {
         inv.setItem(45, named(Material.ARROW, "&ePágina anterior", List.of("&7Voltar")));
         inv.setItem(53, named(Material.ARROW, "&ePróxima página", List.of("&7Avançar")));
         player.openInventory(inv);
+    }
+
+    private void sellAllStorage(Player player, int page) {
+        EconomyMarketKits economy = plugin.getEconomyMarketKits();
+        if (economy == null) {
+            player.sendMessage(prefix() + color("&cSistema de economia indisponível."));
+            return;
+        }
+        String path = storagePath(player) + ".items";
+        List<ItemStack> original = loadItemsAt(path);
+        List<ItemStack> remaining = new ArrayList<>();
+        double total = 0.0;
+        int units = 0;
+        for (ItemStack stack : original) {
+            double value = economy.saleValue(stack);
+            if (value > 0.0) {
+                total += value;
+                units += stack.getAmount();
+            } else {
+                remaining.add(stack.clone());
+            }
+        }
+        if (units == 0 || !Double.isFinite(total) || total <= 0.0) {
+            player.sendMessage(prefix() + color("&cSua Bag não possui itens permitidos para venda."));
+            return;
+        }
+        data.set(path, remaining);
+        if (!save()) {
+            data.set(path, original);
+            save();
+            player.sendMessage(prefix() + color("&cNão foi possível salvar a Bag. A venda foi cancelada."));
+            return;
+        }
+        if (!economy.depositBalance(player.getUniqueId(), total)) {
+            data.set(path, original);
+            save();
+            player.sendMessage(prefix() + color("&cA venda falhou. Todos os itens foram devolvidos à Bag."));
+            return;
+        }
+        player.sendMessage(prefix() + color("&aBag vendida! &e" + money(total) + " moedas &7(" + units + " itens)."));
+        openStorage(player, page);
     }
 
     @EventHandler
@@ -719,8 +769,16 @@ public final class BagManager implements Listener {
         int page=pageByPlayer.getOrDefault(player.getUniqueId(),0);
         if(slot>=45&&slot<54){
             event.setCancelled(true);
-            if(slot==45){saveStoragePage(player,event.getView().getTopInventory(),page);openStorage(player,page-1);}
-            else if(slot==53){saveStoragePage(player,event.getView().getTopInventory(),page);openStorage(player,page+1);}
+            if(slot==48){
+                saveStoragePage(player,event.getView().getTopInventory(),page);
+                sellAllStorage(player,page);
+            }else if(slot==45){
+                saveStoragePage(player,event.getView().getTopInventory(),page);
+                openStorage(player,page-1);
+            }else if(slot==53){
+                saveStoragePage(player,event.getView().getTopInventory(),page);
+                openStorage(player,page+1);
+            }
             return;
         }
         // Slots 0-44 são inventário real da mochila: clique, troca e shift-click nativos.
