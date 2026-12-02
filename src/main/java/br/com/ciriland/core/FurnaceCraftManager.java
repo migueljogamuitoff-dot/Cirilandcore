@@ -154,15 +154,14 @@ public final class FurnaceCraftManager implements Listener {
             if(id.equals("OWNER")&&!owner(p)){
                 p.sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva do dono/admin autorizado.");return;
             }
-            ItemStack furnace=createFurnaceItem(t);
+            if(p.getInventory().firstEmpty()==-1){
+                p.sendMessage(PREFIX+ChatColor.RED+"Seu inventário está cheio. Libere um espaço antes de comprar.");return;
+            }
             if(t.price()>0&&!economy.withdrawBalance(p.getUniqueId(),t.price())){
                 p.sendMessage(PREFIX+ChatColor.RED+"Saldo insuficiente para comprar esta fornalha.");return;
             }
-            HashMap<Integer,ItemStack> leftovers=p.getInventory().addItem(furnace);
-            if(!leftovers.isEmpty()){
-                if(t.price()>0)economy.depositBalance(p.getUniqueId(),t.price());
-                p.sendMessage(PREFIX+ChatColor.RED+"Inventário cheio. Compra cancelada.");return;
-            }
+            ItemStack furnace=createFurnaceItem(t);
+            p.getInventory().addItem(furnace);
             p.sendMessage(PREFIX+ChatColor.GREEN+"Você recebeu "+t.name()+"! Segure o item e clique com o botão direito para abrir.");
             p.closeInventory();return;
         }
