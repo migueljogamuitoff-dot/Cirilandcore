@@ -5,6 +5,10 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.entity.Villager;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.TextDisplay;
@@ -14,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Expansão do lobby principal para um hub medieval de 500x500. */
-final class LargeMedievalLobbyBuilder {
+final class LargeMedievalLobbyBuilder implements Listener {
     private final CirilandCore plugin;
     private final NamespacedKey npcKey;
     private final NamespacedKey tagKey;
@@ -23,6 +27,7 @@ final class LargeMedievalLobbyBuilder {
         this.plugin = plugin;
         npcKey = new NamespacedKey(plugin, "medieval_lobby_command");
         tagKey = new NamespacedKey(plugin, "medieval_lobby_hologram");
+        Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
     void build(World world) {
@@ -105,8 +110,6 @@ final class LargeMedievalLobbyBuilder {
         spawnNpc(w, "CLÃS", "/clan", 24, 64, -2, Villager.Profession.LEATHERWORKER);
         spawnNpc(w, "RTP", "/rtp", 40, 64, -2, Villager.Profession.CARTOGRAPHER);
         spawnNpc(w, "RANKING", "/baltop", 56, 64, -2, Villager.Profession.LIBRARIAN);
-        spawnNpc(w, "EVENTOS", "/eventos", 72, 64, -2, Villager.Profession.SHEPHERD);
-        spawnNpc(w, "REGRAS", "/regras", 88, 64, -2, Villager.Profession.CLERIC);
 
         hologram(w, new Location(w, 0.5, 78, -8.5),
             "§6§lCIRILAND §8• §fREINO MEDIEVAL\n§eBem-vindo ao nosso mundo!\n§7Explore, conquiste e faça sua história.");
@@ -281,7 +284,7 @@ final class LargeMedievalLobbyBuilder {
         tag.setShadowed(true); tag.setSeeThrough(true); tag.setDefaultBackground(false); tag.setPersistent(true);
     }
 
-    private void hologram(World w,Location loc,String text) {
+    @EventHandler\n    public void onLobbyNpcClick(PlayerInteractEntityEvent event) {\n        String command = event.getRightClicked().getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);\n        if (command == null) return;\n        event.setCancelled(true);\n        Player player = event.getPlayer();\n        player.performCommand(command.startsWith(\"/\") ? command.substring(1) : command);\n    }\n\n    private void hologram(World w,Location loc,String text) {
         TextDisplay d=w.spawn(loc,TextDisplay.class);
         d.setText(text); d.setBillboard(Display.Billboard.CENTER);
         d.setAlignment(TextDisplay.TextAlignment.CENTER); d.setShadowed(true);
