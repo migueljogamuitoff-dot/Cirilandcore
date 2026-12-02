@@ -1068,6 +1068,7 @@ public final class ClaimsManager implements Listener {
         inv.setItem(42, menuItem(Material.BARRIER, "&cExcluir terreno",
             "&7Remove permanentemente esta proteção", "&0ACTION:DELETE"));
         inv.setItem(49, menuItem(Material.ARROW, "&fVoltar aos terrenos", "&0ACTION:BACK"));
+        frameTerrainMenu(inv);
         player.openInventory(inv);
     }
 
@@ -1091,6 +1092,7 @@ public final class ClaimsManager implements Listener {
                 "&0EXPAND:" + amount));
         }
         inv.setItem(22, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        frameTerrainMenu(inv);
         player.openInventory(inv);
     }
 
@@ -1154,6 +1156,7 @@ public final class ClaimsManager implements Listener {
             if (slot % 9 == 8) slot += 2;
         }
         inv.setItem(49, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        frameTerrainMenu(inv);
         player.openInventory(inv);
         if (slot == 10) player.sendMessage(msg("&eNenhum jogador online disponível para convidar."));
     }
@@ -1180,6 +1183,7 @@ public final class ClaimsManager implements Listener {
         }
         if (members.isEmpty()) inv.setItem(22, menuItem(Material.BARRIER, "&7Nenhum membro adicionado"));
         inv.setItem(49, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        frameTerrainMenu(inv);
         player.openInventory(inv);
     }
 
@@ -1251,6 +1255,7 @@ public final class ClaimsManager implements Listener {
             "&7Esta ação não pode ser desfeita", "&0DELETE:CONFIRM"));
         inv.setItem(15, menuItem(Material.GREEN_CONCRETE, "&aCancelar", "&0DELETE:CANCEL"));
         settingsView.put(player.getUniqueId(), id);
+        frameTerrainMenu(inv);
         player.openInventory(inv);
     }
 
@@ -1290,6 +1295,7 @@ public final class ClaimsManager implements Listener {
         if (count == 0) inv.setItem(22, menuItem(Material.BARRIER, "&7Nenhum visitante online",
             "&7Quando alguém entrar no terreno, aparecerá aqui."));
         inv.setItem(49, menuItem(Material.ARROW, "&fVoltar", "&0ACTION:BACK"));
+        frameTerrainMenu(inv);
         owner.openInventory(inv);
     }
 
@@ -1318,6 +1324,7 @@ public final class ClaimsManager implements Listener {
             banned ? "&7Permitir que volte a entrar" : "&7Expulsa agora e bloqueia novas entradas",
             banned ? "&0VISUNBAN:" + target : "&0VISBAN:" + target));
         inv.setItem(22, menuItem(Material.ARROW, "&fVoltar aos jogadores", "&0ACTION:BACK"));
+        frameTerrainMenu(inv);
         owner.openInventory(inv);
     }
 
