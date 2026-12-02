@@ -1040,7 +1040,7 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private boolean hasStoredRank(Player player, String requested) {
-        String rank = economy.getString("player-ranks." + player.getUniqueId(), "").toLowerCase(java.util.Locale.ROOT);
+        String rank = storedRank(player);
         return requested.equals(rank) || (requested.equals("vip") && rank.equals("supervip"));
     }
 
@@ -1116,7 +1116,7 @@ public final class EconomyMarketKits implements Listener {
             sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
             return;
         }
-        boolean cargoSyntax = args.length >= 4 && args[0].equalsIgnoreCase("cargo");
+        boolean cargoSyntax = args.length == 4 && args[0].equalsIgnoreCase("cargo");
         boolean legacyCargoSyntax = args.length == 3 && args[0].equalsIgnoreCase("cargo");
         if (!cargoSyntax && !legacyCargoSyntax && args.length != 2) {
             sender.sendMessage(prefix() + color("&eUse: /give cargo <vip|supervip> <tempo> <jogador> (&f0 = permanente&e)"));
