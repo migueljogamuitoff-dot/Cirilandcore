@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.GameRule;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
@@ -289,17 +290,66 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     private void openRtpMenu(Player player) {
         Inventory inventory = Bukkit.createInventory(null, 27, RTP_TITLE);
-        inventory.setItem(11, menuItem(Material.GRASS_BLOCK, "&aMundo Principal", "&7Teleporte aleatorio no Survival."));
-        inventory.setItem(13, menuItem(Material.NETHERRACK, "&cNether", "&7Teleporte aleatorio no Nether."));
-        inventory.setItem(15, menuItem(Material.END_STONE, "&dThe End", "&7Teleporte aleatorio no End."));
+        inventory.setItem(4, menuItem(Material.COMPASS, "&d&lTELEPORTE ALEATÓRIO",
+            "&7Escolha o mundo para explorar", "&8O servidor procura um local seguro."));
+        inventory.setItem(11, rtpWorldItem("survival", Material.GRASS_BLOCK, "&a&lSURVIVAL"));
+        inventory.setItem(13, rtpWorldItem("nether", Material.NETHERRACK, "&c&lNETHER"));
+        inventory.setItem(15, rtpWorldItem("end", Material.END_STONE, "&d&lTHE END"));
+        ItemStack filler = menuItem(Material.GRAY_STAINED_GLASS_PANE, "&r", "&8The World SMP");
+        for (int slot = 0; slot < inventory.getSize(); slot++) {
+            int row = slot / 9, col = slot % 9;
+            if ((row == 0 || row == 2 || col == 0 || col == 8) && inventory.getItem(slot) == null)
+                inventory.setItem(slot, filler);
+        }
+        inventory.setItem(22, menuItem(Material.BARRIER, "&cFechar", "&7Fechar este menu"));
         player.openInventory(inventory);
     }
 
-    private ItemStack menuItem(Material material, String title, String description) {
+    private ItemStack rtpWorldItem(String key, Material icon, String title) {
+        String worldName = getConfig().getString("worlds." + key, "");
+        World world = Bukkit.getWorld(worldName);
+        boolean enabled = getConfig().getBoolean("rtp.worlds." + key, true) && world != null;
+        String terrain = key.equals("survival") ? "&aAtivado" : "&cDesativado";
+        String pvp = world != null && world.getPVP() ? "&cAtivado" : "&aDesativado";
+        boolean mobs = world != null && Boolean.TRUE.equals(world.getGameRuleValue(GameRule.DO_MOB_SPAWNING));
+        String monsters = mobs ? "&aAtivado" : "&cDesativado";
+        java.util.List<String> lore = new java.util.ArrayList<>();
+        lore.add(enabled ? "&aDisponível para RTP" : "&cDestino indisponível");
+        lore.add("&8────────────");
+        lore.add("&7World: &f" + (world == null ? worldName : world.getName()));
+        lore.add("&7Terrenos: " + terrain);
+        lore.add("&7PVP: " + pvp);
+        lore.add("&7Monstros: " + monsters);
+        if (key.equals("survival")) {
+            lore.add("&7Construção: &aPermitida nas áreas livres");
+            lore.add("&8Proteções de terreno ativas neste mundo");
+        } else if (key.equals("nether")) {
+            lore.add("&7Terrenos: &cNão disponíveis aqui");
+            lore.add("&cCuidado com lava, fogo e quedas");
+            lore.add("&7Camas explodem neste mundo");
+        } else {
+            lore.add("&7Terrenos: &cNão disponíveis aqui");
+            lore.add("&cCuidado com o vazio e as ilhas");
+            lore.add("&7O dragão pode estar ativo");
+        }
+        lore.add("&eClique para iniciar o RTP");
+        lore.add(MENU_TAG);
+        ItemStack item = new ItemStack(icon);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(color(title));
+        meta.setLore(lore.stream().map(CirilandCore::color).toList());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack menuItem(Material material, String title, String... descriptions) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(color(title));
-        meta.setLore(java.util.List.of(color(description), MENU_TAG));
+        java.util.List<String> lore = new java.util.ArrayList<>();
+        for (String description : descriptions) lore.add(color(description));
+        lore.add(MENU_TAG);
+        meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
     }
