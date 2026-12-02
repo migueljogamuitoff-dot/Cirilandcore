@@ -1815,27 +1815,8 @@ public final class PetManager implements Listener {
     }
 
     private void attackNearest(Player owner, Mob pet, Location center, double radius, long now) {
-        if (pet.getType()==EntityType.AXOLOTL || now < cooldowns.getOrDefault(owner.getUniqueId(), 0L)) return;
-        Monster target = null;
-        double best = radius * radius;
-        for (Entity entity : center.getWorld().getNearbyEntities(center, radius, 6, radius)) {
-            if (!(entity instanceof Monster monster) || isForbidden(monster) || isPet(monster)) continue;
-            if (monster instanceof EnderDragon || monster instanceof Wither || monster instanceof Warden) continue;
-            double distance = monster.getLocation().distanceSquared(center);
-            if (distance < best) { best = distance; target = monster; }
-        }
-        if (target == null) {
-            if (pet.getTarget() instanceof Monster) pet.setTarget(null);
-            return;
-        }
-        retaliationTargets.put(owner.getUniqueId(),target.getUniqueId());
-        pet.setTarget(target);
-        if(pet.getLocation().distanceSquared(target.getLocation())>9.0){
-            movePetTo(pet,target.getLocation(),1.3);
-            return;
-        }
-        cooldowns.put(owner.getUniqueId(), now + 1200L);
-        attack(owner, pet, target, now);
+        // O modo GUARDA protege a posição e acompanha o dono, mas não inicia combate.
+        pet.setTarget(null);
     }
 
     private boolean isForbidden(Entity entity) {
