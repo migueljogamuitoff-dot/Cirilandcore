@@ -39,6 +39,9 @@ commands:
   tpacancel:
     description: Cancela solicitações de TPA enviadas.
     usage: /tpacancel
+  varredura:
+    description: Remove itens dropados e restaura blocos naturais destruídos fora dos terrenos.
+    usage: /varredura
   ciriland:
     description: Administração do The World SMP.
     usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
