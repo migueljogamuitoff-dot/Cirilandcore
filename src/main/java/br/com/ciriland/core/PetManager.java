@@ -635,6 +635,20 @@ public final class PetManager implements Listener {
             return null;
         }
         Mob current = active.get(owner.getUniqueId());
+        String storedType = data.getString(path(owner, "pet-type"), "");
+        if ((current != null && current.getType() == EntityType.WARDEN) || storedType.equals("WARDEN")) {
+            Location at = current != null && current.isValid() ? current.getLocation().clone()
+                : owner.getLocation().clone().add(1, 0, 0);
+            if (current != null && current.isValid()) { removeModel(current); current.remove(); }
+            active.remove(owner.getUniqueId());
+            data.set(path(owner, "entity"), null);
+            data.set(path(owner, "pet-type"), "WITHER");
+            if (!isOwner(owner)) data.set(path(owner, "scale"), null);
+            unlockType(owner, "WITHER");
+            save();
+            spawnPetAt(owner, at);
+            return active.get(owner.getUniqueId());
+        }
         if (current != null && current.isValid()) return current;
         String raw = data.getString(path(owner, "entity"), "");
         if (!raw.isBlank()) {
@@ -2378,8 +2392,8 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
         CombatManager combat = plugin.getCombatManager();
         if (combat != null && combat.isInCombat(owner)) { for(PotionEffectType type:petBuffTypes())owner.removePotionEffect(type); return; }
         List<String> abilities = isOwner(owner)
-            ? List.of("ZOMBIE","SKELETON","SPIDER","WOLF","FOX","BEE","CREEPER","BLAZE","IRON_GOLEM","ENDERMAN","WITHER","WARDEN")
-            : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()), "WARDEN");
+            ? List.of("ZOMBIE","SKELETON","SPIDER","WOLF","FOX","BEE","CREEPER","BLAZE","IRON_GOLEM","ENDERMAN","WITHER")
+            : List.of(data.getString(path(owner, "pet-type"), pet.getType().name()));
         // Buffs de poção dos pets são permanentes. Não conceder Visão Noturna
         // nem Queda Lenta: esses efeitos foram explicitamente removidos.
         for (String ability : abilities) {
@@ -2433,11 +2447,6 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
                     owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 0, true, false, true));
                     petAbilityPulse(owner,pet,5.5,3.0,true);
                     abilityCooldowns.put(key,now+20000L);
-                }
-                case "WARDEN" -> {
-                    owner.addPotionEffect(new PotionEffect(PotionEffectType.RESISTANCE, Integer.MAX_VALUE, 1, true, false, true));
-                    petAbilityPulse(owner,pet,7.0,5.0,true);
-                    abilityCooldowns.put(key,now+22000L);
                 }
             }
         }
@@ -2663,31 +2672,6 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
         if(pet!=null)applyPetAbilities(owner,pet,System.currentTimeMillis());
     }
 
-    private void wardenSilenceTick() {
-        for (Mob pet : active.values()) {
-            if (!(pet instanceof Warden warden) || !pet.isValid() || pet.isDead()) continue;
-            Player owner = ownerOf(pet);
-            warden.setAware(true);
-            for (Player nearby : warden.getWorld().getPlayers()) {
-                try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
-            }
-            LivingEntity allowed = owner == null ? null : retaliationTarget(owner, warden);
-            if (allowed == null && warden.getTarget() != null) warden.setTarget(null);
-            else if (allowed != null && warden.getTarget() != allowed) warden.setTarget(allowed);
-        }
-    }
-
-    private void calmWarden(Warden warden, Player owner) {
-        // Mantém a percepção/IA disponível para caminhar; a raiva é neutralizada separadamente.
-        warden.setAware(true);
-        for (Player nearby : warden.getWorld().getPlayers()) {
-            try { warden.setAnger(nearby, 0); } catch (RuntimeException ignored) { }
-        }
-        LivingEntity allowed = owner == null ? null : retaliationTarget(owner, warden);
-        if (allowed == null && warden.getTarget() != null) warden.setTarget(null);
-        else if (allowed != null && warden.getTarget() != allowed) warden.setTarget(allowed);
-    }
-
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void noPetTargets(EntityTargetEvent event) {
         if (!isOwnedPet(event.getEntity())) return;
@@ -2745,19 +2729,6 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void preventPetBlockFormation(EntityBlockFormEvent event){
         if(isPet(event.getEntity()))event.setCancelled(true);
-    }
-
-    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
-    public void preventWardenDarkness(EntityPotionEffectEvent event){
-        if(!(event.getEntity() instanceof Player player)||event.getNewEffect()==null
-            ||event.getNewEffect().getType()!=PotionEffectType.DARKNESS)return;
-        for(Entity entity:player.getNearbyEntities(48,24,48)){
-            if(entity instanceof Mob mob&&isPet(mob)&&mob.getType()==EntityType.WARDEN){
-                event.setCancelled(true);
-                player.removePotionEffect(PotionEffectType.DARKNESS);
-                return;
-            }
-        }
     }
 
     @EventHandler(ignoreCancelled = true)
