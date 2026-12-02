@@ -1463,6 +1463,7 @@ public final class ClaimsManager implements Listener {
             switch (action) {
                 case "BACK" -> openTerrains(player);
                 case "MEMBERS" -> openMembers(player, id);
+                case "VISITORS" -> openVisitors(player, id);
                 case "INVITE" -> openInviteMenu(player, id);
                 case "EXPANSION" -> openExpansion(player, id);
                 case "RESIZE" -> beginResize(player, id);
