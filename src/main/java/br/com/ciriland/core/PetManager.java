@@ -2091,12 +2091,30 @@ target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
 
         double distance = pet.getLocation().distanceSquared(approach);
         if (distance > 2.25) {
-            // Dono e mãe recebem deslocamento especial até alvos já encontrados.
+            // Se o pathfinder ficar preso por obstáculos, faz uma recuperação curta
+            // para uma posição livre ao lado do bloco (sem atravessar paredes/claims).
+            UUID petId = pet.getUniqueId();
+            long lastProgress = movementProgressAt.getOrDefault(petId, now);
+            boolean stuckNearTarget = now - lastProgress >= 6000L && distance <= 400.0;
+            if (stuckNearTarget && approach.getChunk().isLoaded()
+                && !dangerAt(approach) && claims.canBuildAt(owner, target.getLocation())
+                && approach.getBlock().isPassable()
+                && approach.clone().add(0, 1, 0).getBlock().isPassable()) {
+                pet.getPathfinder().stopPathfinding();
+                if (pet.teleport(approach.clone().add(0, 0.1, 0))) {
+                    pathGoals.remove(petId);
+                    pathRefreshAt.remove(petId);
+                    movementSamples.put(petId, pet.getLocation().clone());
+                    movementProgressAt.put(petId, now);
+                    return;
+                }
+            }
+            // Dono também pode recuperar o pet quando o alvo está muito distante.
             if(isOwner(owner)&&distance>4096&&approach.getChunk().isLoaded()
                 &&!dangerAt(approach)&&claims.canBuildAt(owner,target.getLocation())){
                 pet.teleport(approach.clone().add(0,0.1,0));return;
             }
-            movePetTo(pet, approach, 1.10 + intelligence(owner) * 0.035);
+            movePetTo(pet, approach, 1.25 + intelligence(owner) * 0.045);
             playModel(pet, "walk", false);
             return;
         }
