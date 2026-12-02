@@ -66,6 +66,8 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Vector;
+import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.scoreboard.Team;
 
 public final class PetManager implements Listener {
     private final CirilandCore plugin;
@@ -105,6 +107,7 @@ public final class PetManager implements Listener {
     private static final String PET_QUANTITY = color("&8✦ &5THE WORLD SMP &8- &eQuantidade da Expedição");
     private static final String UPGRADES = color("&8✦ &5THE WORLD SMP &8- &bUpgrades");
     private static final String COSMETICS = color("&8✦ &5THE WORLD SMP &8- &dPersonalização");
+    private static final String OUTLINES_TITLE = color("&8✦ &bContornos do Companheiro");
     private static final String PET_STORE = color("&8✦ &5THE WORLD SMP &8- &aLoja de Pets");
     private static final String PET_SKINS = color("&8✦ &5THE WORLD SMP &8- &dSkins e Habilidades");
     private static final String PET_FORMS = color("&8✦ &5THE WORLD SMP &8- &dFormas do Dono");
@@ -508,6 +511,12 @@ public final class PetManager implements Listener {
     }
 
     private void attachModel(Player owner, Entity entity) {
+        // O modelo humano do BetterModel distorce o Axolote no cliente Bedrock.
+        // Para essa espécie, mantenha o mob vanilla e o capacete aquático.
+        if (entity != null && entity.getType() == EntityType.AXOLOTL) {
+            removeModel(entity);
+            return;
+        }
         if (modelHook == null || modelAttachMethod == null) return;
         try {
             String skin = data.getString(path(owner, "skin"), owner.getName());
@@ -647,6 +656,7 @@ public final class PetManager implements Listener {
         if (pet != null) {
             removeModel(pet);
             attachModel(player, pet);
+            updateName(player, pet);
         }
         player.sendMessage(prefix() + color("&aSkin do companheiro definida para &f" + account + "&a."));
     }
@@ -863,6 +873,8 @@ public final class PetManager implements Listener {
         inv.setItem(40, icon(Material.GLOWSTONE_DUST, "&eBrilho do companheiro",
             List.of(data.getBoolean(path(player, "glowing"), false) ? "&aAtivado" : "&7Desativado",
                 "&7Alterna o contorno brilhante"), "TOGGLE_GLOW"));
+        inv.setItem(42, icon(Material.GLOW_INK_SAC, "&bCores do contorno",
+            List.of("&7Escolha entre 16 cores", "&eClique para personalizar"), "OUTLINES_MENU"));
         inv.setItem(41, icon(Material.NAME_TAG, "&bMostrar nome acima do pet",
             List.of(data.getBoolean(path(player, "name-visible"), true) ? "&aVisível" : "&7Oculto"),
             "TOGGLE_NAMETAG"));
@@ -873,6 +885,34 @@ public final class PetManager implements Listener {
         inv.setItem(51, icon(Material.NETHER_STAR, "&dSkins e habilidades",
             List.of("&7Abrir catálogo de espécies e habilidades"), "SKINS_MENU"));
         inv.setItem(53, icon(Material.ARROW, "&eVoltar", List.of(), "BACK"));
+        frame(inv);
+        player.openInventory(inv);
+    }
+
+    private void openOutlineMenu(Player player) {
+        Inventory inv = Bukkit.createInventory(null, 54, OUTLINES_TITLE);
+        String selected = data.getString(path(player, "outline-color"), "AQUA");
+        inv.setItem(4, icon(Material.GLOW_INK_SAC, "&b&lCONTORNO DO COMPANHEIRO",
+            List.of("&7Escolha a cor do brilho externo", "&7A seleção fica salva por jogador"), "HEADER"));
+        String[] ids = {"WHITE","AQUA","DARK_AQUA","BLUE","DARK_BLUE","DARK_PURPLE","LIGHT_PURPLE","GOLD",
+            "YELLOW","GREEN","DARK_GREEN","RED","DARK_RED","GRAY","DARK_GRAY","BLACK"};
+        String[] names = {"Branco","Ciano","Turquesa escuro","Azul","Azul escuro","Roxo escuro","Rosa","Dourado",
+            "Amarelo","Verde","Verde escuro","Vermelho","Vermelho escuro","Cinza","Cinza escuro","Preto"};
+        Material[] icons = {Material.WHITE_DYE,Material.LIGHT_BLUE_DYE,Material.CYAN_DYE,Material.BLUE_DYE,
+            Material.LAPIS_LAZULI,Material.PURPLE_DYE,Material.MAGENTA_DYE,Material.ORANGE_DYE,
+            Material.YELLOW_DYE,Material.LIME_DYE,Material.GREEN_DYE,Material.RED_DYE,Material.BROWN_DYE,
+            Material.LIGHT_GRAY_DYE,Material.GRAY_DYE,Material.BLACK_DYE};
+        int[] slots = {10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29};
+        for (int i = 0; i < ids.length; i++) {
+            String id = ids[i];
+            inv.setItem(slots[i], icon(icons[i], "&f" + names[i],
+                List.of(id.equals(selected) ? "&aContorno selecionado" : "&eClique para selecionar"),
+                "OUTLINE:" + id));
+        }
+        inv.setItem(31, icon(Material.BARRIER, "&7Sem contorno",
+            List.of("NONE".equals(selected) ? "&aSelecionado" : "&eDesativar o contorno"),
+            "OUTLINE:NONE"));
+        inv.setItem(49, icon(Material.ARROW, "&eVoltar", List.of(), "BACK"));
         frame(inv);
         player.openInventory(inv);
     }
@@ -1038,6 +1078,17 @@ public final class PetManager implements Listener {
             if (action.startsWith("FORM:") && isOwner(player)) { setPetType(player, action.substring(5)); return; }
             return;
         }
+        if (title.equals(OUTLINES_TITLE)) {
+            if (action.startsWith("OUTLINE:")) {
+                data.set(path(player, "outline-color"), action.substring(8));
+                save();
+                Mob pet = getPet(player);
+                if (pet != null) updateName(player, pet);
+                openOutlineMenu(player);
+                return;
+            }
+            if (action.equals("BACK")) { openCosmetics(player); return; }
+        }
         if (title.equals(EQUIP)) { equipmentClick(player, event, raw, action); return; }
         if (action.equals("CLOSE")) { player.closeInventory(); return; }
         if (action.equals("BACK")) { openMain(player); return; }
@@ -1046,6 +1097,7 @@ public final class PetManager implements Listener {
         if (action.equals("EQUIP")) { openEquipment(player); return; }
         if (action.equals("UPGRADES")) { openUpgrades(player); return; }
         if (action.equals("COSMETICS")) { openCosmetics(player); return; }
+        if (action.equals("OUTLINES_MENU")) { openOutlineMenu(player); return; }
         if (action.equals("STORE") || action.equals("SKINS_MENU")) { openPetSkins(player); return; }
         if (action.equals("OWNER_FORMS")) { openOwnerForms(player); return; }
         if (action.equals("RECALL")) { recall(player); player.closeInventory(); return; }
@@ -2749,6 +2801,49 @@ public final class PetManager implements Listener {
         return 0.0;
     }
 
+    private ChatColor outlineChatColor(Player owner) {
+        String selected = data.getString(path(owner, "outline-color"), "AQUA");
+        try {
+            ChatColor color = ChatColor.valueOf(selected);
+            return color.isColor() ? color : ChatColor.AQUA;
+        } catch (IllegalArgumentException ex) {
+            return ChatColor.AQUA;
+        }
+    }
+
+    private void clearPetOutline(Mob pet) {
+        if (pet == null || Bukkit.getScoreboardManager() == null) return;
+        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
+        String entry = pet.getUniqueId().toString();
+        Team team = board.getEntryTeam(entry);
+        if (team != null && team.getName().startsWith("cpet")) {
+            team.removeEntry(entry);
+            if (team.getEntries().isEmpty()) team.unregister();
+        }
+    }
+
+    private void applyPetOutline(Player owner, Mob pet, boolean enabled) {
+        if (!enabled || "NONE".equalsIgnoreCase(data.getString(path(owner, "outline-color"), "AQUA"))) {
+            pet.setGlowing(false);
+            clearPetOutline(pet);
+            return;
+        }
+        pet.setGlowing(true);
+        if (Bukkit.getScoreboardManager() == null) return;
+        Scoreboard board = Bukkit.getScoreboardManager().getMainScoreboard();
+        String entry = pet.getUniqueId().toString();
+        String teamName = "cpet" + entry.replace("-", "").substring(0, 12);
+        Team current = board.getEntryTeam(entry);
+        Team team = board.getTeam(teamName);
+        if (current != null && current != team) {
+            if (current.getName().startsWith("cpet")) current.removeEntry(entry);
+            else return;
+        }
+        if (team == null) team = board.registerNewTeam(teamName);
+        team.setColor(outlineChatColor(owner));
+        team.addEntry(entry);
+    }
+
     private void updateName(Player owner, Mob pet) {
         String suffix = isAngry(owner) ? " &c>:( "
             : energy(owner) < 18 ? " &7zZ"
@@ -2762,7 +2857,7 @@ public final class PetManager implements Listener {
         };
         pet.setCustomName(color("&8[&dPet&8] " + nameColor + name(owner) + suffix));
         pet.setCustomNameVisible(data.getBoolean(path(owner, "name-visible"), true));
-        pet.setGlowing(data.getBoolean(path(owner, "glowing"), false));
+        applyPetOutline(owner, pet, data.getBoolean(path(owner, "glowing"), false));
     }
 
     private void emote(Mob pet, String emote) {
