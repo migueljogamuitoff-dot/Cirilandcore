@@ -1104,12 +1104,21 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private void giveRank(CommandSender sender, String[] args) {
-        boolean authorized = sender instanceof Player player
+        boolean staffDonor = sender instanceof Player staffPlayer
+            && plugin.getProgressionManager() != null
+            && !plugin.getProgressionManager().staffRole(staffPlayer).isEmpty();
+        boolean authorized = staffDonor || (sender instanceof Player player
             ? (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01")
                 || player.getName().equalsIgnoreCase("DreamPvP3617")) || player.hasPermission("ciriland.admin") || player.isOp()
-            : sender.hasPermission("ciriland.admin");
+            : sender.hasPermission("ciriland.admin"));
         if (!authorized) {
             sender.sendMessage(prefix() + color("&cSomente o dono ou um administrador pode doar ranks."));
+            return;
+        }
+        if (staffDonor && !(args.length == 4 && args[0].equalsIgnoreCase("cargo")
+            || args.length == 3 && args[0].equalsIgnoreCase("cargo")
+            || args.length == 2 && (args[0].equalsIgnoreCase("vip") || args[0].equalsIgnoreCase("supervip")))) {
+            sender.sendMessage(prefix() + color("&cA equipe só pode doar VIP e SuperVIP. TAGs e kits de equipe são exclusivos do dono."));
             return;
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("TAG")
@@ -1181,6 +1190,20 @@ public final class EconomyMarketKits implements Listener {
             sender.sendMessage(prefix() + color("&cCargo inválido. Use vip ou supervip."));
             return;
         }
+        String donationPath = null;
+        String donorRole = "";
+        if (staffDonor && sender instanceof Player staffPlayer) {
+            donorRole = plugin.getProgressionManager().staffRole(staffPlayer);
+            String day = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).toString();
+            donationPath = "staff-donations." + staffPlayer.getUniqueId() + "." + day;
+            int donatedToday = economy.getInt(donationPath, 0);
+            if (donatedToday >= 10) {
+                plugin.getProgressionManager().revokeStaffTag(staffPlayer, donorRole,
+                    "ultrapassou o limite diário de 10 doações de VIP/SuperVIP");
+                sender.sendMessage(prefix() + color("&cLimite excedido: você já doou 10 kits hoje. Sua TAG foi removida."));
+                return;
+            }
+        }
         Player target = Bukkit.getPlayerExact(cargoSyntax ? args[3] : legacyCargoSyntax ? args[2] : args[1]);
         if (target == null) {
             sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber o rank."));
@@ -1197,6 +1220,12 @@ public final class EconomyMarketKits implements Listener {
             economy.set(key, previous.isEmpty() ? null : previous);
             sender.sendMessage(prefix() + color("&cNão foi possível salvar o rank."));
             return;
+        }
+        if (donationPath != null) {
+            economy.set(donationPath, economy.getInt(donationPath, 0) + 1);
+            if (!saveChecked(economy, economyFile)) {
+                sender.sendMessage(prefix() + color("&cRank entregue, mas não foi possível gravar o contador de doações. Avise o dono."));
+            }
         }
         String label = rank.equals("supervip") ? "&6SuperVIP" : "&eVIP";
         String timeLabel = durationMillis == 0L ? "permanente" : "por " + args[2];
