@@ -1057,7 +1057,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.ENDER_PEARL, 24, kit);
             }
             case "dono" -> {
-                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 5, 4);
+                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 10, 10);
                 giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:10", "unbreaking:10", "fire_aspect:10", "looting:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:10", "unbreaking:10", "fortune:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:10", "unbreaking:10", "sharpness:10", "mending:10");
