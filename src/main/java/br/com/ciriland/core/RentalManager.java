@@ -9,9 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.bukkit.Bukkit;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -70,7 +68,6 @@ public final class RentalManager implements Listener {
     };
     private final java.util.Map<UUID, String> pending = new java.util.HashMap<>();
     private final Set<String> trackedRentalBlocks = new HashSet<>();
-    private final Map<UUID, BossBar> rentalBars = new java.util.HashMap<>();
 
     public RentalManager(CirilandCore plugin, EconomyMarketKits economy, ClaimsManager claims) {
         this.plugin = plugin;
@@ -753,55 +750,42 @@ public final class RentalManager implements Listener {
         long now = System.currentTimeMillis();
         for (Player player : Bukkit.getOnlinePlayers()) {
             for (ItemStack item : player.getInventory().getContents()) updateRentalClock(item, now);
-            updateRentalBossBar(player, now);
+            updateRentalActionBar(player, now);
         }
     }
 
-    private void updateRentalBossBar(Player player, long now) {
-        String selectedPath = null;
+    private void updateRentalActionBar(Player player, long now) {
         String selectedKind = null;
         long selectedEnd = Long.MAX_VALUE;
-        long selectedStart = 0L;
         String id = player.getUniqueId().toString();
         ConfigurationSection items = data.getConfigurationSection("active-items");
         if (items != null) for (String key : items.getKeys(false)) {
             String path = "active-items." + key;
             if (!id.equals(data.getString(path + ".renter"))) continue;
             long end = data.getLong(path + ".endsAt");
-            if (end < selectedEnd) { selectedEnd=end; selectedStart=data.getLong(path+".startedAt",end-900000L); selectedPath=path; selectedKind="Item"; }
+            if (end < selectedEnd) { selectedEnd=end; selectedKind="Item"; }
         }
         ConfigurationSection properties = data.getConfigurationSection("active-properties");
         if (properties != null) for (String key : properties.getKeys(false)) {
             String path = "active-properties." + key;
             if (!id.equals(data.getString(path + ".renter"))) continue;
             long end = data.getLong(path + ".endsAt");
-            if (end < selectedEnd) { selectedEnd=end; selectedStart=data.getLong(path+".startedAt",end-900000L); selectedPath=path; selectedKind="Terreno"; }
+            if (end < selectedEnd) { selectedEnd=end; selectedKind="Terreno"; }
         }
-        if (selectedPath == null) {
-            BossBar old = rentalBars.remove(player.getUniqueId());
-            if (old != null) old.removeAll();
-            return;
-        }
-        long total = Math.max(1000L, selectedEnd - selectedStart);
+        if (selectedKind == null) return;
+        if (plugin.getTpaManager() != null && plugin.getTpaManager().isCountingDown(player.getUniqueId())) return;
         long remaining = Math.max(0L, selectedEnd - now);
-        BossBar bar = rentalBars.computeIfAbsent(player.getUniqueId(), key -> {
-            BossBar created = Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SOLID);
-            created.addPlayer(player); created.setVisible(true); return created;
-        });
-        bar.addPlayer(player);
-        bar.setTitle(color("&d⌛ ALUGUEL &8• &f" + selectedKind + " &8• &e" + formatRemaining(remaining)));
-        bar.setProgress(Math.max(0.0, Math.min(1.0, remaining / (double) total)));
+        player.sendActionBar(LegacyComponentSerializer.legacyAmpersand().deserialize(
+            "&d⌛ ALUGUEL &8• &f" + selectedKind + " &8• &e" + formatRemaining(remaining)));
     }
 
     public void shutdown() {
-        rentalBars.values().forEach(BossBar::removeAll);
-        rentalBars.clear();
+        // Os temporizadores de aluguel usam a Action Bar; não há BossBars.
     }
-    
+
     @EventHandler
     public void onRentalViewerQuit(PlayerQuitEvent event) {
-        BossBar bar = rentalBars.remove(event.getPlayer().getUniqueId());
-        if (bar != null) bar.removeAll();
+        // Nenhuma barra persistente precisa ser removida.
     }
 
     private void updateRentalClock(ItemStack item, long now) {
