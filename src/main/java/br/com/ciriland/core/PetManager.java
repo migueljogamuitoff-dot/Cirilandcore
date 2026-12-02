@@ -449,10 +449,10 @@ public final class PetManager implements Listener {
             List.of("&7Escolha qualquer espécie listada", "&7Você mantém TODAS as habilidades extras",
                 "&7Com Wither Boss preservado e sem sistema de escala"),"HEADER"));
         Material[] icons={Material.ZOMBIE_HEAD,Material.SKELETON_SKULL,Material.CREEPER_HEAD,Material.SPIDER_EYE,
-            Material.BONE,Material.SWEET_BERRIES,Material.HONEYCOMB,Material.BLAZE_ROD,Material.ENDER_PEARL,
-            Material.IRON_BLOCK,Material.CAT_SPAWN_EGG,Material.PORKCHOP,Material.BEEF,Material.ALLAY_SPAWN_EGG,
-            Material.TROPICAL_FISH,Material.SLIME_BALL,Material.MAGMA_CREAM,Material.PHANTOM_MEMBRANE,
-            Material.RAVAGER_SPAWN_EGG,Material.WITHER_SKELETON_SKULL};
+            Material.BLAZE_ROD,Material.ENDER_PEARL,Material.IRON_BLOCK,Material.CAT_SPAWN_EGG,Material.PORKCHOP,
+            Material.BEEF,Material.ALLAY_SPAWN_EGG,Material.TROPICAL_FISH,Material.TURTLE_HELMET,Material.SNOWBALL,
+            Material.BAMBOO,Material.SLIME_BALL,Material.MAGMA_CREAM,Material.PHANTOM_MEMBRANE,
+            Material.ROTTEN_FLESH,Material.WITHER_SKELETON_SKULL};
         int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
         for(int i=0;i<OWNER_FORMS.length;i++){
             String type=OWNER_FORMS[i];
@@ -812,12 +812,14 @@ public final class PetManager implements Listener {
         String selectedAura = data.getString(path(player, "aura"), "NONE");
         inv.setItem(4, icon(Material.NETHER_STAR, "&d&lVISUAL DO COMPANHEIRO",
             List.of("&7Personalize aparência, nome e efeitos", "&7As escolhas ficam salvas na sua conta"), "HEADER"));
-        String[] auraIds = {"PURPLE", "GOLD", "BLUE", "GREEN", "RED", "WHITE", "SOUL", "NONE"};
-        Material[] auraItems = {Material.AMETHYST_SHARD, Material.GOLD_INGOT, Material.PRISMARINE_CRYSTALS,
-            Material.EMERALD, Material.REDSTONE, Material.QUARTZ, Material.SOUL_LANTERN, Material.BARRIER};
-        String[] auraNames = {"&5Aura violeta", "&6Aura dourada", "&bAura azul", "&aAura verde",
-            "&cAura vermelha", "&fAura branca", "&8Aura das almas", "&7Sem aura"};
-        int[] auraSlots = {10, 11, 12, 13, 14, 15, 16, 19};
+        String[] auraIds = {"PURPLE","GOLD","BLUE","GREEN","RED","WHITE","SOUL","CYAN","ORANGE","PINK","NONE"};
+        Material[] auraItems = {Material.AMETHYST_SHARD,Material.GOLD_INGOT,Material.PRISMARINE_CRYSTALS,
+            Material.EMERALD,Material.REDSTONE,Material.QUARTZ,Material.SOUL_LANTERN,Material.LIGHT_BLUE_DYE,
+            Material.ORANGE_DYE,Material.PINK_DYE,Material.BARRIER};
+        String[] auraNames = {"&5Aura violeta","&6Aura dourada","&bAura azul","&aAura verde",
+            "&cAura vermelha","&fAura branca","&8Aura das almas","&3Aura ciano","&6Aura flamejante",
+            "&dAura rosa","&7Sem aura"};
+        int[] auraSlots = {10,11,12,13,14,15,16,17,19,20,21};
         for (int i = 0; i < auraIds.length; i++) {
             String id = auraIds[i];
             inv.setItem(auraSlots[i], icon(auraItems[i], auraNames[i],
@@ -827,11 +829,13 @@ public final class PetManager implements Listener {
         }
         inv.setItem(28, icon(Material.NAME_TAG, "&e&lCOR DO NOME",
             List.of("&7Escolha a cor exibida acima do pet"), "HEADER"));
-        String[] colorIds = {"WHITE", "AQUA", "GOLD", "RED", "GREEN", "LIGHT_PURPLE", "YELLOW"};
-        String[] colorNames = {"&fBranco", "&bCiano", "&6Dourado", "&cVermelho", "&aVerde", "&dRosa", "&eAmarelo"};
-        Material[] colorItems = {Material.WHITE_DYE, Material.LIGHT_BLUE_DYE, Material.ORANGE_DYE,
-            Material.RED_DYE, Material.LIME_DYE, Material.PINK_DYE, Material.YELLOW_DYE};
-        int[] colorSlots = {29, 30, 31, 32, 33, 34, 35};
+        String[] colorIds = {"WHITE","AQUA","DARK_AQUA","BLUE","GOLD","RED","GREEN","LIGHT_PURPLE","DARK_PURPLE","YELLOW","GRAY"};
+        String[] colorNames = {"&fBranco","&bCiano","&3Turquesa","&9Azul","&6Dourado","&cVermelho",
+            "&aVerde","&dRosa","&5Roxo","&eAmarelo","&7Cinza"};
+        Material[] colorItems = {Material.WHITE_DYE,Material.LIGHT_BLUE_DYE,Material.CYAN_DYE,Material.BLUE_DYE,
+            Material.ORANGE_DYE,Material.RED_DYE,Material.LIME_DYE,Material.PINK_DYE,Material.PURPLE_DYE,
+            Material.YELLOW_DYE,Material.GRAY_DYE};
+        int[] colorSlots = {29,30,31,32,33,34,35,36,37,38,39};
         String selectedColor = data.getString(path(player, "name-color"), "WHITE");
         for (int i = 0; i < colorIds.length; i++) {
             String id = colorIds[i];
