@@ -1543,6 +1543,7 @@ public final class EconomyMarketKits implements Listener {
             case "pro" -> "&8[&bPRO&8] ";
             case "ajudante" -> "&8[&aAJUDANTE&8] ";
             case "mod" -> "&8[&cMOD&8] ";
+            case "promotor" -> "&8[&6PROMOTOR&8] ";
             default -> "&8[&dDONO&8] ";
         };
     }
@@ -1593,8 +1594,12 @@ public final class EconomyMarketKits implements Listener {
         inv.setItem(4, kitIcon(Material.NETHERITE_SWORD, "pro", "&b&lKIT PRO",
             "&7Desbloqueio: 1000 mobs derrotados + 50 jogadores diferentes no PvP"));
         String role = plugin.getProgressionManager() == null ? "" : plugin.getProgressionManager().staffRole(p);
-        boolean owner = plugin.getProgressionManager() != null && plugin.getProgressionManager().isServerOwner(p);
+        boolean owner = plugin.getProgressionManager() != null && plugin.getProgressionManager().isServerOwner(p)
+            || p.hasPermission("ciriland.admin") || p.isOp();
+        boolean promotor = plugin.getProgressionManager() != null
+            && plugin.getProgressionManager().hasStaffTag(p, "PROMOTOR");
         if (!role.isEmpty() || owner) inv.setItem(16, kitIcon(Material.DIAMOND_CHESTPLATE, "ajudante", "&a&lKIT AJUDANTE", "&7Equipamento de equipe • encantamentos nível 6"));
+        if (promotor || owner) inv.setItem(19, kitIcon(Material.FIREWORK_ROCKET, "promotor", "&6&lKIT PROMOTOR", "&7Equipamento nível Dono • 5 de cada item • cooldown 24h"));
         if (role.equals("MOD") || owner) inv.setItem(25, kitIcon(Material.NETHERITE_CHESTPLATE, "mod", "&c&lKIT MOD", "&7Equipamento superior • encantamentos nível 8"));
         if (owner || p.hasPermission("ciriland.kit.dono") || p.hasPermission("ciriland.admin") || p.isOp()) {
             inv.setItem(18, kitIcon(Material.BEACON, "dono", "&d&lKIT DO DONO", "&7Equipamento exclusivo do proprietário"));
