@@ -42,6 +42,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private FurnaceCraftManager furnaceCraftManager;
     private StaffToolsManager staffToolsManager;
     private ChunkLoaderManager chunkLoaderManager;
+    private ServerMaintenanceManager maintenanceManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -80,6 +81,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(workOrderManager, this);
         Bukkit.getPluginManager().registerEvents(rentalManager, this);
         progressionManager = new ProgressionManager(this);
+        maintenanceManager = new ServerMaintenanceManager(this);
+        Bukkit.getPluginManager().registerEvents(maintenanceManager, this);
         petManager = new PetManager(this, claimsManager);
         clanManager = new ClanManager(this);
         Bukkit.getPluginManager().registerEvents(clanManager, this);
@@ -93,6 +96,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (petManager != null) petManager.shutdown();
+        if (maintenanceManager != null) maintenanceManager.shutdown();
         if (staffToolsManager != null) staffToolsManager.shutdown();
         if (chunkLoaderManager != null) chunkLoaderManager.shutdown();
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
