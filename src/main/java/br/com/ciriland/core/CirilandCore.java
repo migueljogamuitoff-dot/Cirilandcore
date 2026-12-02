@@ -159,7 +159,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     private boolean handleAdmin(CommandSender sender, String[] args) {
         boolean namedAdmin = sender instanceof Player player
-            && (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01"));
+            && (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01") || player.getName().equalsIgnoreCase("DreamPvP3617"));
         if (!namedAdmin && !sender.hasPermission("ciriland.admin")) {
             sender.sendMessage(message("no-permission"));
             return true;
