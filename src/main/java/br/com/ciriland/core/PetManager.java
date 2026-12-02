@@ -327,8 +327,6 @@ public final class PetManager implements Listener {
 
     private double configuredScale(Player owner) {
         double value = defaultScale(owner);
-        if (isSuperVip(owner) && !isOwner(owner) && data.getString(path(owner, "pet-type"), "").equals("WARDEN"))
-            value = data.getDouble(path(owner, "scale"), 0.42);
         double min = isOwner(owner) ? OWNER_MIN_SCALE : SUPERVIP_MIN_SCALE;
         double max = isOwner(owner) ? OWNER_MAX_SCALE : SUPERVIP_MAX_SCALE;
         return Math.max(min, Math.min(max, value));
@@ -351,23 +349,45 @@ public final class PetManager implements Listener {
     private void setPetScale(Player player, double value) {
         if (!Double.isFinite(value)) return;
         boolean owner = isOwner(player);
-        boolean superWarden = isSuperVip(player)
-            && data.getString(path(player, "pet-type"), "").equals("WARDEN");
-        if (!owner && !superWarden) {
-            player.sendMessage(prefix() + color("&cAjuste de tamanho é exclusivo do dono e do SuperVIP com Mini Warden."));
+        if (!owner) {
+            player.sendMessage(prefix() + color("&cAjuste de tamanho é exclusivo do dono."));
             return;
         }
-        double min = owner ? OWNER_MIN_SCALE : SUPERVIP_MIN_SCALE;
-        double max = owner ? OWNER_MAX_SCALE : SUPERVIP_MAX_SCALE;
+        double min = OWNER_MIN_SCALE;
+        double max = OWNER_MAX_SCALE;
         if (value < min || value > max) {
             player.sendMessage(prefix() + color("&cTamanho permitido: &f" + min + " até " + max + (owner ? " &7(limite nativo do Minecraft)." : " &7(limite SuperVIP).")));
             return;
         }
         data.set(path(player, "scale"), value);
         save();
-        Mob pet = getPet(player);
-        if (pet != null) applyScale(player, pet);
-        player.sendMessage(prefix() + color("&aTamanho do pet atualizado para &f" + value + "x&a."));
+        Mob old = getPet(player);
+        if (old != null && old.isValid()) {
+            Location at = old.getLocation().clone();
+            EntityType type = old.getType();
+            removeModel(old);
+            old.remove();
+            active.remove(player.getUniqueId());
+            data.set(path(player, "entity"), null);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!player.isOnline()) return;
+                try {
+                    Entity entity = player.getWorld().spawnEntity(at, type, CreatureSpawnEvent.SpawnReason.CUSTOM);
+                    if (!(entity instanceof Mob replacement)) { entity.remove(); return; }
+                    registerPet(player, replacement);
+                    active.put(player.getUniqueId(), replacement);
+                    data.set(path(player, "entity"), replacement.getUniqueId().toString());
+                    applyScale(player, replacement);
+                    applyGear(player, replacement);
+                    updateName(player, replacement);
+                    save();
+                } catch (RuntimeException ex) {
+                    plugin.getLogger().warning("Falha ao recriar pet para aplicar escala: " + ex.getMessage());
+                    player.sendMessage(prefix() + color("&cNão foi possível atualizar o tamanho. Chame o pet novamente."));
+                }
+            });
+        }
+        player.sendMessage(prefix() + color("&aTamanho do pet atualizado para &f" + value + "x&a. O modelo foi recriado."));
     }
 
     private void openPetStore(Player player) {
@@ -379,7 +399,7 @@ public final class PetManager implements Listener {
         Inventory inv = Bukkit.createInventory(null, 54, PET_SKINS);
         inv.setItem(4, icon(Material.NETHER_STAR, "&d&lTHE WORLD SMP — SKINS DE PET",
             List.of("&7Compre skins permanentes para seu pet", "&7Cada skin aumenta a inteligência da conta",
-                "&7Inteligência atual: &e" + intelligence(player) + "/10", "&7VIP: mini Wither Boss | SuperVIP: mini Warden"), "HEADER"));
+                "&7Inteligência atual: &e" + intelligence(player) + "/10", "&7VIP/SuperVIP: mini Wither Boss"), "HEADER"));
         Material[] icons = {Material.ZOMBIE_HEAD, Material.SKELETON_SKULL, Material.SPIDER_EYE,
             Material.BONE, Material.SWEET_BERRIES, Material.HONEYCOMB, Material.GUNPOWDER,
             Material.BLAZE_ROD, Material.IRON_BLOCK, Material.ENDER_PEARL};
@@ -397,9 +417,6 @@ public final class PetManager implements Listener {
         inv.setItem(31, icon(Material.WITHER_SKELETON_SKULL, "&cMini Wither Boss — VIP",
             List.of("&7Pet especial de rank VIP", "&7Habilidade: Pulso da Decadência",
                 isVip(player) ? "&aSeu rank libera este pet" : "&cRequer VIP"), "RANK:WITHER"));
-        inv.setItem(32, icon(Material.SCULK_CATALYST, "&5Mini Warden — SuperVIP",
-            List.of("&7Pet especial de rank SuperVIP", "&7Habilidade: Pulso Sônico",
-                isSuperVip(player) ? "&aSeu rank libera este pet" : "&cRequer SuperVIP"), "RANK:WARDEN"));
         inv.setItem(49, icon(Material.ARROW, "&eVoltar", List.of(), "BACK"));
         frame(inv);
         player.openInventory(inv);
@@ -465,7 +482,7 @@ public final class PetManager implements Listener {
         boolean allowed=isOwner(player)
             || unlockedTypes(player).contains(type)
             || (type.equals("WITHER") && isVip(player))
-            || (type.equals("WARDEN") && isSuperVip(player));
+            ;
         if (!allowed) {
             player.sendMessage(prefix()+color("&cVocê ainda não desbloqueou essa espécie. Compre na loja de pets."));
             return;
@@ -509,17 +526,15 @@ public final class PetManager implements Listener {
 
     private void openSizeMenu(Player player) {
         boolean owner=isOwner(player);
-        boolean superWarden=isSuperVip(player) && data.getString(path(player,"pet-type"),"").equals("WARDEN");
-        if (!owner && !superWarden) {
-            player.sendMessage(prefix()+color("&cSomente o dono e o SuperVIP com Mini Warden podem ajustar o tamanho."));
+        if (!owner) {
+            player.sendMessage(prefix()+color("&cSomente o dono pode ajustar o tamanho."));
             return;
         }
         Inventory inv=Bukkit.createInventory(null,45,PET_SIZE);
         inv.setItem(4,icon(Material.SPYGLASS,"&b&lESCALA DO COMPANHEIRO",
-            List.of(owner?"&7Faixa completa permitida pelo Minecraft: 0.0625x–16x":"&7Limite SuperVIP: 0.35x–1.5x",
+            List.of("&7Faixa permitida: 0.0625x–16x",
                 "&7Escala atual: &f"+String.format(java.util.Locale.US,"%.2f",data.getDouble(path(player,"scale"),defaultScale(player)))+"x"),"HEADER"));
-        double[] sizes=owner?new double[]{0.0625,0.10,0.15,0.20,0.30,0.5,0.75,1,1.5,2,4,8,16}
-            :new double[]{0.35,0.42,0.5,0.75,1,1.25,1.5};
+        double[] sizes=new double[]{0.0625,0.10,0.15,0.20,0.30,0.5,0.75,1,1.5,2,4,8,16};
         int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24};
         for(int i=0;i<sizes.length;i++){
             double value=sizes[i];
@@ -742,9 +757,6 @@ public final class PetManager implements Listener {
                 List.of("&7Ajuste de 0.0625x até 16x"), "SIZE_MENU"));
             inv.setItem(24, icon(Material.NETHER_STAR, "&dTodas as habilidades extras",
                 List.of("&7Seu pet acumula as habilidades de todas as espécies"), "OWNER_FORMS"));
-        } else if (isSuperVip(player) && data.getString(path(player, "pet-type"), "").equals("WARDEN")) {
-            inv.setItem(22, icon(Material.SPYGLASS, "&bTamanho do Mini Warden",
-                List.of("&7Ajuste limitado: 0.35x até 1.5x"), "SIZE_MENU"));
         }
         inv.setItem(31, icon(Material.HEART_OF_THE_SEA, "&cConfiança e cansaço",
             List.of("&7Confiança: &f" + (100 - data.getInt(path(player, "anger"), 0)) + "%",
@@ -1033,7 +1045,6 @@ public final class PetManager implements Listener {
             if (action.startsWith("RANK:")) {
                 String premium=action.substring(5);
                 if (premium.equals("WITHER") && isVip(player)) setPetType(player,"WITHER");
-                else if (premium.equals("WARDEN") && isSuperVip(player)) setPetType(player,"WARDEN");
                 else player.sendMessage(prefix()+color("&cEsse pet exige o rank indicado."));
                 return;
             }
