@@ -13,7 +13,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.attribute.Attribute;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
@@ -427,7 +426,7 @@ public final class PetManager implements Listener {
             Material.BONE,Material.SWEET_BERRIES,Material.HONEYCOMB,Material.BLAZE_ROD,Material.ENDER_PEARL,
             Material.IRON_BLOCK,Material.CAT_SPAWN_EGG,Material.PORKCHOP,Material.BEEF,Material.ALLAY_SPAWN_EGG,
             Material.TROPICAL_FISH,Material.SLIME_BALL,Material.MAGMA_CREAM,Material.PHANTOM_MEMBRANE,
-            Material.RAVAGER_SPAWN_EGG,Material.SCULK_CATALYST,Material.WITHER_SKELETON_SKULL};
+            Material.RAVAGER_SPAWN_EGG,Material.WITHER_SKELETON_SKULL};
         int[] slots={10,11,12,13,14,15,16,19,20,21,22,23,24,25,28,29,30,31,32,33,34};
         for(int i=0;i<OWNER_FORMS.length;i++){
             String type=OWNER_FORMS[i];
