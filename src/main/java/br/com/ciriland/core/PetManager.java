@@ -32,6 +32,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.entity.Mob;
 import org.bukkit.entity.Wither;
+import org.bukkit.entity.Warden;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -1523,7 +1524,6 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
-            if (pet instanceof Warden warden) calmWarden(warden, owner);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             double energy = energy(owner);
