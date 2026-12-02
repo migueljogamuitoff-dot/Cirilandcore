@@ -503,6 +503,12 @@ public final class EconomyMarketKits implements Listener {
         String name=stack.getType().name();
         if(name.equals("NETHER_STAR")||name.equals("DRAGON_HEAD")||name.equals("DRAGON_EGG"))return false;
         if(name.endsWith("_BOAT")||name.endsWith("_CHEST_BOAT"))return false;
+        if(stack.hasItemMeta()){
+            for(NamespacedKey key:stack.getItemMeta().getPersistentDataContainer().getKeys()){
+                String id=key.getKey();
+                if(id.equals("player_bag")||id.equals("furnace_item_type"))return false;
+            }
+        }
         if(!stack.hasItemMeta())return true;
         // Nomes, lore e encantamentos de kits são vendáveis; PDC continua protegido
         // para evitar vender ferramentas de terreno, aluguel e itens especiais vinculados.
@@ -515,8 +521,9 @@ public final class EconomyMarketKits implements Listener {
         String display=ChatColor.stripColor(stack.getItemMeta().getDisplayName());
         if(display==null)return false;
         String upper=display.toUpperCase(java.util.Locale.ROOT);
-        return upper.contains("[INICIANTE]")||upper.contains("[VIP]")||upper.contains("[SUPERVIP]")
+        boolean kit=upper.contains("[INICIANTE]")||upper.contains("[VIP]")||upper.contains("[SUPERVIP]")
             ||upper.contains("[DONO]")||upper.contains("[AJUDANTE]")||upper.contains("[MOD]");
+        return kit&&isPlainSellable(stack)&&sellPrice(stack)>0.0;
     }
 
     /** Opens a separate confirmation before selling kit equipment. */
