@@ -1425,7 +1425,6 @@ public final class PetManager implements Listener {
                 restoreTunnel(owner);
                 currentMode = "FOLLOW";
             } else restoreTunnel(owner);
-            else if (tunnelIsFarFromPet(owner, pet, 12.0)) restoreTunnel(owner);
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
