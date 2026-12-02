@@ -8,6 +8,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.inventory.*;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.block.Action;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.NamespacedKey;
@@ -17,6 +19,7 @@ public final class FurnaceCraftManager implements Listener {
     private static final String PREFIX=ChatColor.translateAlternateColorCodes('&',"&8[&5The World SMP&8] &r");
     private static final String SHOP_TITLE=ChatColor.translateAlternateColorCodes('&',"&8✦ &5Fornalhas do servidor");
     private static final String FURNACE_PREFIX=ChatColor.translateAlternateColorCodes('&',"&0TWS_FURNACE:");
+    private final NamespacedKey furnaceItemKey;
     private static final int INPUT=11,FUEL=13,OUTPUT=15;
     private record Tier(String id,String name,Material icon,double price,double rate,boolean fuel,boolean vip){}
     private static final List<Tier> TIERS=List.of(
@@ -43,6 +46,7 @@ public final class FurnaceCraftManager implements Listener {
 
     public FurnaceCraftManager(CirilandCore plugin,EconomyMarketKits economy){
         this.plugin=plugin;this.economy=economy;
+        furnaceItemKey=new NamespacedKey(plugin,"furnace_item_type");
         file=new File(plugin.getDataFolder(),"fornalhas.yml");
         data=YamlConfiguration.loadConfiguration(file);
         loadRecipes();
@@ -78,7 +82,7 @@ public final class FurnaceCraftManager implements Listener {
             lore.add(t.fuel()?"&7Usa combustível":"&bNão precisa de combustível");
             if(t.vip())lore.add("&6Exclusiva para VIP e SuperVIP");
             if(t.id().equals("OWNER"))lore.add("&dExclusiva para dono/admin e pessoa autorizada");
-            lore.add(locked?"&cAcesso restrito":"&aClique para abrir o menu");
+            lore.add(locked?"&cAcesso restrito":"&eClique para receber a fornalha");
             inv.setItem(slots[i],item(t.icon(),"&6"+t.name(),lore,"TIER:"+t.id()));
         }
         inv.setItem(26,item(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
@@ -106,6 +110,34 @@ public final class FurnaceCraftManager implements Listener {
     }
     private void save(){try{data.save(file);}catch(Exception ex){plugin.getLogger().severe("Falha ao salvar fornalhas.yml: "+ex.getMessage());}}
 
+    private ItemStack createFurnaceItem(Tier t){
+        ItemStack stack=new ItemStack(t.icon());
+        ItemMeta meta=stack.getItemMeta();
+        meta.setDisplayName(ChatColor.GOLD+t.name());
+        meta.setLore(List.of(ChatColor.GRAY+"Clique com o botão direito para abrir",ChatColor.DARK_GRAY+"The World SMP"));
+        meta.getPersistentDataContainer().set(furnaceItemKey,org.bukkit.persistence.PersistentDataType.STRING,t.id());
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void useFurnaceItem(PlayerInteractEvent e){
+        if(e.getHand()!=org.bukkit.inventory.EquipmentSlot.HAND)return;
+        if(e.getAction()!=Action.RIGHT_CLICK_AIR&&e.getAction()!=Action.RIGHT_CLICK_BLOCK)return;
+        ItemStack held=e.getItem();
+        if(held==null||!held.hasItemMeta())return;
+        String id=held.getItemMeta().getPersistentDataContainer().get(furnaceItemKey,org.bukkit.persistence.PersistentDataType.STRING);
+        if(id==null)return;
+        e.setCancelled(true);
+        if(id.equals("OWNER")&&!owner(e.getPlayer())){
+            e.getPlayer().sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva do dono/admin autorizado.");return;
+        }
+        if(id.equals("BEDROCK")&&!vip(e.getPlayer())){
+            e.getPlayer().sendMessage(PREFIX+ChatColor.RED+"A Fornalha Bedrock exige VIP ou SuperVIP.");return;
+        }
+        openFurnace(e.getPlayer(),id);
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST)
     public void click(InventoryClickEvent e){
         if(!(e.getWhoClicked() instanceof Player p))return;
@@ -122,7 +154,17 @@ public final class FurnaceCraftManager implements Listener {
             if(id.equals("OWNER")&&!owner(p)){
                 p.sendMessage(PREFIX+ChatColor.RED+"Essa fornalha é exclusiva do dono/admin autorizado.");return;
             }
-            openFurnace(p,id);return;
+            ItemStack furnace=createFurnaceItem(t);
+            if(t.price()>0&&!economy.withdrawBalance(p.getUniqueId(),t.price())){
+                p.sendMessage(PREFIX+ChatColor.RED+"Saldo insuficiente para comprar esta fornalha.");return;
+            }
+            HashMap<Integer,ItemStack> leftovers=p.getInventory().addItem(furnace);
+            if(!leftovers.isEmpty()){
+                if(t.price()>0)economy.depositBalance(p.getUniqueId(),t.price());
+                p.sendMessage(PREFIX+ChatColor.RED+"Inventário cheio. Compra cancelada.");return;
+            }
+            p.sendMessage(PREFIX+ChatColor.GREEN+"Você recebeu "+t.name()+"! Segure o item e clique com o botão direito para abrir.");
+            p.closeInventory();return;
         }
         String id=openTypes.get(p.getUniqueId());
         if(id==null||!title.equals(FURNACE_PREFIX+id))return;
