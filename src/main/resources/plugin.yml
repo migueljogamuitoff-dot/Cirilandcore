@@ -19,6 +19,20 @@ commands:
   rtp:
     description: Abre o menu de teleporte aleatorio.
     usage: /rtp
+  tpa:
+    description: Abre o menu de jogadores para solicitar teleporte.
+    usage: /tpa
+  tpaccept:
+    description: Aceita uma solicitação de TPA.
+    usage: /tpaccept
+    aliases: [tpyes]
+  tpdeny:
+    description: Recusa uma solicitação de TPA.
+    usage: /tpdeny
+    aliases: [tpno]
+  tpacancel:
+    description: Cancela solicitações de TPA enviadas.
+    usage: /tpacancel
   ciriland:
     description: Administração do The World SMP.
     usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies>
