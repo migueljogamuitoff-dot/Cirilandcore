@@ -1124,7 +1124,8 @@ public final class EconomyMarketKits implements Listener {
         if (args.length == 3 && args[0].equalsIgnoreCase("TAG")
             && (args[1].equalsIgnoreCase("AJUDANTE") || args[1].equalsIgnoreCase("MOD"))) {
             boolean ownerOnly = sender instanceof Player owner
-                && (owner.getName().equalsIgnoreCase("Cirilo01") || owner.getName().equalsIgnoreCase("DreamPvP3617"));
+                && plugin.getProgressionManager() != null
+                && plugin.getProgressionManager().isServerOwner(owner);
             if (!ownerOnly) {
                 sender.sendMessage(prefix() + color("&cSomente o dono pode escolher Ajudantes e Mods."));
                 return;
