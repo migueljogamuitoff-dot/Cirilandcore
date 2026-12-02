@@ -831,6 +831,10 @@ public final class BagManager implements Listener {
         return String.format(java.util.Locale.US, "%,d", value).replace(',', '.');
     }
 
+    private String money(double value) {
+        return money(Math.round(value));
+    }
+
     private boolean save() {
         try { data.save(file); return true; }
         catch (Exception ex) {

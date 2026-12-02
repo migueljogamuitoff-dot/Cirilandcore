@@ -852,6 +852,15 @@ public final class EconomyMarketKits implements Listener {
     }
 
     private void createListing(Player p, double price) {
+        ItemStack hand=p.getInventory().getItemInMainHand();
+        if(requiresSaleConfirmation(hand)){
+            confirmKitSale(p,()->createListingConfirmed(p,price));
+            return;
+        }
+        createListingConfirmed(p,price);
+    }
+
+    private void createListingConfirmed(Player p,double price) {
         if (price <= 0 || price > 100000000) { p.sendMessage(prefix() + color("&cPreço inválido.")); return; }
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (hand.getType().isAir()) { p.sendMessage(prefix() + color("&cSegure o item que deseja anunciar.")); return; }
