@@ -58,6 +58,10 @@ public final class PvpRegionManager implements Listener {
             player.sendMessage(prefix() + color("&cSomente dono/admin e a equipe autorizada podem configurar regiões PvP."));
             return true;
         }
+        if (isContentCreatorOnly(player) && args[0].equalsIgnoreCase("off")) {
+            player.sendMessage(prefix() + color("&cContent Creator pode abrir arenas de evento com PvP ligado. Para desligar uma área, peça a um membro da equipe."));
+            return true;
+        }
         Setup setup = new Setup(args[0].equalsIgnoreCase("on"));
         setups.put(player.getUniqueId(), setup);
         openMenu(player, setup);
@@ -121,6 +125,19 @@ public final class PvpRegionManager implements Listener {
         }
     }
 
+    private boolean isContentCreatorOnly(Player player) {
+        ProgressionManager progression = plugin.getProgressionManager();
+        if (progression == null || !progression.hasStaffTag(player, "CONTENT_CREATOR")) return false;
+        return !progression.isServerOwner(player) && !player.hasPermission("ciriland.admin")
+            && !player.hasPermission("ciriland.rank.admin") && !player.isOp()
+            && !progression.hasStaffTag(player, "MOD") && !progression.hasStaffTag(player, "AJUDANTE")
+            && !progression.hasStaffTag(player, "PROMOTOR");
+    }
+
+    private int aBlockX(Location location) { return location.getBlockX(); }
+    private int aBlockY(Location location) { return location.getBlockY(); }
+    private int aBlockZ(Location location) { return location.getBlockZ(); }
+
     private void beginSelection(Player player, Setup setup, int point) {
         setup.awaiting = point;
         player.closeInventory();
@@ -155,6 +172,15 @@ public final class PvpRegionManager implements Listener {
         if (setup.first.getWorld() != setup.second.getWorld()) {
             player.sendMessage(prefix() + color("&cOs dois pontos precisam estar no mesmo mundo."));
             return;
+        }
+        if (isContentCreatorOnly(player)) {
+            int width = Math.abs(aBlockX(setup.first) - aBlockX(setup.second));
+            int depth = Math.abs(aBlockZ(setup.first) - aBlockZ(setup.second));
+            int height = Math.abs(aBlockY(setup.first) - aBlockY(setup.second));
+            if (width > 63 || depth > 63 || height > 127) {
+                player.sendMessage(prefix() + color("&cPara Content Creator, a arena pode ter no máximo 64x64 blocos e 128 de altura."));
+                return;
+            }
         }
         String id = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         String path = "pvp-regions." + id;
