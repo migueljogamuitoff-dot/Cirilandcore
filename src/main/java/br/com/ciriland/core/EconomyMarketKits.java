@@ -1035,27 +1035,8 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.FIREWORK_ROCKET, 32, kit);
                 giveKitItem(p, Material.WIND_CHARGE, 16, kit);
             }
-            case "ajudante" -> {
-                giveArmor(p, kit, Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE,
-                    Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS, 6, 6);
-                giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:6", "unbreaking:6", "fire_aspect:2", "looting:6", "mending:1");
-                giveKitEnchanted(p, kit, Material.DIAMOND_PICKAXE, 1, "efficiency:6", "unbreaking:6", "fortune:6", "mending:1");
-                giveKitEnchanted(p, kit, Material.DIAMOND_AXE, 1, "efficiency:6", "unbreaking:6", "sharpness:6", "mending:1");
-                giveKitItem(p, Material.GOLDEN_APPLE, 16, kit);
-                giveKitItem(p, Material.TOTEM_OF_UNDYING, 2, kit);
-                giveKitItem(p, Material.ENDER_PEARL, 16, kit);
-            }
-            case "mod" -> {
-                giveArmor(p, kit, Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE,
-                    Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS, 8, 8);
-                giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:8", "unbreaking:8", "fire_aspect:3", "looting:8", "mending:1");
-                giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:8", "unbreaking:8", "fortune:8", "mending:1");
-                giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:8", "unbreaking:8", "sharpness:8", "mending:1");
-                giveKitEnchanted(p, kit, Material.MACE, 1, "density:8", "wind_burst:3", "breach:8", "unbreaking:8", "mending:1");
-                giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 8, kit);
-                giveKitItem(p, Material.TOTEM_OF_UNDYING, 4, kit);
-                giveKitItem(p, Material.ENDER_PEARL, 24, kit);
-            }
+            case "ajudante" -> giveStaffKitLoadout(p, kit, 6);
+            case "mod" -> giveStaffKitLoadout(p, kit, 8);
             case "dono" -> {
                 giveKitEnchanted(p, kit, Material.NETHERITE_HELMET, 1, "protection:10", "unbreaking:10", "mending:10", "respiration:10", "aqua_affinity:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_CHESTPLATE, 1, "protection:10", "unbreaking:10", "mending:10", "thorns:10");
@@ -1066,7 +1047,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:10", "unbreaking:10", "sharpness:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:10", "unbreaking:10", "silk_touch:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:10", "unbreaking:10", "fortune:10", "mending:10");
-                giveKitEnchanted(p, kit, Material.MACE, 1, "density:10", "wind_burst:10", "breach:10", "unbreaking:10", "mending:10");
+                giveKitEnchanted(p, kit, Material.MACE, 1, "density:10", "wind_burst:4", "breach:10", "unbreaking:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:10", "loyalty:10", "channeling:10", "unbreaking:10", "mending:10");
                 giveKitEnchanted(p, kit, Material.BOW, 1, "power:10", "punch:10", "flame:10", "infinity:10", "unbreaking:10");
                 giveKitEnchanted(p, kit, Material.CROSSBOW, 1, "quick_charge:10", "multishot:10", "piercing:10", "unbreaking:10", "mending:10");
@@ -1078,7 +1059,7 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.ENDER_PEARL, 32, kit);
                 giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
                 giveKitItem(p, Material.BEACON, 2, kit);
-                giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:10", "unbreaking:10", "mending:10", "fire_aspect:10", "lunge:10");
+                giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:10", "unbreaking:10", "mending:10", "fire_aspect:10", "lunge:3");
                 giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);
                 giveKitItem(p, Material.WIND_CHARGE, 32, kit);
             }
@@ -1086,6 +1067,36 @@ public final class EconomyMarketKits implements Listener {
         economy.set(cooldownPath, now + cooldown);
         save(economy, economyFile);
         p.sendMessage(prefix() + color("&aKit &f") + kit + " &arecebido!");
+    }
+
+    private void giveStaffKitLoadout(Player p, String kit, int level) {
+        String ench = Integer.toString(level);
+        // Mesma composição e equipamentos do Kit Dono, com nível de encantamento
+        // 6 para Ajudante e 8 para Mod. Lunge e Wind Burst mantêm os limites 3 e 4.
+        giveKitEnchanted(p, kit, Material.NETHERITE_HELMET, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "respiration:"+ench, "aqua_affinity:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_CHESTPLATE, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "thorns:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_LEGGINGS, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "swift_sneak:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_BOOTS, 1, "protection:"+ench, "unbreaking:"+ench, "mending:"+ench, "feather_falling:"+ench, "depth_strider:"+ench, "soul_speed:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_SWORD, 1, "sharpness:"+ench, "unbreaking:"+ench, "fire_aspect:"+ench, "looting:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_PICKAXE, 1, "efficiency:"+ench, "unbreaking:"+ench, "fortune:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_AXE, 1, "efficiency:"+ench, "unbreaking:"+ench, "sharpness:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_SHOVEL, 1, "efficiency:"+ench, "unbreaking:"+ench, "silk_touch:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.NETHERITE_HOE, 1, "efficiency:"+ench, "unbreaking:"+ench, "fortune:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.MACE, 1, "density:"+ench, "wind_burst:4", "breach:"+ench, "unbreaking:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.TRIDENT, 1, "impaling:"+ench, "loyalty:"+ench, "channeling:"+ench, "unbreaking:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.BOW, 1, "power:"+ench, "punch:"+ench, "flame:"+ench, "infinity:"+ench, "unbreaking:"+ench);
+        giveKitEnchanted(p, kit, Material.CROSSBOW, 1, "quick_charge:"+ench, "multishot:"+ench, "piercing:"+ench, "unbreaking:"+ench, "mending:"+ench);
+        giveKitEnchanted(p, kit, Material.ELYTRA, 1, "unbreaking:"+ench, "mending:"+ench);
+        giveKitItem(p, Material.SHULKER_BOX, 3, kit);
+        giveKitItem(p, Material.TOTEM_OF_UNDYING, 8, kit);
+        giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 16, kit);
+        giveKitItem(p, Material.GOLDEN_APPLE, 32, kit);
+        giveKitItem(p, Material.ENDER_PEARL, 32, kit);
+        giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
+        giveKitItem(p, Material.BEACON, 2, kit);
+        giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", 1, "sharpness:"+ench, "unbreaking:"+ench, "mending:"+ench, "fire_aspect:"+ench, "lunge:3");
+        giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);
+        giveKitItem(p, Material.WIND_CHARGE, 32, kit);
     }
 
     private boolean hasStoredRank(Player player, String requested) {
