@@ -756,6 +756,9 @@ public final class ClaimsManager implements Listener {
     }
     @EventHandler(ignoreCancelled=true)
     public void interact(PlayerInteractEvent e) {
+        // Wind Charges são habilidade de mobilidade/combate: podem ser usadas dentro de terrenos
+        // protegidos, sem liberar construção nem destruição de blocos.
+        if (e.getItem() != null && e.getItem().getType() == Material.WIND_CHARGE) return;
         if(e.getClickedBlock()==null||!isSurvival(e.getPlayer().getWorld())) return;
         String clanClaim=findClaim(e.getClickedBlock().getLocation());
         if(clanClaim!=null&&plugin.getClanManager()!=null) {
@@ -801,20 +804,26 @@ public final class ClaimsManager implements Listener {
     @EventHandler(ignoreCancelled=true)
     public void explosion(EntityExplodeEvent e) {
         if (!isSurvival(e.getLocation().getWorld())) return;
+        boolean windCharge = e.getEntity().getType() == EntityType.WIND_CHARGE;
         String sourceClaim = findClaim(e.getLocation());
         if (sourceClaim != null && data.getBoolean("claims." + sourceClaim + ".disable-explosions", false)) {
-            e.setCancelled(true);
+            if (!windCharge) { e.setCancelled(true); return; }
+            // Mantém o impulso da Wind Charge, mas nunca deixa danificar os blocos do terreno.
+            e.blockList().clear();
+            e.setYield(0.0f);
             return;
         }
         e.blockList().removeIf(b -> {
             String id = findClaim(b.getLocation());
             return id != null && data.getBoolean("claims." + id + ".disable-explosions", false);
         });
+        if (windCharge) { e.blockList().clear(); e.setYield(0.0f); }
     }
 
     @EventHandler(ignoreCancelled=true)
     public void explosionPrime(ExplosionPrimeEvent e) {
         if (!isSurvival(e.getEntity().getWorld())) return;
+        if (e.getEntity().getType() == EntityType.WIND_CHARGE) return;
         String id = findClaim(e.getEntity().getLocation());
         if (id != null && data.getBoolean("claims." + id + ".disable-explosions", false)) e.setCancelled(true);
     }
