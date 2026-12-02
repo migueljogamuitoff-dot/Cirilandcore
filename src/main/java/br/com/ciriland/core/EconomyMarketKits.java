@@ -266,7 +266,8 @@ public final class EconomyMarketKits implements Listener {
         if (material.name().endsWith("_BOAT") || material.name().endsWith("_CHEST_BOAT")) return false;
         String name = material.name();
         if (name.endsWith("_SPAWN_EGG") || name.equals("EGG") || name.equals("TURTLE_EGG")
-            || name.equals("DRAGON_EGG") || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER")
+            || name.equals("DRAGON_EGG") || name.equals("NETHER_STAR") || name.equals("DRAGON_HEAD")
+            || name.equals("SPAWNER") || name.equals("TRIAL_SPAWNER")
             || name.equals("VAULT") || name.equals("END_CRYSTAL")
             || name.endsWith("_BOAT") || name.endsWith("_CHEST_BOAT")) return false;
         return switch (material) {
@@ -482,6 +483,7 @@ public final class EconomyMarketKits implements Listener {
     private boolean isPlainSellable(ItemStack stack) {
         if(stack==null||stack.getType().isAir()||!stack.getType().isItem())return false;
         String name=stack.getType().name();
+        if(name.equals("NETHER_STAR")||name.equals("DRAGON_HEAD")||name.equals("DRAGON_EGG"))return false;
         if(name.endsWith("_BOAT")||name.endsWith("_CHEST_BOAT"))return false;
         if(!stack.hasItemMeta())return true;
         // Nomes, lore e encantamentos de kits são vendáveis; PDC continua protegido
@@ -1083,16 +1085,17 @@ public final class EconomyMarketKits implements Listener {
             sender.sendMessage(prefix() + color("&aVocê concedeu a tag &d[CONTENT CREATOR] &apara &f" + target.getName() + "&a."));
             return;
         }
-        if (args.length != 2) {
-            sender.sendMessage(prefix() + color("&eUse: /give <vip|supervip> <jogador> ou /give TAG CONTENT_CREATOR <jogador>"));
+        boolean cargoSyntax = args.length == 3 && args[0].equalsIgnoreCase("cargo");
+        if (!cargoSyntax && args.length != 2) {
+            sender.sendMessage(prefix() + color("&eUse: /give cargo <vip|supervip> <jogador>"));
             return;
         }
-        String rank = args[0].toLowerCase(java.util.Locale.ROOT);
+        String rank = args[cargoSyntax ? 1 : 0].toLowerCase(java.util.Locale.ROOT);
         if (!rank.equals("vip") && !rank.equals("supervip")) {
-            sender.sendMessage(prefix() + color("&cRank inválido. Use vip ou supervip."));
+            sender.sendMessage(prefix() + color("&cCargo inválido. Use vip ou supervip."));
             return;
         }
-        Player target = Bukkit.getPlayerExact(args[1]);
+        Player target = Bukkit.getPlayerExact(args[cargoSyntax ? 2 : 1]);
         if (target == null) {
             sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber o rank."));
             return;
