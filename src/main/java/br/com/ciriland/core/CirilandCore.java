@@ -37,6 +37,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private CombatManager combatManager;
     private HomeManager homeManager;
     private EnchantManager enchantManager;
+    private TpaManager tpaManager;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -47,6 +48,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
         combatManager = new CombatManager(this);
+        tpaManager = new TpaManager(this);
+        Bukkit.getPluginManager().registerEvents(tpaManager, this);
         homeManager = new HomeManager(this);
         enchantManager = new EnchantManager(this);
         Bukkit.getPluginManager().registerEvents(homeManager, this);
@@ -82,6 +85,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public void onDisable() {
         if (virtualEnderChestManager != null) virtualEnderChestManager.saveAllOpen();
         if (combatManager != null) combatManager.shutdown();
+        if (tpaManager != null) tpaManager.shutdown();
+        if (rentalManager != null) rentalManager.shutdown();
         getLogger().info("The World SMP Core desativado.");
     }
 
@@ -89,6 +94,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String name = command.getName().toLowerCase(java.util.Locale.ROOT);
         String usedLabel = label.toLowerCase(java.util.Locale.ROOT);
+        if (sender instanceof Player player && tpaManager != null
+            && java.util.Set.of("tpa","tpaccept","tpdeny","tpacancel").contains(name))
+            return tpaManager.command(player, usedLabel, args);
         if (sender instanceof Player player && enchantManager != null && name.equals("encantar")) return enchantManager.command(player);
         if (sender instanceof Player player && homeManager != null && (name.equals("home") || name.equals("sethome")))
             return homeManager.command(player, usedLabel, args);
@@ -334,7 +342,9 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         }
 
         player.closeInventory();
-        randomTeleport(player, destination);
+        if (tpaManager != null) tpaManager.startCountdown(player, "&5RTP", 5,
+            () -> randomTeleport(player, destination));
+        else randomTeleport(player, destination);
     }
 
     private void randomTeleport(Player player, String destination) {
