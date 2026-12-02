@@ -470,6 +470,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         return workOrderManager;
     }
 
+    public TpaManager getTpaManager() { return tpaManager; }
+
     public RentalManager getRentalManager() {
         return rentalManager;
     }
