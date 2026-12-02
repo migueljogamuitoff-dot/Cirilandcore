@@ -505,6 +505,10 @@ public final class ClaimsManager implements Listener {
         p.sendMessage(msg("&7Membros: &f"+data.getStringList("claims."+id+".members").size()));
     }
 
+    public boolean isInsideClaim(Location location) {
+        return findClaim(location) != null;
+    }
+
     private String findClaim(Location l) {
         if (l.getWorld()==null) return null;
         var section=data.getConfigurationSection("claims");
