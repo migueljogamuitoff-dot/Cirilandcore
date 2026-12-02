@@ -1442,7 +1442,14 @@ public final class PetManager implements Listener {
                 follow(owner, pet);
                 continue;
             }
-            if(pet.getType()==EntityType.AXOLOTL){followAxolotl(owner,pet);continue;}
+            if(pet.getType()==EntityType.AXOLOTL){
+                String axolotlMode=mode(owner);
+                pet.setRemainingAir(pet.getMaximumAir());pet.setAI(false);pet.setAware(false);pet.setGravity(false);
+                if(axolotlMode.equals("SIT")||axolotlMode.equals("SLEEP")||axolotlMode.equals("STAY")||axolotlMode.equals("REST"))
+                    pet.setVelocity(new Vector(0,0,0));
+                else followAxolotl(owner,pet);
+                continue;
+            }
             LivingEntity retaliation=retaliationTarget(owner,pet);
             if(retaliation!=null){
                 pet.setAI(true);pet.setAware(true);
@@ -2695,13 +2702,10 @@ public final class PetManager implements Listener {
             : mode(owner).equals("SLEEP") || mode(owner).equals("REST") ? " &bzZ"
             : mode(owner).equals("GUARD") ? " &c!" : " &a♥";
         String nameColor = switch (data.getString(path(owner, "name-color"), "WHITE")) {
-            case "AQUA" -> "&b";
-            case "GOLD" -> "&6";
-            case "RED" -> "&c";
-            case "GREEN" -> "&a";
-            case "LIGHT_PURPLE" -> "&d";
-            case "YELLOW" -> "&e";
-            default -> "&f";
+            case "AQUA" -> "&b";case "DARK_AQUA" -> "&3";case "BLUE" -> "&9";
+            case "DARK_PURPLE" -> "&5";case "GOLD" -> "&6";case "RED" -> "&c";
+            case "GREEN" -> "&a";case "LIGHT_PURPLE" -> "&d";case "YELLOW" -> "&e";
+            case "GRAY" -> "&7";default -> "&f";
         };
         pet.setCustomName(color("&8[&dPet&8] " + nameColor + name(owner) + suffix));
         pet.setCustomNameVisible(data.getBoolean(path(owner, "name-visible"), true));
@@ -2759,7 +2763,8 @@ public final class PetManager implements Listener {
     private boolean sunSensitivePet(Entity entity) {
         if (entity == null) return false;
         String type = entity.getType().name();
-        return type.contains("ZOMBIE") || type.contains("SKELETON") || type.equals("STRAY") || type.equals("BOGGED");
+        return type.contains("ZOMBIE") || type.contains("SKELETON") || type.equals("STRAY")
+            || type.equals("BOGGED") || type.equals("HUSK") || type.equals("PHANTOM");
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
