@@ -139,6 +139,15 @@ public final class ClaimsManager implements Listener {
         return world != null && world.getName().equalsIgnoreCase(plugin.getConfig().getString("worlds.survival", "world"));
     }
 
+    private boolean canUseClaimWorld(Player player, World world) {
+        if (world == null || player == null) return false;
+        if (isSurvival(world)) return true;
+        World.Environment environment = world.getEnvironment();
+        if (environment != World.Environment.NETHER && environment != World.Environment.THE_END) return false;
+        ProgressionManager progression = plugin.getProgressionManager();
+        return progression != null && progression.canCreateNetherEndClaims(player);
+    }
+
     @EventHandler
     public void select(PlayerInteractEvent e) {
         if (e.getHand() != EquipmentSlot.HAND) return;
@@ -148,8 +157,8 @@ public final class ClaimsManager implements Listener {
         if (e.getAction() != Action.LEFT_CLICK_BLOCK && e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
 
         e.setCancelled(true);
-        if (!isSurvival(p.getWorld())) {
-            p.sendMessage(msg("&cA pá de proteção só funciona no Survival principal."));
+        if (!canUseClaimWorld(p, p.getWorld())) {
+            p.sendMessage(msg("&cA seleção de terrenos no Nether/End é exclusiva de DONO/ADMIN. No Survival, todos podem usar."));
             return;
         }
         Block clicked = e.getClickedBlock();
@@ -432,7 +441,10 @@ public final class ClaimsManager implements Listener {
     }
 
     private void create(Player p) {
-        if (!isSurvival(p.getWorld())) { p.sendMessage(msg("&cTerrenos só podem ser criados no Survival.")); return; }
+        if (!canUseClaimWorld(p, p.getWorld())) {
+            p.sendMessage(msg("&cNo Nether e no End, somente jogadores com tag DONO/ADMIN podem criar terrenos. Os demais usam o Survival."));
+            return;
+        }
         int ownedBefore = ownedClaims(p).size();
         int maxClaims = plugin.getConfig().getInt("claims.max-claims-per-player", 2);
         if (ownedBefore >= maxClaims) {
@@ -774,18 +786,24 @@ public final class ClaimsManager implements Listener {
         Player player = event.getPlayer();
         if (player.getGameMode() == org.bukkit.GameMode.CREATIVE
             || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
-        boolean owner = (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01"))
+        refreshFlightPermission(player, to);
+    }
+
+
+    private void refreshFlightPermission(Player player, Location location) {
+        if (player == null || !player.isOnline()
+            || player.getGameMode() == org.bukkit.GameMode.CREATIVE
+            || player.getGameMode() == org.bukkit.GameMode.SPECTATOR) return;
+        ProgressionManager progression = plugin.getProgressionManager();
+        boolean owner = (progression != null && progression.isServerOwner(player))
             || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
-            || player.hasPermission("ciriland.admin") || player.isOp();
-        if (owner) {
-            if (!player.getAllowFlight()) player.setAllowFlight(true);
-            return;
-        }
-        boolean allowed = hasRentableFlightRank(player) && canFlyAt(player, to);
+            || player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin")
+            || player.isOp();
+        boolean allowed = owner || (hasRentableFlightRank(player) && canFlyAt(player, location));
         if (allowed) {
             if (!player.getAllowFlight()) {
                 player.setAllowFlight(true);
-                player.sendActionBar(color("&aVoo VIP liberado neste terreno"));
+                if (!owner) player.sendActionBar(color("&aVoo liberado neste terreno"));
             }
         } else if (player.getAllowFlight()) {
             if (player.isFlying()) player.setFlying(false);
@@ -793,6 +811,14 @@ public final class ClaimsManager implements Listener {
         }
     }
 
+    public void refreshFlightPermission(Player player) {
+        if (player != null) refreshFlightPermission(player, player.getLocation());
+    }
+
+    @EventHandler
+    public void onFlightJoin(PlayerJoinEvent event) {
+        Bukkit.getScheduler().runTask(plugin, () -> refreshFlightPermission(event.getPlayer()));
+    }
 
     private String blockLocationKey(Location l) {
         return l.getWorld().getName()+":"+l.getBlockX()+":"+l.getBlockY()+":"+l.getBlockZ();

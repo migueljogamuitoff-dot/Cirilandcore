@@ -110,6 +110,15 @@ public final class ProgressionManager implements Listener {
         inv.setItem(31, icon(Material.EXPERIENCE_BOTTLE, "&a&lNÍVEL GERAL",
             List.of("&7Nível: &f" + total, "&7XP total: &f" + overallXp(player.getUniqueId()),
                 "&7O nível geral desbloqueia títulos."), "PROFILE"));
+        inv.setItem(40, icon(Material.FEATHER, "&b&lVOO PERMANENTE",
+            List.of("&7Desbloqueio definitivo de voo",
+                "&7Preço: &e100.000.000 moedas",
+                "&7Custo: &b10 pontos de habilidade",
+                "&7Pontos somados entre todos os Jobs",
+                hasJobFlight(player) ? "&aDESBLOQUEADO" : "&eClique para comprar",
+                "&7Jogadores comuns voam somente no próprio terreno",
+                "&7Dono/Admin pode voar em qualquer lugar."),
+            hasJobFlight(player) ? "JOB_FLIGHT_OWNED" : "BUY_JOB_FLIGHT"));
         inv.setItem(49, icon(Material.NAME_TAG, "&e&lTAGS",
             List.of("&7Escolha seu título exibido acima do nome", "&eClique para abrir"), "OPEN_TAGS"));
         player.openInventory(inv);
@@ -436,6 +445,16 @@ public final class ProgressionManager implements Listener {
             || player.getName().equalsIgnoreCase("Maedocirilo01");
     }
 
+    public boolean canCreateNetherEndClaims(Player player) {
+        if (player == null) return false;
+        String tag = activeTag(player.getUniqueId());
+        return isServerOwner(player)
+            || tag.equalsIgnoreCase("DONO") || tag.equalsIgnoreCase("ADMIN")
+            || player.hasPermission("ciriland.rank.dono")
+            || player.hasPermission("ciriland.rank.admin")
+            || player.hasPermission("ciriland.admin") || player.isOp();
+    }
+
     public boolean isStaff(Player player) {
         return player.getName().equalsIgnoreCase("Cirilo01")
             || player.getName().equalsIgnoreCase("DreamPvP3617")
@@ -546,6 +565,7 @@ public final class ProgressionManager implements Listener {
         if (action.equals("OPEN_TAGS")) openTags(player);
         else if (action.startsWith("PAGE:")) openTags(player, Integer.parseInt(action.substring(5)));
         else if (action.equals("BACK_JOBS")) openJobs(player);
+        else if (action.equals("BUY_JOB_FLIGHT")) buyJobFlight(player);
         else if (action.startsWith("SKILL:")) openTree(player,action.substring(6));
         else if (action.startsWith("TAG:")) {
             String tag = action.substring(4);
@@ -789,6 +809,65 @@ public final class ProgressionManager implements Listener {
     }
     private int pointsSpent(UUID id,String skill){return Math.max(0,data.getInt("players."+id+".skills."+skill+".points-spent",0));}
     private int availablePoints(UUID id,String skill){return Math.max(0,level(id,skill)-1-pointsSpent(id,skill));}
+
+    private int totalAvailableSkillPoints(UUID id) {
+        int total = 0;
+        for (String skill : SKILLS) total += availablePoints(id, skill);
+        return total;
+    }
+
+    public boolean hasJobFlight(Player player) {
+        return player != null && data.getBoolean("players." + player.getUniqueId() + ".unlocks.JOB_FLIGHT", false);
+    }
+
+    private void buyJobFlight(Player player) {
+        UUID id = player.getUniqueId();
+        String unlockPath = "players." + id + ".unlocks.JOB_FLIGHT";
+        if (data.getBoolean(unlockPath, false)) {
+            player.sendMessage(prefix() + color("&aVocê já desbloqueou o voo permanente."));
+            openJobs(player);
+            return;
+        }
+        int points = totalAvailableSkillPoints(id);
+        if (points < 10) {
+            player.sendMessage(prefix() + color("&cVocê precisa de 10 pontos de habilidade somando todos os Jobs. Disponíveis: &e" + points));
+            return;
+        }
+        EconomyMarketKits economy = plugin.getEconomyMarketKits();
+        if (economy == null || economy.balance(id) < 100_000_000D) {
+            player.sendMessage(prefix() + color("&cVocê precisa de &e100.000.000 moedas &cpara desbloquear o voo."));
+            return;
+        }
+        if (!economy.withdrawBalance(id, 100_000_000D)) {
+            player.sendMessage(prefix() + color("&cNão foi possível debitar as moedas. A compra foi cancelada."));
+            return;
+        }
+        Map<String, Integer> oldSpent = new HashMap<>();
+        int remaining = 10;
+        for (String skill : SKILLS) {
+            int available = availablePoints(id, skill);
+            if (available <= 0 || remaining <= 0) continue;
+            int take = Math.min(available, remaining);
+            oldSpent.put(skill, pointsSpent(id, skill));
+            data.set("players." + id + ".skills." + skill + ".points-spent", pointsSpent(id, skill) + take);
+            remaining -= take;
+        }
+        data.set(unlockPath, true);
+        if (!save()) {
+            data.set(unlockPath, false);
+            for (Map.Entry<String, Integer> entry : oldSpent.entrySet())
+                data.set("players." + id + ".skills." + entry.getKey() + ".points-spent", entry.getValue());
+            if (!economy.depositBalance(id, 100_000_000D))
+                plugin.getLogger().severe("Falha ao devolver 100.000.000 moedas após falha ao salvar voo de " + id);
+            player.sendMessage(prefix() + color("&cA compra falhou ao salvar. O sistema tentou devolver seu dinheiro."));
+            return;
+        }
+        player.sendMessage(prefix() + color("&a&lVOO DESBLOQUEADO! &7Você gastou 100.000.000 moedas e 10 pontos de habilidade."));
+        player.sendMessage(prefix() + color("&eSeu voo funciona no seu próprio terreno. Dono/Admin mantém voo livre em qualquer lugar."));
+        if (plugin.getClaimsManager() != null) plugin.getClaimsManager().refreshFlightPermission(player);
+        player.playSound(player.getLocation(), org.bukkit.Sound.UI_TOAST_CHALLENGE_COMPLETE, 1f, 1.2f);
+        openJobs(player);
+    }
     private boolean hasUpgrade(UUID id,String upgrade){return data.getBoolean("players."+id+".unlocks."+upgrade,false);}
     private void openTree(Player player,String skill) {
         if(!List.of(SKILLS).contains(skill))return;

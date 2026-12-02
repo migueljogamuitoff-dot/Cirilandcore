@@ -1552,6 +1552,17 @@ public final class EconomyMarketKits implements Listener {
         return true;
     }
 
+    public synchronized boolean depositBalance(UUID id, double amount) {
+        if (id == null || !Double.isFinite(amount) || amount <= 0) return false;
+        double oldBalance = balance(id);
+        setBalance(id, oldBalance + amount);
+        if (!saveChecked(economy, economyFile)) {
+            setBalance(id, oldBalance);
+            return false;
+        }
+        return true;
+    }
+
     public synchronized boolean transferBalance(UUID from, UUID to, double amount) {
         if (from == null || to == null || from.equals(to)
             || !Double.isFinite(amount) || amount <= 0 || balance(from) < amount) return false;
