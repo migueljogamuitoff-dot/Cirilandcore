@@ -669,13 +669,9 @@ public final class PetManager implements Listener {
     /** Define o nível do pet para testes administrativos e concede os pontos dos marcos alcançados. */
     public boolean setPetLevelForTesting(Player target,int requestedLevel) {
         if(target==null||!target.isOnline()||requestedLevel<1||requestedLevel>100)return false;
-        int old=level(target);
-        int oldMilestones=old/5;
-        int newMilestones=requestedLevel/5;
         data.set(path(target,"level"),requestedLevel);
         data.set(path(target,"xp"),0L);
-        if(newMilestones>oldMilestones)
-            data.set(path(target,"points"),points(target)+(newMilestones-oldMilestones));
+        syncSkillPoints(target);
         save();
         Mob pet=getPet(target);
         if(pet!=null)updateName(target,pet);
@@ -685,7 +681,16 @@ public final class PetManager implements Listener {
 
     private int level(Player owner) { return data.getInt(path(owner, "level"), 1); }
     private long xp(Player owner) { return data.getLong(path(owner, "xp"), 0); }
-    private int points(Player owner) { return data.getInt(path(owner, "points"), 0); }
+    private int points(Player owner) {
+        syncSkillPoints(owner);
+        return data.getInt(path(owner, "points"), 0);
+    }
+    private void syncSkillPoints(Player owner) {
+        int spent=upgrade(owner,"combat")+upgrade(owner,"mining")+upgrade(owner,"wood")+upgrade(owner,"explore");
+        int earned=Math.max(0,Math.min(99,level(owner)-1));
+        int expected=Math.max(0,earned-spent);
+        if(data.getInt(path(owner,"points"),0)<expected)data.set(path(owner,"points"),expected);
+    }
     private int upgrade(Player owner, String key) { return data.getInt(path(owner, "upgrades." + key), 0); }
     private String path(Player owner, String key) { return "players." + owner.getUniqueId() + "." + key; }
 
@@ -807,7 +812,7 @@ public final class PetManager implements Listener {
         Inventory inv = Bukkit.createInventory(null, 45, UPGRADES);
         inv.setItem(4, icon(Material.EXPERIENCE_BOTTLE, "&b&lEVOLUÇÃO DO PET",
             List.of("&7Nível: &e" + level(player), "&7XP: &f" + xp(player),
-                "&7Pontos disponíveis: &a" + points(player), "&7Um ponto a cada 5 níveis."), "HEADER"));
+                "&7Pontos disponíveis: &a" + points(player), "&7Um ponto por nível; 99 no nível 100."), "HEADER"));
         inv.setItem(10, upgradeIcon(player, "combat", Material.IRON_SWORD, "&cCombate", "Dano contra monstros comuns"));
         inv.setItem(12, upgradeIcon(player, "mining", Material.DIAMOND_PICKAXE, "&bMineração", "Rendimento e velocidade ao minerar"));
         inv.setItem(14, upgradeIcon(player, "wood", Material.GOLDEN_AXE, "&6Lenhador", "Coleta de troncos"));
@@ -2519,7 +2524,7 @@ public final class PetManager implements Listener {
         while (level < 100 && xp >= xpNeed(level)) {
             xp -= xpNeed(level);
             level++;
-            if (level % 5 == 0) data.set(path(owner, "points"), points(owner) + 1);
+            data.set(path(owner, "points"), points(owner) + 1);
             owner.sendMessage(prefix() + color("&a&lPET LEVEL UP! &7Nível &e" + level));
         }
         data.set(path(owner, "xp"), xp);
