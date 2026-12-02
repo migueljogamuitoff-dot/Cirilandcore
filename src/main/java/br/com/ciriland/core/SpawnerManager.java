@@ -303,7 +303,8 @@ public final class SpawnerManager implements Listener {
                 data.set("spawners."+id+".public-drops",false);
                 data.set("spawners."+id+".items",new ArrayList<ItemStack>());
             }
-            sp.setSpawnedType(EntityType.IRON_GOLEM);
+            String savedType=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type","IRON_GOLEM"));
+            sp.setSpawnedType(entityType(savedType));
             disableVanillaSpawner(sp);
             sp.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);
             sp.update(true,false);
@@ -553,14 +554,15 @@ public final class SpawnerManager implements Listener {
     }
 
     private void disableVanillaSpawner(CreatureSpawner sp){
-        // A geração é controlada pelo plugin. Mantemos valores válidos no estado vanilla
-        // e também cancelamos SpawnerSpawnEvent para impedir duplicação.
-        sp.setRequiredPlayerRange(0);
+        // Mantém o spawner ativo e com uma criatura válida para a miniatura dentro da gaiola,
+        // inclusive no cliente Bedrock via Geyser. O evento SpawnerSpawnEvent é cancelado
+        // pelo listener abaixo; quem realmente gera as criaturas é o spawnTick do plugin.
+        sp.setRequiredPlayerRange(16);
         sp.setSpawnCount(1);
         sp.setMaxNearbyEntities(1);
-        sp.setMinSpawnDelay(Short.MAX_VALUE);
-        sp.setMaxSpawnDelay(Short.MAX_VALUE);
-        sp.setDelay(Short.MAX_VALUE);
+        sp.setMinSpawnDelay(200);
+        sp.setMaxSpawnDelay(800);
+        if(sp.getDelay()<=0 || sp.getDelay()==Short.MAX_VALUE) sp.setDelay(200);
     }
 
     private Location findSpawnLocation(Location spawner,EntityType type){
@@ -615,16 +617,8 @@ public final class SpawnerManager implements Listener {
             if(!(at.getBlock().getState() instanceof CreatureSpawner vanilla))continue;
 
             String storedId=vanilla.getPersistentDataContainer().get(blockKey,PersistentDataType.STRING);
-            if(!id.equals(storedId)){
-                vanilla.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);
-                disableVanillaSpawner(vanilla);
-                vanilla.update(true,false);
-            }else if(vanilla.getRequiredPlayerRange()!=0 || vanilla.getMinSpawnDelay()!=Short.MAX_VALUE
-                || vanilla.getMaxSpawnDelay()!=Short.MAX_VALUE){
-                disableVanillaSpawner(vanilla);
-                vanilla.update(true,false);
-            }
-            updateHologram(id);
+            boolean needsSync=!id.equals(storedId);
+            if(needsSync) vanilla.getPersistentDataContainer().set(blockKey,PersistentDataType.STRING,id);
 
             String typeName=canonicalProfile(data.getString("spawners."+id+".profile",
                 data.getString("spawners."+id+".type","IRON_GOLEM")));
@@ -632,6 +626,17 @@ public final class SpawnerManager implements Listener {
             data.set("spawners."+id+".type",typeName);
             Profile selected=profile(typeName);
             if(selected==null)continue;
+
+            // Reconstrói a miniatura correta se os dados do bloco forem perdidos após reinício,
+            // alteração por outro plugin ou interação pelo cliente Bedrock.
+            if(needsSync || vanilla.getSpawnedType()!=selected.entity()
+                || vanilla.getRequiredPlayerRange()!=16 || vanilla.getMinSpawnDelay()!=200
+                || vanilla.getMaxSpawnDelay()!=800 || vanilla.getDelay()==Short.MAX_VALUE){
+                vanilla.setSpawnedType(selected.entity());
+                disableVanillaSpawner(vanilla);
+                vanilla.update(true,false);
+            }
+            updateHologram(id);
 
             EntityType entityType=selected.entity();
             int desired=Math.min(64,Math.max(1,data.getInt("spawners."+id+".spawner-count",1)));
