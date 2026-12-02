@@ -1,12 +1,9 @@
 package br.com.ciriland.core;
 
 import java.io.File;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -14,19 +11,17 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.Particle;
 import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.util.Vector;
 
 public final class StaffToolsManager implements Listener {
     private final CirilandCore plugin;
-    private final Map<UUID, Map<Location, BlockData>> fakeBlocks = new HashMap<>();
     private final Set<UUID> xrayEnabled = new HashSet<>();
     private final Map<UUID, Long> reportCooldown = new HashMap<>();
     private final Map<UUID, MiningWindow> mining = new HashMap<>();
@@ -88,11 +83,13 @@ public final class StaffToolsManager implements Listener {
     }
 
     private boolean isAuthorized(Player player) {
+        ProgressionManager progression = plugin.getProgressionManager();
         return player.getName().equalsIgnoreCase("Cirilo01")
             || player.getName().equalsIgnoreCase("DreamPvP3617")
             || player.getName().equalsIgnoreCase("Maedocirilo01")
+            || (progression != null && progression.isServerOwner(player))
             || player.hasPermission("ciriland.admin") || player.isOp()
-            || plugin.getProgressionManager().isStaff(player);
+            || (progression != null && progression.isStaff(player));
     }
 
     private void tickXray() {
@@ -103,57 +100,32 @@ public final class StaffToolsManager implements Listener {
                 xrayEnabled.remove(id);
                 continue;
             }
-            restore(player);
             Location center = player.getLocation();
             if (center.getWorld() == null) continue;
-            int radius = 10;
+            int radius = 16;
             int minY = Math.max(center.getWorld().getMinHeight(), center.getBlockY() - radius);
             int maxY = Math.min(center.getWorld().getMaxHeight() - 1, center.getBlockY() + radius);
-            int revealed = 0;
-            for (int x = center.getBlockX() - radius; x <= center.getBlockX() + radius && revealed < 36; x++) {
-                for (int y = minY; y <= maxY && revealed < 36; y++) {
-                    for (int z = center.getBlockZ() - radius; z <= center.getBlockZ() + radius && revealed < 36; z++) {
+            int marked = 0;
+            for (int x = center.getBlockX() - radius; x <= center.getBlockX() + radius && marked < 48; x++) {
+                for (int y = minY; y <= maxY && marked < 48; y++) {
+                    for (int z = center.getBlockZ() - radius; z <= center.getBlockZ() + radius && marked < 48; z++) {
                         if (!center.getWorld().isChunkLoaded(x >> 4, z >> 4)) continue;
                         Block ore = center.getWorld().getBlockAt(x, y, z);
                         if (!ORES.contains(ore.getType())) continue;
-                        if (ore.getLocation().distanceSquared(center) > radius * radius) continue;
-                        revealLine(player, ore.getLocation().add(0.5, 0.5, 0.5));
-                        revealed++;
+                        Location at = ore.getLocation().add(0.5, 0.5, 0.5);
+                        if (at.distanceSquared(center) > radius * radius) continue;
+                        // Partículas são enviadas individualmente ao fiscal: funcionam sem alterar blocos
+                        // falsos no cliente, inclusive quando o Paper/Geyser aplica anti-xray nos chunks.
+                        player.spawnParticle(Particle.END_ROD, at, 3, 0.22, 0.22, 0.22, 0.0);
+                        marked++;
                     }
                 }
             }
         }
     }
 
-    private void revealLine(Player player, Location target) {
-        Location eye = player.getEyeLocation();
-        if (!eye.getWorld().equals(target.getWorld())) return;
-        Vector direction = target.toVector().subtract(eye.toVector());
-        double distance = direction.length();
-        if (distance < 1.0) return;
-        direction.normalize();
-        Map<Location, BlockData> changed = fakeBlocks.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
-        for (double d = 0.5; d < distance - 0.8; d += 0.7) {
-            Location point = eye.clone().add(direction.clone().multiply(d));
-            Block block = point.getBlock();
-            Material type = block.getType();
-            if (!type.isOccluding() || ORES.contains(type)) continue;
-            Location key = block.getLocation();
-            if (changed.containsKey(key)) continue;
-            changed.put(key, block.getBlockData().clone());
-            player.sendBlockChange(key, Bukkit.createBlockData(Material.AIR));
-        }
-    }
-
     private void restore(Player player) {
-        Map<Location, BlockData> changed = fakeBlocks.remove(player.getUniqueId());
-        if (changed == null) return;
-        for (Map.Entry<Location, BlockData> entry : changed.entrySet()) {
-            if (entry.getKey().getWorld() != null && entry.getKey().getWorld().isChunkLoaded(
-                entry.getKey().getBlockX() >> 4, entry.getKey().getBlockZ() >> 4)) {
-                player.sendBlockChange(entry.getKey(), entry.getValue());
-            }
-        }
+        // O X-ray administrativo usa marcadores visuais individuais, sem modificar blocos do cliente.
     }
 
     private void submitReport(Player reporter, String[] args) {
@@ -252,13 +224,11 @@ public final class StaffToolsManager implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         xrayEnabled.remove(id);
-        restore(event.getPlayer());
         reportCooldown.remove(id);
         mining.remove(id);
     }
 
     public void shutdown() {
-        for (Player player : Bukkit.getOnlinePlayers()) restore(player);
         xrayEnabled.clear();
     }
 
