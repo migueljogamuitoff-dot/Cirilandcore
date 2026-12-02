@@ -91,6 +91,7 @@ public final class RentalManager implements Listener {
             case "item", "anunciar" -> listHeldItem(player, args);
             case "terreno", "casa" -> listProperty(player, args);
             case "meus" -> openMine(player);
+            case "prazo" -> showRentalDeadlines(player);
             case "devolver" -> returnRental(player, args);
             case "ajuda" -> help(player);
             default -> openMain(player);
@@ -775,8 +776,32 @@ public final class RentalManager implements Listener {
         if (selectedKind == null) return;
         if (plugin.getTpaManager() != null && plugin.getTpaManager().isCountingDown(player.getUniqueId())) return;
         long remaining = Math.max(0L, selectedEnd - now);
+        if (remaining > 24L * 60L * 60L * 1000L) return;
         player.sendActionBar(LegacyComponentSerializer.legacyAmpersand().deserialize(
-            "&d⌛ ALUGUEL &8• &f" + selectedKind + " &8• &e" + formatRemaining(remaining)));
+            "&8⌛ &7Aluguel &8• &f" + selectedKind + " &8• &e" + formatRemaining(remaining)));
+    }
+
+    private void showRentalDeadlines(Player player) {
+        String id = player.getUniqueId().toString();
+        long now = System.currentTimeMillis();
+        boolean found = false;
+        ConfigurationSection items = data.getConfigurationSection("active-items");
+        if (items != null) for (String key : items.getKeys(false)) {
+            String path = "active-items." + key;
+            if (!id.equals(data.getString(path + ".renter"))) continue;
+            long remaining = Math.max(0L, data.getLong(path + ".endsAt") - now);
+            player.sendMessage(msg("&eItem &8• &f" + formatRemaining(remaining)));
+            found = true;
+        }
+        ConfigurationSection properties = data.getConfigurationSection("active-properties");
+        if (properties != null) for (String key : properties.getKeys(false)) {
+            String path = "active-properties." + key;
+            if (!id.equals(data.getString(path + ".renter"))) continue;
+            long remaining = Math.max(0L, data.getLong(path + ".endsAt") - now);
+            player.sendMessage(msg("&aTerreno &8• &f" + formatRemaining(remaining)));
+            found = true;
+        }
+        if (!found) player.sendMessage(msg("&7Você não possui aluguéis ativos."));
     }
 
     public void shutdown() {
