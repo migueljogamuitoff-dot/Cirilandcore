@@ -736,9 +736,23 @@ public final class ProgressionManager implements Listener {
     }
 
     private void notifyCustomTagsForStat(Player player, String statKey) {
-        for (int i = 0; i < 500; i++) {
-            if (!customTagStatKey(i).equals(statKey)) continue;
-            String tag = "CUSTOM_" + String.format(Locale.ROOT, "%03d", i + 1);
+        int category = switch (statKey) {
+            case "overall-level" -> 0;
+            case "mining-blocks" -> 1;
+            case "mobs-killed" -> 2;
+            case "players-killed" -> 3;
+            case "blocks-broken" -> 4;
+            case "fish-caught" -> 5;
+            case "crops-harvested" -> 6;
+            case "wood-chopped" -> 7;
+            case "bosses-killed" -> 8;
+            case "blocks-placed" -> 9;
+            default -> -1;
+        };
+        if (category < 0) return;
+        for (int tier = 0; tier < 50; tier++) {
+            int index = tier * 10 + category;
+            String tag = "CUSTOM_" + String.format(Locale.ROOT, "%03d", index + 1);
             if (!customTagUnlocked(player, tag)) continue;
             String notified = path(player, "tag-notified." + tag);
             if (data.getBoolean(notified, false)) continue;
