@@ -3,7 +3,6 @@ package br.com.ciriland.core;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.BooleanSupplier;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -46,7 +45,6 @@ public final class TpaManager implements Listener {
     private final CirilandCore plugin;
     private final Map<UUID, Request> incoming = new HashMap<>();
     private final Map<UUID, Countdown> countdowns = new HashMap<>();
-    private final Map<UUID, BossBar> genericBars = new HashMap<>();
 
     public TpaManager(CirilandCore plugin) {
         this.plugin=plugin;
@@ -231,7 +229,6 @@ public final class TpaManager implements Listener {
 
     public void shutdown() {
         for(UUID id:new java.util.ArrayList<>(countdowns.keySet()))cancelCountdown(id,null);
-        genericBars.values().forEach(BossBar::removeAll);genericBars.clear();
     }
 
     private ItemStack icon(Material material,String name,String lore) {
