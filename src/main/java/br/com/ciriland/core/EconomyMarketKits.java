@@ -1113,7 +1113,7 @@ public final class EconomyMarketKits implements Listener {
                 default -> plugin.getConfig().getLong("kits.cooldown-seconds", 86400L);
             });
         // As contas proprietárias Cirilo01 e Maedocirilo01 não têm cooldown de kits.
-        if (ownerIdentity || !role.isEmpty() || promotorAccess) cooldown = 0L;
+        if (ownerIdentity || !role.isEmpty()) cooldown = 0L; // Kit Promotor mantém cooldown padrão de 24 horas.
         String cooldownPath = "kit-cooldowns." + p.getUniqueId() + "." + kit;
         long now = System.currentTimeMillis() / 1000L;
         long next = economy.getLong(cooldownPath, 0);
