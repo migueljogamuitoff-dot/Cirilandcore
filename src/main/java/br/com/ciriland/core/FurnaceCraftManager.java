@@ -105,9 +105,10 @@ public final class FurnaceCraftManager implements Listener {
             t.fuel()?"&6COMBUSTÍVEL":"&bSEM COMBUSTÍVEL",
             List.of(t.fuel()?"&7Coloque combustível aqui":"&7Esta fornalha não precisa de combustível"),"FUEL_INFO"));
         loadSlots(p,id,inv);
+        // Registra após abrir para o evento de fechar o menu anterior não apagar a nova sessão.
+        p.openInventory(inv);
         openFurnaces.put(p.getUniqueId(),inv);
         openTypes.put(p.getUniqueId(),id);
-        p.openInventory(inv);
     }
     private void loadSlots(Player p,String id,Inventory inv){
         String base=ownedPath(p,id)+".inventory.";
@@ -206,9 +207,11 @@ public final class FurnaceCraftManager implements Listener {
             ItemStack moving=e.getCurrentItem();
             if(moving==null||moving.getType().isAir())return;
             if(tier(id).fuel()&&fuelValue(moving.getType())>0){
-                addToSlot(inv,FUEL,moving,p);
+                ItemStack remainder=addToSlot(inv,FUEL,moving);
+                e.getClickedInventory().setItem(e.getSlot(),remainder);
             }else if(smelt(moving)!=null&&!isContainerItem(moving)){
-                addToSlots(inv,INPUT_SLOTS,moving,p);
+                ItemStack remainder=addToSlots(inv,INPUT_SLOTS,moving);
+                e.getClickedInventory().setItem(e.getSlot(),remainder);
             }else{
                 p.sendMessage(PREFIX+ChatColor.RED+"Esse item não pode ser colocado para fundir nesta fornalha.");
             }
@@ -281,6 +284,7 @@ public final class FurnaceCraftManager implements Listener {
     private void handleOutputClick(Player p,Inventory inv,int slot){
         ItemStack output=inv.getItem(slot);
         if(output==null||output.getType().isAir())return;
+        if(p.getOpenInventory().getItem(slot)!=null && p.getOpenInventory().getCursor()==null) { }
         ItemStack cursor=p.getItemOnCursor();
         if(cursor==null||cursor.getType().isAir()){
             p.setItemOnCursor(output.clone());inv.setItem(slot,null);
@@ -292,45 +296,41 @@ public final class FurnaceCraftManager implements Listener {
             else output.setAmount(output.getAmount()-moved);
         }
     }
-    private void addToSlot(Inventory inv,int slot,ItemStack moving,Player p){
+    private ItemStack addToSlot(Inventory inv,int slot,ItemStack moving){
+        ItemStack remainder=moving.clone();
         ItemStack current=inv.getItem(slot);
         if(current==null||current.getType().isAir()){
-            inv.setItem(slot,moving.clone());p.getInventory().setItem(p.getInventory().getHeldItemSlot(),null);return;
+            inv.setItem(slot,remainder);
+            return null;
         }
-        if(current.isSimilar(moving)&&current.getAmount()<current.getMaxStackSize()){
-            int moved=Math.min(moving.getAmount(),current.getMaxStackSize()-current.getAmount());
+        if(current.isSimilar(remainder)&&current.getAmount()<current.getMaxStackSize()){
+            int moved=Math.min(remainder.getAmount(),current.getMaxStackSize()-current.getAmount());
             current.setAmount(current.getAmount()+moved);
-            moving.setAmount(moving.getAmount()-moved);
-            if(moving.getAmount()<=0)p.getInventory().setItem(p.getInventory().getHeldItemSlot(),null);
+            remainder.setAmount(remainder.getAmount()-moved);
         }
+        return remainder.getAmount()<=0?null:remainder;
     }
-    private void addToSlots(Inventory inv,int[] slots,ItemStack moving,Player p){
+    private ItemStack addToSlots(Inventory inv,int[] slots,ItemStack moving){
         ItemStack remainder=moving.clone();
         for(int slot:slots){
             ItemStack current=inv.getItem(slot);
-            if(current==null||current.getType().isAir())continue;
-            if(current.isSimilar(remainder)&&current.getAmount()<current.getMaxStackSize()){
+            if(current!=null&&!current.getType().isAir()&&current.isSimilar(remainder)
+                &&current.getAmount()<current.getMaxStackSize()){
                 int moved=Math.min(remainder.getAmount(),current.getMaxStackSize()-current.getAmount());
-                current.setAmount(current.getAmount()+moved);remainder.setAmount(remainder.getAmount()-moved);
-                if(remainder.getAmount()<=0)break;
+                current.setAmount(current.getAmount()+moved);
+                remainder.setAmount(remainder.getAmount()-moved);
+                if(remainder.getAmount()<=0)return null;
             }
         }
         for(int slot:slots){
-            if(remainder.getAmount()<=0)break;
+            if(remainder.getAmount()<=0)return null;
             ItemStack current=inv.getItem(slot);
             if(current!=null&&!current.getType().isAir())continue;
             int moved=Math.min(remainder.getAmount(),remainder.getMaxStackSize());
-            ItemStack part=remainder.clone();part.setAmount(moved);inv.setItem(slot,part);remainder.setAmount(remainder.getAmount()-moved);
+            ItemStack part=remainder.clone();part.setAmount(moved);inv.setItem(slot,part);
+            remainder.setAmount(remainder.getAmount()-moved);
         }
-        if(remainder.getAmount()<=0)p.getInventory().setItem(p.getInventory().getHeldItemSlot(),null);
-        else p.getInventory().setItem(p.getInventory().getHeldItemSlot(),remainder);
-    }
-    @EventHandler
-    public void close(InventoryCloseEvent e){
-        if(!(e.getPlayer() instanceof Player p))return;
-        String id=openTypes.remove(p.getUniqueId());Inventory inv=openFurnaces.remove(p.getUniqueId());
-        progress.remove(p.getUniqueId());fuelUnits.remove(p.getUniqueId());
-        if(id!=null&&inv!=null)saveSlots(p.getUniqueId(),id,inv);
+        return remainder.getAmount()<=0?null:remainder;
     }
     private void tick(){
         for(Player p:new ArrayList<>(Bukkit.getOnlinePlayers())){
