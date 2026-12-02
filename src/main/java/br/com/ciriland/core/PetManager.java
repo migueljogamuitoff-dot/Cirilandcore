@@ -2749,10 +2749,11 @@ public final class PetManager implements Listener {
         String aura = data.getString(path(owner, "aura"), "NONE");
         Particle particle = switch (aura) {
             case "PURPLE" -> Particle.PORTAL;
-            case "GOLD" -> Particle.FLAME;
+            case "GOLD", "ORANGE" -> Particle.FLAME;
             case "BLUE" -> Particle.END_ROD;
+            case "CYAN" -> Particle.ELECTRIC_SPARK;
+            case "PINK", "RED" -> Particle.HEART;
             case "GREEN" -> Particle.HAPPY_VILLAGER;
-            case "RED" -> Particle.HEART;
             case "WHITE" -> Particle.CLOUD;
             case "SOUL" -> Particle.SOUL_FIRE_FLAME;
             default -> null;
