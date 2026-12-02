@@ -1495,8 +1495,16 @@ public final class PetManager implements Listener {
                 follow(owner, pet);
                 continue;
             }
+            LivingEntity defenseTarget = retaliationTarget(owner, pet);
+            if (defenseTarget != null) {
+                if (pet.getType() != EntityType.AXOLOTL) {
+                    pet.setAI(true);
+                    pet.setAware(true);
+                }
+                if (pet.getTarget() != defenseTarget) pet.setTarget(defenseTarget);
+                continue;
+            }
             pet.setTarget(null);
-            retaliationTargets.remove(owner.getUniqueId());
             if (pet.getLocation().getBlock().isLiquid() && !owner.getLocation().getBlock().isLiquid()) {
                 Vector swim = owner.getLocation().toVector().subtract(pet.getLocation().toVector());
                 if (swim.lengthSquared() > 0.01) pet.setVelocity(swim.normalize().multiply(0.24).setY(0.36));
@@ -1538,7 +1546,18 @@ public final class PetManager implements Listener {
             // Pets com aparência de zumbi/esqueleto não queimam sob luz solar.
             if (sunSensitivePet(pet)) pet.setFireTicks(0);
             pet.setInvulnerable(true);
-            pet.setTarget(null);
+            LivingEntity defenseTarget = retaliationTarget(owner, pet);
+            if (defenseTarget == null) {
+                pet.setTarget(null);
+            } else {
+                if (pet.getTarget() != defenseTarget) pet.setTarget(defenseTarget);
+                if (pet.getType() != EntityType.AXOLOTL) {
+                    pet.setAI(true);
+                    pet.setAware(true);
+                }
+                // Ataque próprio do sistema: funciona também para espécies sem IA ofensiva.
+                attack(owner, pet, defenseTarget, now);
+            }
             if (pet.hasPotionEffect(PotionEffectType.INVISIBILITY))
                 pet.removePotionEffect(PotionEffectType.INVISIBILITY);
             if (pet.getWorld() != owner.getWorld()) {
@@ -1562,7 +1581,7 @@ public final class PetManager implements Listener {
                 currentMode = "FOLLOW";
             }
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
-            boolean activeAi = !stationary && pet.getType()!=EntityType.AXOLOTL;
+            boolean activeAi = (!stationary || defenseTarget != null) && pet.getType()!=EntityType.AXOLOTL;
             pet.setAI(activeAi); pet.setAware(activeAi);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
@@ -2832,7 +2851,7 @@ public final class PetManager implements Listener {
     public void protectPetDamage(EntityDamageEvent event) {
         if(!isOwnedPet(event.getEntity()))return;
         event.setCancelled(true);
-        if(event.getEntity() instanceof Mob pet){pet.setInvulnerable(true);pet.setFireTicks(0);pet.setTarget(null);}
+        if(event.getEntity() instanceof Mob pet){pet.setInvulnerable(true);pet.setFireTicks(0);}
     }
 
     private Player attackingPlayer(Entity damager) {
@@ -2868,7 +2887,27 @@ public final class PetManager implements Listener {
 
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void defendOwnerFromMobs(EntityDamageByEntityEvent event) {
-        // Pets são pacíficos: não retaliam quando o dono é atacado.
+        if (!(event.getEntity() instanceof Player owner)) return;
+
+        Entity attacker = event.getDamager();
+        if (attacker instanceof Projectile projectile
+            && projectile.getShooter() instanceof Entity shooter) {
+            attacker = shooter;
+        }
+        if (!(attacker instanceof Monster hostile) || isForbidden(hostile)
+            || !hostile.isValid() || hostile.isDead()) return;
+
+        Mob pet = getPet(owner);
+        if (pet == null || !pet.isValid() || pet.isDead()
+            || pet.getWorld() != owner.getWorld()
+            || pet.getLocation().distanceSquared(owner.getLocation()) > 2304) return;
+
+        retaliationTargets.put(owner.getUniqueId(), hostile.getUniqueId());
+        if (pet.getType() != EntityType.AXOLOTL) {
+            pet.setAI(true);
+            pet.setAware(true);
+        }
+        pet.setTarget(hostile);
     }
 
     private java.util.Set<PotionEffectType> petBuffTypes(){
@@ -2893,9 +2932,16 @@ public final class PetManager implements Listener {
 
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=false)
     public void noPetTargets(EntityTargetEvent event) {
-        if(!isOwnedPet(event.getEntity()))return;
-        event.setCancelled(true);
-        if(event.getEntity() instanceof Mob mob)mob.setTarget(null);
+        if (!isOwnedPet(event.getEntity())) return;
+        if (event.getEntity() instanceof Mob mob) {
+            Player owner = ownerOf(mob);
+            LivingEntity allowedTarget = owner == null ? null : retaliationTarget(owner, mob);
+            if (allowedTarget != null && allowedTarget.equals(event.getTarget())) return;
+            event.setCancelled(true);
+            mob.setTarget(null);
+        } else {
+            event.setCancelled(true);
+        }
     }
 
     private boolean petProjectile(Entity entity){
