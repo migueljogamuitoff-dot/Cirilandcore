@@ -1,4 +1,5 @@
 name: Build CirilandCore
+run-name: Build CirilandCore - ${{ github.sha }}
 
 on:
   push:
