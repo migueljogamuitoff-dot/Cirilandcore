@@ -113,6 +113,7 @@ public final class StaffToolsManager implements Listener {
             for (int x = center.getBlockX() - radius; x <= center.getBlockX() + radius && revealed < 36; x++) {
                 for (int y = minY; y <= maxY && revealed < 36; y++) {
                     for (int z = center.getBlockZ() - radius; z <= center.getBlockZ() + radius && revealed < 36; z++) {
+                        if (!center.getWorld().isChunkLoaded(x >> 4, z >> 4)) continue;
                         Block ore = center.getWorld().getBlockAt(x, y, z);
                         if (!ORES.contains(ore.getType())) continue;
                         if (ore.getLocation().distanceSquared(center) > radius * radius) continue;
