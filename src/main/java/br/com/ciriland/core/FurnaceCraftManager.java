@@ -227,7 +227,14 @@ public final class FurnaceCraftManager implements Listener {
             saveSlots(p.getUniqueId(),id,inv);return;
         }
         if(contains(OUTPUT_SLOTS,raw)){
-            handleOutputClick(p,inv,raw);
+            if(e.isShiftClick()){
+                ItemStack output=inv.getItem(raw);
+                if(output!=null&&!output.getType().isAir()){
+                    Map<Integer,ItemStack> leftovers=p.getInventory().addItem(output.clone());
+                    if(leftovers.isEmpty())inv.setItem(raw,null);
+                    else inv.setItem(raw,leftovers.values().iterator().next());
+                }
+            }else handleOutputClick(p,inv,raw);
             saveSlots(p.getUniqueId(),id,inv);
         }
     }
@@ -284,7 +291,6 @@ public final class FurnaceCraftManager implements Listener {
     private void handleOutputClick(Player p,Inventory inv,int slot){
         ItemStack output=inv.getItem(slot);
         if(output==null||output.getType().isAir())return;
-        if(p.getOpenInventory().getItem(slot)!=null && p.getOpenInventory().getCursor()==null) { }
         ItemStack cursor=p.getItemOnCursor();
         if(cursor==null||cursor.getType().isAir()){
             p.setItemOnCursor(output.clone());inv.setItem(slot,null);
