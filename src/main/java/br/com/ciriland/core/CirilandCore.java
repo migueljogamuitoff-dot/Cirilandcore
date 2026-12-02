@@ -37,6 +37,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private VirtualEnderChestManager virtualEnderChestManager;
     private SpawnerManager spawnerManager;
     private CombatManager combatManager;
+    private PvpRegionManager pvpRegionManager;
     private HomeManager homeManager;
     private EnchantManager enchantManager;
     private TpaManager tpaManager;
@@ -82,6 +83,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         Bukkit.getPluginManager().registerEvents(workOrderManager, this);
         Bukkit.getPluginManager().registerEvents(rentalManager, this);
         progressionManager = new ProgressionManager(this);
+        pvpRegionManager = new PvpRegionManager(this);
+        Bukkit.getPluginManager().registerEvents(pvpRegionManager, this);
         bagManager = new BagManager(this);
         Bukkit.getPluginManager().registerEvents(bagManager, this);
         maintenanceManager = new ServerMaintenanceManager(this);
@@ -112,6 +115,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("pvp")) {
+            if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
+            return pvpRegionManager != null && pvpRegionManager.command(player, args);
+        }
         if(command.getName().equalsIgnoreCase("varredura")) {
             boolean authorized=sender.isOp()||sender.hasPermission("ciriland.admin")
                 ||(sender instanceof Player player && progressionManager!=null && progressionManager.isServerOwner(player));
@@ -598,6 +605,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
     public SpawnerManager getSpawnerManager() { return spawnerManager; }
     public CombatManager getCombatManager() { return combatManager; }
+    public PvpRegionManager getPvpRegionManager() { return pvpRegionManager; }
     public PetManager getPetManager() { return petManager; }
     public ClaimsManager getClaimsManager() { return claimsManager; }
     public ClanManager getClanManager() { return clanManager; }
