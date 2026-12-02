@@ -193,7 +193,7 @@ public final class PetManager implements Listener {
             case "sentar", "senta", "sit" -> setMode(player, "SIT");
             case "dormir", "sleep" -> setMode(player, "SLEEP");
             case "explorar", "explore" -> setMode(player, "EXPLORE");
-            case "minerar", "mine", "madeira", "coletar", "wood" -> openResourceMenu(player);
+            case "minerar", "mine", "madeira", "coletar", "wood" -> player.sendMessage(prefix() + color("&cAs expedições de coleta do pet foram desativadas."));
             case "proteger", "guard" -> setMode(player, "GUARD");
             case "encantar", "enchant" -> openPetEnchant(player);
             default -> player.sendMessage(prefix() + color("&cUse /pet, /pet loja, /pet tipo, /pet tamanho ou /pet guardar."));
@@ -685,8 +685,7 @@ public final class PetManager implements Listener {
         inv.setItem(24, icon(Material.IRON_DOOR, "&6Proteger minha casa", List.of(
             "&7Marca este local como ponto de guarda",
             "&7Patrulha a área e afasta monstros comuns"), "HOME_GUARD"));
-        inv.setItem(15, icon(Material.DIAMOND_PICKAXE, "&bMinerar / coletar", List.of("&7Escolha exatamente o recurso", "&7que seu companheiro vai buscar"), "RESOURCES"));
-        inv.setItem(16, icon(Material.IRON_AXE, "&6Coletar madeira", List.of("&7Escolha o tipo de tronco"), "RESOURCES"));
+
         inv.setItem(22, icon(Material.OAK_PLANKS, "&aConstruir abrigo", List.of("&7Gasta tábuas do seu inventário"), "BUILD"));
         inv.setItem(31, icon(Material.ELYTRA, "&dExplorar dimensão atual", List.of("&7Acompanha você durante o RTP",
             "&7Não entra em portais por conta própria"), "MODE:EXPLORE"));
@@ -962,7 +961,7 @@ public final class PetManager implements Listener {
         if (action.equals("CLOSE")) { player.closeInventory(); return; }
         if (action.equals("BACK")) { openMain(player); return; }
         if (action.equals("ACTIONS")) { openActions(player); return; }
-        if (action.equals("RESOURCES")) { openResourceMenu(player); return; }
+        if (action.equals("RESOURCES")) { player.sendMessage(prefix() + color("&cAs expedições de coleta foram desativadas.")); return; }
         if (action.equals("EQUIP")) { openEquipment(player); return; }
         if (action.equals("UPGRADES")) { openUpgrades(player); return; }
         if (action.equals("COSMETICS")) { openCosmetics(player); return; }
@@ -1301,6 +1300,11 @@ public final class PetManager implements Listener {
             player.sendMessage(prefix() + color("&cEle está irritado e não aceita ordens agora."));
             return;
         }
+        if (mode.equals("MINING") || mode.equals("MINE") || mode.equals("WOOD") || mode.equals("HUNT")) {
+            restoreTunnel(player);
+            mode = "FOLLOW";
+            player.sendMessage(prefix() + color("&cAs expedições de coleta foram desativadas. O pet continuará acompanhando você."));
+        }
         data.set(path(player, "mode"), mode);
         save();
         Mob pet = getPet(player);
@@ -1355,7 +1359,11 @@ public final class PetManager implements Listener {
                 continue;
             }
             String currentMode = mode(owner);
-            if (!currentMode.equals("MINE") && !currentMode.equals("WOOD")) restoreTunnel(owner);
+            if (currentMode.equals("MINING") || currentMode.equals("MINE") || currentMode.equals("WOOD") || currentMode.equals("HUNT")) {
+                data.set(path(owner, "mode"), "FOLLOW");
+                restoreTunnel(owner);
+                currentMode = "FOLLOW";
+            } else restoreTunnel(owner);
             else if (tunnelIsFarFromPet(owner, pet, 12.0)) restoreTunnel(owner);
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
@@ -1402,6 +1410,11 @@ public final class PetManager implements Listener {
             }
 
             String currentMode = mode(owner);
+            if (currentMode.equals("MINING") || currentMode.equals("MINE") || currentMode.equals("WOOD") || currentMode.equals("HUNT")) {
+                data.set(path(owner, "mode"), "FOLLOW");
+                restoreTunnel(owner);
+                currentMode = "FOLLOW";
+            }
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
