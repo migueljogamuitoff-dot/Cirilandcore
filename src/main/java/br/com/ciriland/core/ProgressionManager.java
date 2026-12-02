@@ -190,11 +190,11 @@ public final class ProgressionManager implements Listener {
 
     private boolean tagUnlocked(Player player, String tag) {
         UUID id = player.getUniqueId();
+        if (tag.equals("CONTENT_CREATOR") || tag.startsWith("CUSTOM_"))
+            return data.getStringList("players." + id + ".granted-tags").contains(tag);
         return switch (tag) {
             case "NOVATO" -> true;
             case "MAE_DO_CIRILO01" -> player.getName().equalsIgnoreCase("Maedocirilo01");
-            case "CONTENT_CREATOR" -> data.getStringList("players." + id + ".granted-tags").contains("CONTENT_CREATOR");
-            default -> tag.startsWith("CUSTOM_") && data.getStringList("players." + id + ".granted-tags").contains(tag);
             case "AVENTUREIRO" -> overallLevel(id) >= 5;
             case "EXPLORADOR" -> overallLevel(id) >= 15;
             case "MESTRE" -> overallLevel(id) >= 25;
@@ -242,10 +242,6 @@ public final class ProgressionManager implements Listener {
             case "IMORTAL" -> color("&c&l[Imortal] ");
             case "MAE_DO_CIRILO01" -> color("&d&l[MÃE DO CIRILO01] ");
             case "CONTENT_CREATOR" -> color("&d&l[CONTENT CREATOR] ");
-            default -> {
-                if (tag.startsWith("CUSTOM_")) yield color("&6&l[" + generatedTagName(tag) + "] ");
-                yield color("&7&l[Novato] ");
-            }
             case "MINERADOR" -> color("&e&l[Minerador] ");
             case "CONSTRUTOR" -> color("&b&l[Construtor] ");
             case "CACADOR" -> color("&2&l[Caçador] ");
@@ -254,6 +250,8 @@ public final class ProgressionManager implements Listener {
             case "LENDARIO_BOSS" -> color("&6&l[Lenda dos Bosses] ");
             case "PESCADOR" -> color("&3&l[Pescador] ");
             case "AGRICULTOR" -> color("&a&l[Agricultor] ");
+            default -> tag.startsWith("CUSTOM_")
+                ? color("&6&l[" + generatedTagName(tag) + "] ") : color("&7&l[Novato] ");
         };
     }
 
