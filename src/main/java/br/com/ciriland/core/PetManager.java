@@ -2436,12 +2436,18 @@ public final class PetManager implements Listener {
         cost.put(Material.OAK_STAIRS, 28);
         cost.put(Material.OAK_SLAB, 21);
         cost.put(Material.GLASS_PANE, 8);
+        cost.put(Material.CRAFTING_TABLE, 1);
+        cost.put(Material.CHEST, 2);
+        List<String> missing = new ArrayList<>();
         for (Map.Entry<Material,Integer> entry : cost.entrySet()) {
-            if (countMaterial(owner, entry.getKey()) < entry.getValue()) {
-                owner.sendMessage(prefix() + color("&cMateriais insuficientes: precisa de &f"
-                    + entry.getValue() + "x " + entry.getKey().name() + "&c."));
-                return;
-            }
+            int have=countMaterial(owner,entry.getKey());
+            if(have<entry.getValue())missing.add("&f"+(entry.getValue()-have)+"x "+entry.getKey().name());
+        }
+        if(!missing.isEmpty()){
+            owner.sendMessage(prefix()+color("&cFaltam materiais para construir a casinha:"));
+            owner.sendMessage(color(String.join("&7, ",missing)));
+            owner.sendMessage(color("&7Necessário: 99 tábuas, 16 troncos, 28 escadas, 21 lajes, 8 vidros, 1 bancada e 2 baús."));
+            return;
         }
         Vector forward = owner.getLocation().getDirection().setY(0);
         if (forward.lengthSquared() < 0.01) forward = new Vector(0,0,1);
@@ -2466,6 +2472,18 @@ public final class PetManager implements Listener {
             if(window){final int fx=x,fy=y,fz=z;placements.add(()->placeOwned(owner,minX+fx,minY+fy,minZ+fz,Material.GLASS_PANE));}
             else if(!((x==0||x==6)&&(z==0||z==6))){final int fx=x,fy=y,fz=z;placements.add(()->placeOwned(owner,minX+fx,minY+fy,minZ+fz,Material.OAK_PLANKS));}
         }
+        // Interior furniture: a crafting table and two storage chests.
+        placements.add(()->placeOwned(owner,minX+2,minY+1,minZ+2,Material.CRAFTING_TABLE));
+        placements.add(()->placeOwned(owner,minX+3,minY+1,minZ+2,Material.CHEST));
+        placements.add(()->placeOwned(owner,minX+4,minY+1,minZ+2,Material.CHEST));
+        // Clear only natural vegetation around the footprint so the cabin is not blocked by grass or flowers.
+        for(int x=-1;x<=7;x++)for(int z=-1;z<=7;z++){
+            final int fx=x,fz=z;
+            for(int y=1;y<=7;y++){
+                final int fy=y;
+                placements.add(()->clearNaturalPlant(owner,minX+fx,minY+fy,minZ+fz));
+            }
+        }
         // Raised roof ridge and stepped eaves.
         for(int x=0;x<7;x++){
             final int fx=x;
@@ -2489,8 +2507,22 @@ public final class PetManager implements Listener {
 
     private boolean placeOwned(Player owner,int x,int y,int z,Material material){
         Block block=owner.getWorld().getBlockAt(x,y,z);
-        if(!block.getType().isAir() || !claims.canBuildAt(owner,block.getLocation()))return false;
+        if((!block.getType().isAir()&&!block.isPassable()) || !claims.canBuildAt(owner,block.getLocation()))return false;
         block.setType(material,false);return true;
+    }
+
+    private boolean clearNaturalPlant(Player owner,int x,int y,int z){
+        Block block=owner.getWorld().getBlockAt(x,y,z);
+        if(!claims.canBuildAt(owner,block.getLocation()))return false;
+        Material type=block.getType();
+        String name=type.name();
+        boolean plant=block.isPassable() && (name.contains("GRASS")||name.contains("FERN")
+            ||name.contains("FLOWER")||name.contains("TULIP")||name.contains("ORCHID")
+            ||name.contains("BUSH")||name.contains("SAPLING")||name.contains("VINE")
+            ||name.contains("MOSS_CARPET")||type==Material.SNOW);
+        if(!plant)return false;
+        block.setType(Material.AIR,false);
+        return true;
     }
 
     private int countMaterial(Player player, Material material) {
