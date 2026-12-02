@@ -197,7 +197,7 @@ public final class LobbyWorldGenerator implements Listener {
         if (style == 1) { buildMain(world); largeMedievalBuilder.build(world); }
         else if (style == 2) buildNether(world);
         else buildEnd(world);
-        Location spawn = new Location(world, 0.5, style == 1 ? 76 : (style == 2 ? 74 : 75), 18.5, 180f, 12f);
+        Location spawn = new Location(world, 0.5, style == 1 ? 63 : (style == 2 ? 74 : 75), 18.5, 180f, 12f);
         world.setSpawnLocation(spawn);
         spawnRtpNpc(world, style);
         plugin.getConfig().set("spawns." + key + ".set", true);
@@ -222,7 +222,7 @@ public final class LobbyWorldGenerator implements Listener {
             }
         }
 
-        double y = style == 1 ? 67.0 : (style == 2 ? 65.0 : 66.0);
+        double y = style == 1 ? 63.0 : (style == 2 ? 65.0 : 66.0);
         if (npc == null) {
             Location location = new Location(world, 0.5, y, 0.5, 0f, 0f);
             npc = world.spawn(location, Villager.class);
