@@ -489,20 +489,43 @@ public final class SpawnerManager implements Listener {
 
     private Location findSpawnLocation(Location spawner,EntityType type){
         World world=spawner.getWorld();
-        int[][] offsets={{0,0},{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+        // Procura em uma área maior e em alguns níveis de altura: o bloco do spawner
+        // pode estar em uma sala baixa ou cercado, mas o golem precisa de espaço real.
         int height=type==EntityType.IRON_GOLEM?3:2;
-        for(int[] offset:offsets){
-            int x=spawner.getBlockX()+offset[0],z=spawner.getBlockZ()+offset[1];
-            // Primeiro tenta nascer sobre o próprio spawner. Nos blocos ao redor,
-            // usa o chão normal na altura do bloco do spawner (não exige bloco lateral
-            // na mesma altura do spawner), permitindo o spawn em plataformas comuns.
-            int y = (offset[0] == 0 && offset[1] == 0)
-                ? spawner.getBlockY() + 1 : spawner.getBlockY();
-            Block floor=world.getBlockAt(x,y-1,z);
-            if(!floor.getType().isSolid()&&floor.getType()!=Material.SPAWNER)continue;
-            boolean clear=true;
-            for(int dy=0;dy<height;dy++)if(!world.getBlockAt(x,y+dy,z).isPassable()){clear=false;break;}
-            if(clear)return new Location(world,x+.5,y,z+.5);
+        int baseX=spawner.getBlockX(), baseY=spawner.getBlockY(), baseZ=spawner.getBlockZ();
+        for(int radius=0;radius<=3;radius++){
+            for(int dx=-radius;dx<=radius;dx++){
+                for(int dz=-radius;dz<=radius;dz++){
+                    if(Math.max(Math.abs(dx),Math.abs(dz))!=radius)continue;
+                    int x=baseX+dx,z=baseZ+dz;
+                    if(!world.isChunkLoaded(x>>4,z>>4))continue;
+                    for(int dy=0;dy<=2;dy++){
+                        int y=baseY+dy;
+                        Block floor=world.getBlockAt(x,y-1,z);
+                        if(!floor.getType().isSolid()&&floor.getType()!=Material.SPAWNER)continue;
+                        boolean clear=true;
+                        for(int h=0;h<height;h++){
+                            Block space=world.getBlockAt(x,y+h,z);
+                            if(!space.isPassable()){clear=false;break;}
+                        }
+                        if(!clear)continue;
+                        Location candidate=new Location(world,x+.5,y,z+.5);
+                        if(type==EntityType.IRON_GOLEM){
+                            // Evita nascer colado em paredes: a hitbox larga do golem
+                            // precisa de folga lateral, não apenas de ar no bloco central.
+                            boolean sides=true;
+                            for(int[] side:new int[][]{{1,0},{-1,0},{0,1},{0,-1}}){
+                                if(!world.getBlockAt(x+side[0],y,z+side[1]).isPassable()
+                                    ||!world.getBlockAt(x+side[0],y+1,z+side[1]).isPassable()){
+                                    sides=false;break;
+                                }
+                            }
+                            if(!sides)continue;
+                        }
+                        return candidate;
+                    }
+                }
+            }
         }
         return null;
     }
@@ -554,7 +577,7 @@ public final class SpawnerManager implements Listener {
             if(representative!=null){
                 tagMob(representative,id,stackAmount);
                 if(representative instanceof IronGolem golem){
-                    golem.setAI(false);
+                    golem.setAI(true);
                     golem.setRemoveWhenFarAway(false);
                 }
                 continue;
