@@ -1066,6 +1066,24 @@ public final class EconomyMarketKits implements Listener {
             sender.sendMessage(prefix() + color("&cSomente o dono ou um administrador pode doar ranks."));
             return;
         }
+        if (args.length == 3 && args[0].equalsIgnoreCase("TAG")
+            && (args[1].equalsIgnoreCase("AJUDANTE") || args[1].equalsIgnoreCase("MOD"))) {
+            boolean ownerOnly = sender instanceof Player owner
+                && (owner.getName().equalsIgnoreCase("Cirilo01") || owner.getName().equalsIgnoreCase("DreamPvP3617"));
+            if (!ownerOnly) {
+                sender.sendMessage(prefix() + color("&cSomente o dono pode escolher Ajudantes e Mods."));
+                return;
+            }
+            Player target = Bukkit.getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage(prefix() + color("&cO jogador precisa estar online para receber o cargo."));
+                return;
+            }
+            plugin.getProgressionManager().grantStaffTag(target, args[1]);
+            sender.sendMessage(prefix() + color("&aCargo &f[" + args[1].toUpperCase(java.util.Locale.ROOT)
+                + "] &aconcedido para &f" + target.getName() + "&a."));
+            return;
+        }
         if (args.length == 2 && args[0].equalsIgnoreCase("TAG")) {
             Player target = Bukkit.getPlayerExact(args[1]);
             if (target == null) {
