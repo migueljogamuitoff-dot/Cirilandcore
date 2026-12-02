@@ -87,14 +87,14 @@ commands:
     usage: /chunkloader
   terreno:
     description: Cria e gerencia proteções no Survival.
-    usage: /terrenos
+    usage: /terrenos [players]
     aliases: [terrenos]
   obra:
     description: Contrata jogadores para construir somente em uma área autorizada.
     usage: /obra [criar|confirmar|encerrar|sair|status]
   aluguel:
     description: Aluga itens e propriedades de outros jogadores.
-    usage: /aluguel [item|terreno|meus|devolver]
+    usage: /aluguel [item|terreno|meus|prazo|devolver]
   clan:
     description: Cria e gerencia clãs do servidor.
     usage: /clan [criar|convidar|aceitar|info|chat|sair]
