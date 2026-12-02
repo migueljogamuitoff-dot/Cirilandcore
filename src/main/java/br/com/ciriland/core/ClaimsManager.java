@@ -909,6 +909,16 @@ public final class ClaimsManager implements Listener {
     }
 
 
+    private void frameTerrainMenu(Inventory inv) {
+        ItemStack pane = menuItem(Material.GRAY_STAINED_GLASS_PANE, "&r", "&8The World SMP");
+        int rows = inv.getSize() / 9;
+        for (int slot = 0; slot < inv.getSize(); slot++) {
+            int row = slot / 9, col = slot % 9;
+            if ((row == 0 || row == rows - 1 || col == 0 || col == 8) && inv.getItem(slot) == null)
+                inv.setItem(slot, pane);
+        }
+    }
+
     private ItemStack menuItem(Material material, String name, String... lore) {
         ItemStack item = new ItemStack(material);
         ItemMeta meta = item.getItemMeta();
@@ -986,6 +996,7 @@ public final class ClaimsManager implements Listener {
         else if(visibleClaims.size()>slots.length) inv.setItem(4,menuItem(Material.PAPER,"&eMostrando os primeiros "+slots.length+" terrenos","&7Há mais terrenos compartilhados ou próprios."));
         inv.setItem(49,menuItem(Material.EMERALD_BLOCK,"&aCriar terreno","&7Crie uma área usando sua seleção atual","&7Limite inicial: &f"+plugin.getConfig().getInt("claims.max-area",1000)+" blocos","&0ACTION:CREATE"));
         inv.setItem(45,menuItem(Material.BARRIER,"&cFechar","&0ACTION:CLOSE"));
+        frameTerrainMenu(inv);
         player.openInventory(inv);
     }
 
