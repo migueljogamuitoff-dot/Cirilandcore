@@ -38,8 +38,14 @@ public final class CirilandScoreboard implements Listener {
         if (player.getScoreboard() != board) player.setScoreboard(board);
         updateOverheadTags(board);
 
-        String world = player.getWorld().getName();
-        if (world.length() > 16) world = world.substring(0, 16);
+        org.bukkit.World.Environment environment = player.getWorld().getEnvironment();
+        String worldLabel;
+        String worldColor;
+        switch (environment) {
+            case NETHER -> { worldLabel = "NETHER"; worldColor = "&c"; }
+            case THE_END -> { worldLabel = "END"; worldColor = "&5"; }
+            default -> { worldLabel = "WORLD"; worldColor = "&a"; }
+        }
         String rank = rankOf(player);
         int level = plugin.getProgressionManager() == null ? 1 : plugin.getProgressionManager().getOverallLevel(player);
         long xpNow = plugin.getProgressionManager() == null ? 0 : plugin.getProgressionManager().getOverallXpIntoLevel(player);
@@ -51,7 +57,7 @@ public final class CirilandScoreboard implements Listener {
             "&e✦ &7Nível: &a" + level + " &8| &f" + xpNow + "/" + xpNext + " XP",
             "&a$ &7Saldo: &f" + money.format(plugin.getBalance(player)),
             "&b● &7Online: &f" + Bukkit.getOnlinePlayers().size(),
-            "&d⌂ &7Mundo: &f" + world,
+            "&d⌂ &7Mundo: " + worldColor + worldLabel,
             "&8&m----------------",
             "&e⚔ &7Aventure &8• &dEvolua",
             "&7Sobreviva &8• &eEvolua",
