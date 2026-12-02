@@ -119,6 +119,11 @@ public final class SpawnerManager implements Listener {
         for(String w:words){if(b.length()>0)b.append(' ');if(!w.isEmpty())b.append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));}
         return b.toString();
     }
+    private String profileName(Profile profile) {
+        if (profile == null) return "Criatura";
+        String mob = profile.entity() == EntityType.IRON_GOLEM ? "Iron Golem" : "Vaca";
+        return mob + " de " + profile.label();
+    }
     private String canonicalProfile(String id){
         if(id==null||id.isBlank())return "IRON_GOLEM";
         String raw=id.toUpperCase(Locale.ROOT);
@@ -153,7 +158,7 @@ public final class SpawnerManager implements Listener {
             inv.setItem(16,icon(Material.DIAMOND,"&bMinerais",List.of("&7Spawners de minérios e materiais","&eClique para abrir"),"SUB:MINERALS"));
         }else{
             for(Profile profile:PROFILES)if(profile.category().equals(category))
-                inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profile.label(),
+                inv.setItem(slot++,icon(Material.SPAWNER,"&eSpawner: "+profileName(profile),
                     List.of("&7Preço: &6"+String.format(Locale.US,"%,.0f",profile.price())+" moedas",
                         "&7Produção: &f"+profile.drop().name(),
                         "&7Um Iron Golem ou uma vaca representa a pilha","&aClique para comprar"),"BUY:"+profile.id()));
@@ -164,7 +169,7 @@ public final class SpawnerManager implements Listener {
     private ItemStack spawnerItem(String type,int count){
         type=canonicalProfile(type);
         ItemStack item=new ItemStack(Material.SPAWNER);ItemMeta meta=item.getItemMeta();
-        meta.setDisplayName(color("&eSpawner de "+(profile(type)==null?label(entityType(type)):profile(type).label())+" &7X"+count));
+        meta.setDisplayName(color("&eSpawner de "+profileName(profile(type))+" &7X"+count));
         meta.setLore(List.of(color("&7Quantidade empilhada: &f"+count),color("&0TWSMP_SPAWNER_ITEM:"+type)));
         meta.getPersistentDataContainer().set(itemKey,PersistentDataType.STRING,type);
         meta.getPersistentDataContainer().set(profileKey,PersistentDataType.STRING,type);
@@ -266,7 +271,7 @@ public final class SpawnerManager implements Listener {
             "&eClique para configurar"),"SETTINGS:"+id));
         inv.setItem(15,icon(Material.CHEST,"&6Itens armazenados",List.of("&7Ver e retirar os drops guardados","&7Clique para abrir o baú"),"STORAGE:"+id));
         inv.setItem(26,icon(Material.BARRIER,"&cFechar",List.of(),"CLOSE"));
-        inv.setItem(4,icon(Material.SPAWNER,"&fSpawner de "+(profile(type)==null?label(entityType(type)):profile(type).label()),
+        inv.setItem(4,icon(Material.SPAWNER,"&fSpawner de "+profileName(profile(type)),
             List.of("&7Spawners no bloco: &eX"+data.getInt("spawners."+id+".spawner-count",1),
                 "&7Criaturas na pilha: &eX"+countMobStack(id)),"NONE"));
         p.openInventory(inv);
@@ -438,7 +443,7 @@ public final class SpawnerManager implements Listener {
         mob.getPersistentDataContainer().set(stackKey,PersistentDataType.INTEGER,count);
         String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type",mob.getType().name()));
         mob.setCustomNameVisible(true);
-        mob.setCustomName(color("&e"+(profile(type)==null?label(entityType(type)):profile(type).label())+" &fX"+count));
+        mob.setCustomName(color("&e"+profileName(profile(type))+" &fX"+count));
         data.set("spawners."+id+".mob-uuid",mob.getUniqueId().toString());
         data.set("spawners."+id+".pending-mob-count",0);
     }
@@ -463,7 +468,7 @@ public final class SpawnerManager implements Listener {
             stand.getPersistentDataContainer().set(holoKey,PersistentDataType.STRING,id);
         }
         stand.setCustomNameVisible(true);
-        stand.setCustomName(color("&e"+(profile(typeName)==null?label(entityType(typeName)):profile(typeName).label())+" &fX"+count));
+        stand.setCustomName(color("&e"+profileName(profile(typeName))+" &fX"+count));
     }
     private void removeHologram(String id){
         Location block=location(id);if(block==null)return;
@@ -487,11 +492,13 @@ public final class SpawnerManager implements Listener {
         int[][] offsets={{0,0},{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
         int height=type==EntityType.IRON_GOLEM?3:2;
         for(int[] offset:offsets){
-            int x=spawner.getBlockX()+offset[0],z=spawner.getBlockZ()+offset[1],y=spawner.getBlockY()+1;
+            int x=spawner.getBlockX()+offset[0],z=spawner.getBlockZ()+offset[1];
+            // Primeiro tenta nascer sobre o próprio spawner. Nos blocos ao redor,
+            // usa o chão normal na altura do bloco do spawner (não exige bloco lateral
+            // na mesma altura do spawner), permitindo o spawn em plataformas comuns.
+            int y = (offset[0] == 0 && offset[1] == 0)
+                ? spawner.getBlockY() + 1 : spawner.getBlockY();
             Block floor=world.getBlockAt(x,y-1,z);
-            // O próprio bloco do spawner pode servir de piso para a criatura
-            // nascer diretamente acima dele. Antes ele era excluído, impedindo
-            // o spawn quando não havia blocos sólidos ao redor.
             if(!floor.getType().isSolid()&&floor.getType()!=Material.SPAWNER)continue;
             boolean clear=true;
             for(int dy=0;dy<height;dy++)if(!world.getBlockAt(x,y+dy,z).isPassable()){clear=false;break;}
