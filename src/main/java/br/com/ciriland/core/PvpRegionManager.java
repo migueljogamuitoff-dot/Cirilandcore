@@ -84,13 +84,14 @@ public final class PvpRegionManager implements Listener {
         player.openInventory(inv);
     }
 
-    private ItemStack item(Material material, String name, String lore, String action) {
+    private ItemStack item(Material material, String name, String... loreAndAction) {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         meta.setDisplayName(color(name));
         java.util.List<String> lines = new java.util.ArrayList<>();
-        for (String line : lore.split("\\n")) lines.add(color(line));
+        for (int i = 0; i < loreAndAction.length - 1; i++) lines.add(color(loreAndAction[i]));
         meta.setLore(lines);
+        String action = loreAndAction.length == 0 ? "" : loreAndAction[loreAndAction.length - 1];
         meta.getPersistentDataContainer().set(actionKey, PersistentDataType.STRING, action);
         stack.setItemMeta(meta);
         return stack;
