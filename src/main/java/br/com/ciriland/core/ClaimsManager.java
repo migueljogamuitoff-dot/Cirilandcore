@@ -1174,8 +1174,8 @@ public final class ClaimsManager implements Listener {
         int[] slots={10,13,16};int[] amounts={30,60,120};double[] prices={15000,27000,48000};
         Material[] icons={Material.IRON_INGOT,Material.GOLD_INGOT,Material.DIAMOND};
         for(int i=0;i<amounts.length;i++)inv.setItem(slots[i],menuItem(icons[i],"&b+"+amounts[i]+" blocos para baixo",
-            "&7Profundidade atual: &f"+(30+current)+" blocos",
-            "&7Nova profundidade: &f"+(30+current+amounts[i])+" blocos",
+            "&7Limite atual: &fY"+(20-current),
+            "&7Novo limite: &fY"+Math.max(-64,20-current-amounts[i]),
             "&7Preço: &e"+formatMoney(prices[i])+" moedas","&aClique para comprar","&0DEPTH:"+amounts[i]));
         inv.setItem(22,menuItem(Material.ARROW,"&fVoltar à loja","&0ACTION:BACK"));
         frameTerrainMenu(inv);player.openInventory(inv);
@@ -1191,7 +1191,7 @@ public final class ClaimsManager implements Listener {
         data.set(path,old+amount);
         if(!save()){data.set(path,old);player.sendMessage(msg("&cNão foi possível salvar a expansão."));return;}
         if(!economy.withdrawBalance(player.getUniqueId(),price)){data.set(path,old);save();player.sendMessage(msg("&cCompra cancelada: falha ao debitar saldo."));return;}
-        player.sendMessage(msg("&aProteção expandida! Agora alcança &f"+(30+old+amount)+" blocos abaixo da superfície."));
+        player.sendMessage(msg("&aProteção expandida! Agora alcança a camada &fY"+Math.max(-64,20-old-amount)+"&a."));
         openDepthShop(player);
     }
 
