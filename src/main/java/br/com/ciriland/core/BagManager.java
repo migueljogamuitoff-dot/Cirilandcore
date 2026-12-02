@@ -73,7 +73,7 @@ public final class BagManager implements Listener {
         }
         inv.setItem(4, named(Material.NETHER_STAR, "&d&lSUA BAG", List.of(
             "&7Capacidade atual: &f" + capacityLabel(current),
-            "&7VIP: &f50 baús &8| &6SuperVIP: &f100 baús",
+            "&7VIP: &f50 baús &8| &6SuperVIP: &f50 baús",
             "&7Ajudante, MOD e Dono: &finfinito",
             "&7A Bag coleta automaticamente enquanto estiver no inventário"
         )));
@@ -122,13 +122,36 @@ public final class BagManager implements Listener {
         String role = plugin.getProgressionManager() == null ? "" : plugin.getProgressionManager().staffRole(player);
         boolean owner = plugin.getProgressionManager() != null && plugin.getProgressionManager().isServerOwner(player);
         if (!owner && role.isEmpty()) return;
-        data.set(base(player.getUniqueId()) + ".capacity", -1);
-        save();
+        grantBagCapacity(player, -1);
+    }
+
+    /** Entrega uma Bag com a capacidade liberada pelo kit ou cargo. */
+    public void giveRankBag(Player player, int capacity) {
+        if (player == null || capacity <= 0) return;
+        grantBagCapacity(player, capacity);
+    }
+
+    private void grantBagCapacity(Player player, int capacity) {
+        String path = base(player.getUniqueId()) + ".capacity";
+        int oldCapacity = data.getInt(path, 0);
+        int newCapacity = capacity < 0 || oldCapacity < 0 ? -1 : Math.max(oldCapacity, capacity);
+        data.set(path, newCapacity);
+        if (!save()) {
+            data.set(path, oldCapacity);
+            plugin.getLogger().warning("Não foi possível salvar a capacidade da Bag de " + player.getName());
+            return;
+        }
         giveBagToken(player);
     }
 
     private void giveBagToken(Player player) {
-        if (hasBagToken(player)) return;
+        String issuedPath = base(player.getUniqueId()) + ".bag-token-issued";
+        if (hasBagToken(player)) {
+            data.set(issuedPath, true);
+            save();
+            return;
+        }
+        if (data.getBoolean(issuedPath, false)) return;
         ItemStack bag = new ItemStack(Material.CHEST);
         ItemMeta meta = bag.getItemMeta();
         if (meta != null) {
@@ -145,6 +168,8 @@ public final class BagManager implements Listener {
         }
         Map<Integer, ItemStack> leftovers = player.getInventory().addItem(bag);
         for (ItemStack left : leftovers.values()) player.getWorld().dropItemNaturally(player.getLocation(), left);
+        data.set(issuedPath, true);
+        save();
     }
 
     private boolean isBagToken(ItemStack item) {
@@ -185,8 +210,8 @@ public final class BagManager implements Listener {
         String role = plugin.getProgressionManager() == null ? "" : plugin.getProgressionManager().staffRole(player);
         boolean owner = plugin.getProgressionManager() != null && plugin.getProgressionManager().isServerOwner(player);
         if (owner || !role.isEmpty()) return -1;
-        if (hasSuperVip(player)) return Math.max(100, stored);
-        if (hasVip(player)) return Math.max(50, stored);
+        if (hasSuperVip(player)) return Math.max(50, Math.min(50, stored));
+        if (hasVip(player)) return Math.max(50, Math.min(50, stored));
         return Math.min(20, stored);
     }
 
@@ -199,10 +224,10 @@ public final class BagManager implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         if (hasSuperVip(player) || hasVip(player)) {
-            int rankCapacity = hasSuperVip(player) ? 100 : 50;
+            int rankCapacity = 50;
             String path = base(player.getUniqueId()) + ".capacity";
             if (data.getInt(path, 0) >= 0) {
-                data.set(path, Math.max(rankCapacity, data.getInt(path, 0)));
+                data.set(path, rankCapacity);
                 save();
                 giveBagToken(player);
             }

@@ -1100,9 +1100,14 @@ public final class EconomyMarketKits implements Listener {
                 giveKitItem(p, Material.WIND_CHARGE, 32, kit);
             }
         }
-        if ((kit.equals("dono") || kit.equals("ajudante") || kit.equals("mod"))
-            && plugin.getBagManager() != null) {
-            plugin.getBagManager().giveKitBag(p);
+        if (plugin.getBagManager() != null) {
+            if (kit.equals("dono") || kit.equals("ajudante") || kit.equals("mod")) {
+                plugin.getBagManager().giveKitBag(p);
+            } else if (kit.equals("vip") || kit.equals("supervip") || kit.equals("pro")) {
+                // VIP, SuperVIP e PRO recebem sua Bag ao resgatar o kit.
+                // PRO e SuperVIP usam a capacidade de 50 baús solicitada.
+                plugin.getBagManager().giveRankBag(p, 50);
+            }
         }
         economy.set(cooldownPath, now + cooldown);
         save(economy, economyFile);
