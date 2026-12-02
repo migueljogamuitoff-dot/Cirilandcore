@@ -1098,7 +1098,8 @@ public final class EconomyMarketKits implements Listener {
             p.sendMessage(prefix() + color("&cO Kit Promotor é exclusivo de quem possui a TAG PROMOTOR.")); return;
         }
         if (!ownerAccess && !staffGeneralKit && !hasStoredRank(p, kit)
-            && (permission == null || !p.hasPermission(permission))) {
+            && (permission == null || !p.hasPermission(permission))
+            && !(kit.equals("promotor") && promotorAccess)) {
             p.sendMessage(prefix() + color("&cVocê não tem acesso a esse kit.")); return;
         }
         long cooldown = plugin.getConfig().getLong("kits.cooldowns-seconds." + kit,
