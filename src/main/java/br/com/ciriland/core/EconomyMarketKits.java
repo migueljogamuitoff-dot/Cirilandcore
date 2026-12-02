@@ -1255,16 +1255,16 @@ public final class EconomyMarketKits implements Listener {
         giveKitEnchanted(p, kit, Material.BOW, amount, "power:"+ench, "punch:"+ench, "flame:"+ench, "infinity:"+ench, "unbreaking:"+ench);
         giveKitEnchanted(p, kit, Material.CROSSBOW, amount, "quick_charge:"+ench, "multishot:"+ench, "piercing:"+ench, "unbreaking:"+ench, "mending:"+ench);
         giveKitEnchanted(p, kit, Material.ELYTRA, amount, "unbreaking:"+ench, "mending:"+ench);
-        giveKitItem(p, Material.SHULKER_BOX, 3, kit);
-        giveKitItem(p, Material.TOTEM_OF_UNDYING, 8, kit);
-        giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, 16, kit);
-        giveKitItem(p, Material.GOLDEN_APPLE, 32, kit);
-        giveKitItem(p, Material.ENDER_PEARL, 32, kit);
-        giveKitItem(p, Material.NETHERITE_BLOCK, 8, kit);
-        giveKitItem(p, Material.BEACON, 2, kit);
+        giveKitItem(p, Material.SHULKER_BOX, amount, kit);
+        giveKitItem(p, Material.TOTEM_OF_UNDYING, amount, kit);
+        giveKitItem(p, Material.ENCHANTED_GOLDEN_APPLE, amount, kit);
+        giveKitItem(p, Material.GOLDEN_APPLE, amount, kit);
+        giveKitItem(p, Material.ENDER_PEARL, amount, kit);
+        giveKitItem(p, Material.NETHERITE_BLOCK, amount, kit);
+        giveKitItem(p, Material.BEACON, amount, kit);
         giveKitByMaterialName(p, kit, "NETHERITE_SPEAR", amount, "sharpness:"+ench, "unbreaking:"+ench, "mending:"+ench, "fire_aspect:"+ench, "lunge:3");
-        giveKitItem(p, Material.FIREWORK_ROCKET, 64, kit);
-        giveKitItem(p, Material.WIND_CHARGE, 32, kit);
+        giveKitItem(p, Material.FIREWORK_ROCKET, amount, kit);
+        giveKitItem(p, Material.WIND_CHARGE, amount, kit);
     }
 
     private boolean hasStoredRank(Player player, String requested) {
