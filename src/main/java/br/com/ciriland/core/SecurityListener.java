@@ -32,7 +32,8 @@ public final class SecurityListener implements Listener {
     }
 
     private boolean bypass(Player player) {
-        return player.hasPermission("ciriland.security.bypass");
+        return player.hasPermission("ciriland.security.bypass")
+            || (plugin.getProgressionManager() != null && plugin.getProgressionManager().isStaff(player));
     }
 
     private String prefix() {
