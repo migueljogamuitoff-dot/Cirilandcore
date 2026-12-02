@@ -661,9 +661,8 @@ public final class ClaimsManager implements Listener {
     }
 
     public boolean canFlyAt(Player player, Location location) {
-        if (player != null && ((player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("Maedocirilo01"))
-            || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono")
-            || player.hasPermission("ciriland.admin") || player.isOp())) return true;
+        if (player != null && (hasFullClaimAccess(player)
+            || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))) return true;
         if (location == null || location.getWorld() == null || !isSurvival(location.getWorld())) return false;
         String id = findClaim(location);
         if (id == null) return false;
