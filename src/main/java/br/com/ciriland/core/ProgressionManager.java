@@ -357,7 +357,7 @@ public final class ProgressionManager implements Listener {
         if(stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
             return color("&8[&e✦ VIP&8] ");
         String selected=activeTag(player.getUniqueId());
-        if(selected.equals("NOVATO")) return "";
+        if(selected.equals("NOVATO")) return color("&8[&7✧ NOV&8] ");
         return color("&8[&b✧ "+compactTagLabel(selected)+"&8] ");
     }
 
