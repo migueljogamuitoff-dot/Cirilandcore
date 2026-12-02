@@ -122,6 +122,8 @@ public final class WorldRulesListener implements Listener {
         if (attacker == null) {
             return;
         }
+        if (plugin.getPvpRegionManager() != null
+            && plugin.getPvpRegionManager().controls(attacker, (Player) event.getEntity())) return;
         String worldId = key(event.getEntity().getWorld());
         // O Survival principal usa PvP ativo quando o modo de combate está habilitado,
         // inclusive em servidores que ainda possuem config.yml antigo com pvp: false.
