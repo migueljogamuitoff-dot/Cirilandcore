@@ -66,6 +66,7 @@ public final class ClaimsManager implements Listener {
     private static final String TERRAIN_TITLE = color("&8Seus Terrenos");
     private static final String SETTINGS_TITLE = color("&8Configurações do Terreno");
     private static final String EXPANSION_TITLE = color("&8Expandir Terreno");
+    private static final String DEPTH_SHOP_TITLE = color("&8Expansão Vertical do Terreno");
     private static final String INVITE_TITLE = color("&8Convidar Jogadores");
     private static final String MEMBERS_TITLE = color("&8Permissões do Terreno");
     private static final String VISITORS_TITLE = color("&8✦ Jogadores no Terreno");
@@ -1111,6 +1112,37 @@ public final class ClaimsManager implements Listener {
         player.openInventory(inv);
     }
 
+    public void openDepthShop(Player player) {
+        if(!isSurvival(player.getWorld())){player.sendMessage(msg("&cA expansão vertical só pode ser comprada no Survival."));return;}
+        String id=findClaim(player.getLocation());
+        if(id==null||!isClaimOwner(player,id)){player.sendMessage(msg("&cFique dentro do seu terreno para comprar expansão para baixo."));return;}
+        settingsView.put(player.getUniqueId(),id);
+        int current=Math.max(0,data.getInt("claims."+id+".depth-expansion",0));
+        Inventory inv=Bukkit.createInventory(null,27,DEPTH_SHOP_TITLE);
+        int[] slots={10,13,16};int[] amounts={30,60,120};double[] prices={15000,27000,48000};
+        Material[] icons={Material.IRON_INGOT,Material.GOLD_INGOT,Material.DIAMOND};
+        for(int i=0;i<amounts.length;i++)inv.setItem(slots[i],menuItem(icons[i],"&b+"+amounts[i]+" blocos para baixo",
+            "&7Profundidade atual: &f"+(30+current)+" blocos",
+            "&7Nova profundidade: &f"+(30+current+amounts[i])+" blocos",
+            "&7Preço: &e"+formatMoney(prices[i])+" moedas","&aClique para comprar","&0DEPTH:"+amounts[i]));
+        inv.setItem(22,menuItem(Material.ARROW,"&fVoltar à loja","&0ACTION:BACK"));
+        frameTerrainMenu(inv);player.openInventory(inv);
+    }
+
+    private void purchaseDepth(Player player,String id,int amount) {
+        if(!isClaimOwner(player,id)||!List.of(30,60,120).contains(amount))return;
+        EconomyMarketKits economy=plugin.getEconomyMarketKits();
+        if(economy==null){player.sendMessage(msg("&cA economia não está disponível."));return;}
+        double price=amount==30?15000:amount==60?27000:48000;
+        if(economy.balance(player.getUniqueId())<price){player.sendMessage(msg("&cSaldo insuficiente. Preço: &e"+formatMoney(price)+" moedas."));return;}
+        String path="claims."+id+".depth-expansion";int old=data.getInt(path,0);
+        data.set(path,old+amount);
+        if(!save()){data.set(path,old);player.sendMessage(msg("&cNão foi possível salvar a expansão."));return;}
+        if(!economy.withdrawBalance(player.getUniqueId(),price)){data.set(path,old);save();player.sendMessage(msg("&cCompra cancelada: falha ao debitar saldo."));return;}
+        player.sendMessage(msg("&aProteção expandida! Agora alcança &f"+(30+old+amount)+" blocos abaixo da superfície."));
+        openDepthShop(player);
+    }
+
     private void openExpansion(Player player, String id) {
         if (!isClaimOwner(player, id)) return;
         settingsView.put(player.getUniqueId(), id);
@@ -1444,12 +1476,19 @@ public final class ClaimsManager implements Listener {
         if (!TERRAIN_TITLE.equals(title) && !SETTINGS_TITLE.equals(title)
             && !EXPANSION_TITLE.equals(title) && !INVITE_TITLE.equals(title)
             && !MEMBERS_TITLE.equals(title) && !DELETE_TITLE.equals(title)
-            && !VISITORS_TITLE.equals(title) && !VISITOR_DETAIL_TITLE.equals(title)) return;
+            && !VISITORS_TITLE.equals(title) && !VISITOR_DETAIL_TITLE.equals(title) && !DEPTH_SHOP_TITLE.equals(title)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player player)) return;
         if (e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()) return;
         ItemStack item = e.getCurrentItem();
         if (item == null || !item.hasItemMeta()) return;
+
+        if (DEPTH_SHOP_TITLE.equals(title)) {
+            String depth=itemTag(item,"DEPTH:");
+            if(depth!=null){try{purchaseDepth(player,id,Integer.parseInt(depth));}catch(NumberFormatException ignored){}return;}
+            if("BACK".equals(itemTag(item,"ACTION:"))){player.closeInventory();player.performCommand("loja");}
+            return;
+        }
 
         if (TERRAIN_TITLE.equals(title)) {
             if ("CREATE".equals(itemTag(item, "ACTION:"))) {
