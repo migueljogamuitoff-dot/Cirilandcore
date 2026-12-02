@@ -117,7 +117,7 @@ public final class PetManager implements Listener {
     private static final String[] OWNER_FORMS = {
         "ZOMBIE", "SKELETON", "CREEPER", "SPIDER", "WOLF", "FOX", "BEE",
         "BLAZE", "ENDERMAN", "IRON_GOLEM", "CAT", "PIG", "COW", "ALLAY",
-        "AXOLOTL", "SLIME", "MAGMA_CUBE", "PHANTOM", "RAVAGER", "WARDEN", "WITHER"
+        "AXOLOTL", "SLIME", "MAGMA_CUBE", "PHANTOM", "RAVAGER", "WITHER"
     };
     private static final String[] SHOP_PETS = {
         "ZOMBIE", "SKELETON", "SPIDER", "WOLF", "FOX",
@@ -137,8 +137,6 @@ public final class PetManager implements Listener {
         this.ownerKey = new NamespacedKey(plugin, "theworld_pet_owner");
         initModelHook();
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
-        // Neutraliza a raiva do Warden a cada tick para impedir que vibrações virem ataques.
-        Bukkit.getScheduler().runTaskTimer(plugin, this::wardenSilenceTick, 1L, 1L);
         // Atualiza o movimento de acompanhamento com frequência maior que a rotina de energia.
         Bukkit.getScheduler().runTaskTimer(plugin, this::followMovementTick, 10L, 10L);
     }
@@ -161,7 +159,7 @@ public final class PetManager implements Listener {
             if (pet != null) openMain(player);
             else if (isOwner(player)) openOwnerForms(player);
             else if (isSuperVip(player) || isVip(player)) {
-                String premium = isSuperVip(player) ? "WARDEN" : "WITHER";
+                String premium = "WITHER";
                 data.set(path(player, "pet-type"), premium);
                 unlockType(player, premium);
                 save();
@@ -225,8 +223,7 @@ public final class PetManager implements Listener {
         String selected = data.getString(path(owner, "pet-type"), "");
         if (selected.isBlank()) {
             if (isOwner(owner)) { openOwnerForms(owner); return; }
-            if (isSuperVip(owner)) selected = "WARDEN";
-            else if (isVip(owner)) selected = "WITHER";
+            if (isSuperVip(owner) || isVip(owner)) selected = "WITHER";
             else if (!unlockedTypes(owner).isEmpty()) selected = unlockedTypes(owner).get(0);
             else { openPetStore(owner); return; }
             data.set(path(owner, "pet-type"), selected);
@@ -1458,7 +1455,6 @@ public final class PetManager implements Listener {
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
             boolean activeAi = !stationary;
             pet.setAI(activeAi); pet.setAware(activeAi);
-            if (pet instanceof Warden warden) calmWarden(warden, owner);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
             if (currentMode.equals("FOLLOW") || currentMode.equals("GUARD")) {
@@ -2028,9 +2024,10 @@ public final class PetManager implements Listener {
 
         // Procura ao redor do próprio pet, sem carregar chunks novos nem obrigar o dono a guiá-lo.
         if (target == null && now >= workScanAt.getOrDefault(id, 0L)) {
-            workScanAt.put(id, now + 1800L);
-            target = findVisibleWorkBlock(pet, selected, 8 + intelligence(owner));
-            if (target == null) target = findWorkBlock(pet.getLocation(), selected, 10 + intelligence(owner) * 2);
+            workScanAt.put(id, now + 900L);
+target = findVisibleWorkBlock(pet, selected, 12 + intelligence(owner));
+            if (target == null) target = findWorkBlock(pet.getLocation(), selected, 18 + intelligence(owner) * 2);
+            if (target == null && owner.getWorld() == pet.getWorld()) target = findWorkBlock(owner.getLocation(), selected, 18 + intelligence(owner) * 2);
             if (target != null) workTargets.put(id, target.getLocation());
         }
 
