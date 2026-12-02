@@ -139,11 +139,19 @@ public final class ClaimsManager implements Listener {
         return world != null && world.getName().equalsIgnoreCase(plugin.getConfig().getString("worlds.survival", "world"));
     }
 
+    private boolean isSpecialClaimWorld(World world) {
+        if (world == null) return false;
+        String name = world.getName();
+        return world.getEnvironment() == World.Environment.NETHER
+            || world.getEnvironment() == World.Environment.THE_END
+            || name.equalsIgnoreCase(plugin.getConfig().getString("worlds.nether-lobby", "nether_lobby"))
+            || name.equalsIgnoreCase(plugin.getConfig().getString("worlds.end-lobby", "end_lobby"));
+    }
+
     private boolean canUseClaimWorld(Player player, World world) {
         if (world == null || player == null) return false;
         if (isSurvival(world)) return true;
-        World.Environment environment = world.getEnvironment();
-        if (environment != World.Environment.NETHER && environment != World.Environment.THE_END) return false;
+        if (!isSpecialClaimWorld(world)) return false;
         ProgressionManager progression = plugin.getProgressionManager();
         return progression != null && progression.canCreateNetherEndClaims(player);
     }
@@ -447,6 +455,8 @@ public final class ClaimsManager implements Listener {
         }
         int ownedBefore = ownedClaims(p).size();
         int maxClaims = plugin.getConfig().getInt("claims.max-claims-per-player", 2);
+        // Reserva até dois terrenos extras para as dimensões/lobbies exclusivos do DONO/ADMIN.
+        if (!isSurvival(p.getWorld()) && isSpecialClaimWorld(p.getWorld())) maxClaims += 2;
         if (ownedBefore >= maxClaims) {
             p.sendMessage(msg("&cVocê já possui o limite de &f" + maxClaims + " &cterrenos."));
             return;
