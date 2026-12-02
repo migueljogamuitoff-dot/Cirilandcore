@@ -36,6 +36,10 @@ public final class SecurityListener implements Listener {
             || (plugin.getProgressionManager() != null && plugin.getProgressionManager().isStaff(player));
     }
 
+    private boolean dupeBypass(Player player) {
+        return player.hasPermission("ciriland.security.bypass");
+    }
+
     private String prefix() {
         return ChatColor.translateAlternateColorCodes('&',
             plugin.getConfig().getString("messages.prefix", "&8[&5The World SMP&8] &r"));
@@ -107,7 +111,7 @@ public final class SecurityListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onCreative(InventoryCreativeEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || bypass(player)) return;
+        if (!(event.getWhoClicked() instanceof Player player) || dupeBypass(player)) return;
         ItemStack item = event.getCursor();
         if (item != null && !item.getType().isAir()) {
             event.setCancelled(true);
@@ -138,7 +142,7 @@ public final class SecurityListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent event) {
-        if (!(event.getEntity() instanceof Player player) || bypass(player)) return;
+        if (!(event.getEntity() instanceof Player player) || dupeBypass(player)) return;
         if (invalidStack(event.getItem().getItemStack())) {
             event.setCancelled(true);
             alert(player, "tentativa de pegar item com stack inválido");
