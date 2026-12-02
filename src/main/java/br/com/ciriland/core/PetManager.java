@@ -1521,7 +1521,7 @@ public final class PetManager implements Listener {
                 currentMode = "FOLLOW";
             }
             boolean stationary = currentMode.equals("SIT") || currentMode.equals("SLEEP") || currentMode.equals("REST") || currentMode.equals("STAY");
-            boolean activeAi = !stationary;
+            boolean activeAi = !stationary && pet.getType()!=EntityType.AXOLOTL;
             pet.setAI(activeAi); pet.setAware(activeAi);
             if(pet instanceof Cat cat)cat.setSitting(stationary);
             if(pet instanceof Wolf wolf)wolf.setSitting(stationary);
