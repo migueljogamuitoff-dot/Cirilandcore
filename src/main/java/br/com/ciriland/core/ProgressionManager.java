@@ -342,33 +342,51 @@ public final class ProgressionManager implements Listener {
     }
 
     public String getNameplatePrefix(Player player) {
-        String stored = plugin.getEconomyMarketKits() == null ? "" :
-            plugin.getEconomyMarketKits().storedRank(player);
-        String rankPrefix;
-        if (player.getName().equalsIgnoreCase("Maedocirilo01"))
-            rankPrefix = color("&d&l[MÃE DO CIRILO01] &c&l[ADMIN] ");
-        else if (player.getName().equalsIgnoreCase("Cirilo01") || player.getName().equalsIgnoreCase("DreamPvP3617"))
-            rankPrefix = color("&d&l[DONO] &c&l[ADMIN] ");
-        else if (player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
-            rankPrefix = color("&c&l[ADMIN] ");
-        else if (player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
-            rankPrefix = color("&d&l[DONO] ");
-        else if (stored.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
-            rankPrefix = color("&6&l[SUPERVIP] ");
-        else if (stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
-            rankPrefix = color("&e&l[VIP] ");
-        else rankPrefix = "";
-        String staffPrefix = hasStaffTag(player, "MOD") ? tagPrefix("MOD")
-            : hasStaffTag(player, "AJUDANTE") ? tagPrefix("AJUDANTE") : "";
-        String selected = activeTag(player.getUniqueId());
-        if (!rankPrefix.isEmpty()) return rankPrefix + staffPrefix + (selected.equals("NOVATO") ? "" : tagPrefix(selected));
-        return staffPrefix + tagPrefix(selected);
+        String name=player.getName();
+        String stored=plugin.getEconomyMarketKits()==null?"":plugin.getEconomyMarketKits().storedRank(player);
+        if(name.equalsIgnoreCase("Maedocirilo01")) return color("&8[&d✦ MÃE&8] ");
+        if(name.equalsIgnoreCase("Cirilo01") || name.equalsIgnoreCase("DreamPvP3617")
+            || player.hasPermission("ciriland.rank.dono") || player.hasPermission("ciriland.kit.dono"))
+            return color("&8[&d✦ DONO&8] ");
+        if(player.hasPermission("ciriland.admin") || player.hasPermission("ciriland.rank.admin") || player.isOp())
+            return color("&8[&c◆ ADM&8] ");
+        if(hasStaffTag(player,"MOD")) return color("&8[&c◆ MOD&8] ");
+        if(hasStaffTag(player,"AJUDANTE")) return color("&8[&a◆ AJD&8] ");
+        if(stored.equals("supervip") || player.hasPermission("ciriland.rank.supervip"))
+            return color("&8[&6✦ SVIP&8] ");
+        if(stored.equals("vip") || player.hasPermission("ciriland.rank.vip"))
+            return color("&8[&e✦ VIP&8] ");
+        String selected=activeTag(player.getUniqueId());
+        if(selected.equals("NOVATO")) return "";
+        return color("&8[&b✧ "+compactTagLabel(selected)+"&8] ");
+    }
+
+    private String compactTagLabel(String tag) {
+        return switch(tag){
+            case "AVENTUREIRO" -> "AVENT.";
+            case "EXPLORADOR" -> "EXPL.";
+            case "MESTRE" -> "MESTRE";
+            case "LENDA" -> "LENDA";
+            case "IMORTAL" -> "IMORTAL";
+            case "MINERADOR" -> "MINER.";
+            case "CONSTRUTOR" -> "CONST.";
+            case "CACADOR" -> "CAÇADOR";
+            case "EXTERMINADOR" -> "EXTERM.";
+            case "MATADOR_BOSS" -> "BOSS";
+            case "LENDARIO_BOSS" -> "L.BOSS";
+            case "PESCADOR" -> "PESCA";
+            case "AGRICULTOR" -> "AGRO";
+            case "MAE_DO_CIRILO01" -> "MÃE";
+            case "CONTENT_CREATOR" -> "CC";
+            case "AJUDANTE" -> "AJD";
+            case "MOD" -> "MOD";
+            default -> tag.startsWith("CUSTOM_") ? "ESPECIAL" : "NOVATO";
+        };
     }
 
     public String getNameplateSuffix(Player player) {
-        String clanSuffix = plugin.getClanManager() == null ? "" :
-            plugin.getClanManager().getRoleSuffix(player) + plugin.getClanManager().getTagSuffix(player);
-        return clanSuffix + color(" &8| &e" + player.getPing() + "ms");
+        return plugin.getClanManager()==null?"":
+            plugin.getClanManager().getRoleSuffix(player)+plugin.getClanManager().getTagSuffix(player);
     }
     private ItemStack icon(Material material, String name, List<String> lore, String action) {
         ItemStack item = new ItemStack(material);
@@ -649,13 +667,12 @@ public final class ProgressionManager implements Listener {
         List<Upgrade> options=upgrades(skill);
         for(int i=0;i<options.size()&&i<TREE_SLOTS.length;i++){
             Upgrade u=options.get(i);boolean bought=hasUpgrade(id,u.id());
-            boolean levelOk=level(id,skill)>=u.requiredLevel();
+            int points=availablePoints(id,skill);boolean canAfford=points>=u.cost();
             inv.setItem(TREE_SLOTS[i],icon(bought?Material.ENCHANTED_BOOK:u.icon(),
                 (bought?"&a✔ ":"&e")+u.name(),
-                List.of("&7"+u.description(),"&7Nível necessário: &e"+u.requiredLevel(),
-                    "&7Custo: &b"+u.cost()+" pontos",
-                    bought?"&aDESBLOQUEADA":levelOk?"&eClique para desbloquear":"&cNível insuficiente",
-                    bought?"&7Habilidade permanente":"&7Disponíveis: &a"+availablePoints(id,skill)),
+                List.of("&7"+u.description(),"&7Custo: &b"+u.cost()+" pontos",
+                    bought?"&aDESBLOQUEADA":canAfford?"&eClique para desbloquear":"&cPontos insuficientes",
+                    bought?"&7Habilidade permanente":"&7Disponíveis: &a"+points),
                 bought?"OWNED":"BUY_SKILL:"+u.id()));
         }
         inv.setItem(49,icon(Material.ARROW,"&eVoltar aos trabalhos",List.of(),"BACK_JOBS"));
@@ -672,9 +689,6 @@ public final class ProgressionManager implements Listener {
         if(selected==null)return;
         UUID id=player.getUniqueId();
         if(hasUpgrade(id,selected.id())){player.sendMessage(prefix()+color("&eVocê já desbloqueou essa habilidade."));openTree(player,skill);return;}
-        if(level(id,skill)<selected.requiredLevel()){
-            player.sendMessage(prefix()+color("&cVocê precisa do nível &e"+selected.requiredLevel()+" &cneste trabalho."));return;
-        }
         int points=availablePoints(id,skill);
         if(points<selected.cost()){
             player.sendMessage(prefix()+color("&cPontos insuficientes. Você tem &e"+points+" &ce precisa de &e"+selected.cost()+"."));return;
@@ -746,6 +760,36 @@ public final class ProgressionManager implements Listener {
     public long getOverallXp(Player player) { return overallXp(player.getUniqueId()); }
     public long getOverallXpIntoLevel(Player player) { return xpIntoLevel(overallXp(player.getUniqueId())); }
     public long getOverallXpForNextLevel(Player player) { return xpForNext(overallLevel(player.getUniqueId())); }
+
+    /** Define níveis para testes administrativos e concede os pontos correspondentes. */
+    public boolean setLevelsForTesting(Player target, String skill, int requestedLevel) {
+        if(target==null || !target.isOnline() || requestedLevel<1 || requestedLevel>100) return false;
+        String selected=skill==null?null:skill.toUpperCase(Locale.ROOT);
+        if(selected!=null && !List.of(SKILLS).contains(selected)) return false;
+        long requiredXp=totalXpForLevel(requestedLevel);
+        int oldOverall=overallLevel(target.getUniqueId());
+        if(selected==null){
+            for(String job:SKILLS)data.set("players."+target.getUniqueId()+".skills."+job+".xp",requiredXp);
+        }else{
+            data.set("players."+target.getUniqueId()+".skills."+selected+".xp",requiredXp);
+        }
+        data.set("players."+target.getUniqueId()+".overall-xp",requiredXp);
+        if(!save())return false;
+        notifyLevelTags(target,oldOverall,overallLevel(target.getUniqueId()));
+        applySkillAbilities();
+        if(selected==null){
+            target.sendMessage(prefix()+color("&aNíveis de todos os trabalhos definidos para &e"+requestedLevel+"&a. Cada profissão recebeu &e"+(requestedLevel-1)+" pontos disponíveis.&r"));
+        }else{
+            target.sendMessage(prefix()+color("&aTrabalho &e"+label(selected)+" &adefinido no nível &e"+requestedLevel+"&a. Pontos disponíveis: &e"+availablePoints(target.getUniqueId(),selected)+"&a."));
+        }
+        return true;
+    }
+
+    private long totalXpForLevel(int targetLevel) {
+        long total=0L;
+        for(int current=1;current<targetLevel;current++) total+=xpForNext(current);
+        return total;
+    }
 
     private long overallXp(UUID id) {
         return data.getLong("players." + id + ".overall-xp", 0);
