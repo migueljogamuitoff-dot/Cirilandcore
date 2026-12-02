@@ -26,6 +26,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.block.Block;
 import org.bukkit.Location;
@@ -787,6 +788,7 @@ public final class RentalManager implements Listener {
             BossBar created = Bukkit.createBossBar("", BarColor.PURPLE, BarStyle.SOLID);
             created.addPlayer(player); created.setVisible(true); return created;
         });
+        bar.addPlayer(player);
         bar.setTitle(color("&d⌛ ALUGUEL &8• &f" + selectedKind + " &8• &e" + formatRemaining(remaining)));
         bar.setProgress(Math.max(0.0, Math.min(1.0, remaining / (double) total)));
     }
@@ -794,6 +796,12 @@ public final class RentalManager implements Listener {
     public void shutdown() {
         rentalBars.values().forEach(BossBar::removeAll);
         rentalBars.clear();
+    }
+    
+    @EventHandler
+    public void onRentalViewerQuit(PlayerQuitEvent event) {
+        BossBar bar = rentalBars.remove(event.getPlayer().getUniqueId());
+        if (bar != null) bar.removeAll();
     }
 
     private void updateRentalClock(ItemStack item, long now) {
