@@ -147,7 +147,7 @@ public final class ProgressionManager implements Listener {
         );
         String[] prefixes = {"Lendário","Mítico","Celestial","Sombrio","Dourado","Cósmico","Épico","Ancestral","Supremo","Arcano",
             "Eterno","Radiante","Fantasma","Abissal","Glacial","Flamejante","Veloz","Invencível","Mestre","Real",
-            "Divino","Enigmático","Guardião","Imortal"," lendário"};
+            "Divino","Enigmático","Guardião","Imortal","Estelar"};
         String[] nouns = {"Guerreiro","Guardião","Dragão","Fênix","Cavaleiro","Caçador","Construtor","Minerador","Explorador","Mago",
             "Assassino","Titã","Lobo","Rei","Imperador","Viajante","Sentinela","Campeão","Protetor","Sobrevivente"};
         String[] colors = {"&6","&d","&b","&5","&c","&e","&a","&3","&f","&2"};
@@ -260,7 +260,7 @@ public final class ProgressionManager implements Listener {
             int index = Integer.parseInt(id.substring("CUSTOM_".length())) - 1;
             String[] prefixes = {"Lendário","Mítico","Celestial","Sombrio","Dourado","Cósmico","Épico","Ancestral","Supremo","Arcano",
                 "Eterno","Radiante","Fantasma","Abissal","Glacial","Flamejante","Veloz","Invencível","Mestre","Real",
-                "Divino","Enigmático","Guardião","Imortal","Lendário"};
+                "Divino","Enigmático","Guardião","Imortal","Estelar"};
             String[] nouns = {"Guerreiro","Guardião","Dragão","Fênix","Cavaleiro","Caçador","Construtor","Minerador","Explorador","Mago",
                 "Assassino","Titã","Lobo","Rei","Imperador","Viajante","Sentinela","Campeão","Protetor","Sobrevivente"};
             if(index<0||index>=500)return "Novato";
