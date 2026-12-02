@@ -505,6 +505,7 @@ public final class SpawnerManager implements Listener {
     }
     private void tagMob(LivingEntity mob,String id,int count){
         mob.getPersistentDataContainer().set(mobKey,PersistentDataType.STRING,id);
+        mob.getPersistentDataContainer().set(new NamespacedKey(plugin,"ciriland_spawner_mob"),PersistentDataType.BYTE,(byte)1);
         mob.getPersistentDataContainer().set(stackKey,PersistentDataType.INTEGER,count);
         String type=data.getString("spawners."+id+".profile",data.getString("spawners."+id+".type",mob.getType().name()));
         mob.setCustomNameVisible(true);
