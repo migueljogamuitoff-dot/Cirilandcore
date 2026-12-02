@@ -1200,7 +1200,12 @@ public final class EconomyMarketKits implements Listener {
             if (donatedToday >= 10) {
                 plugin.getProgressionManager().revokeStaffTag(staffPlayer, donorRole,
                     "ultrapassou o limite diário de 10 doações de VIP/SuperVIP");
-                sender.sendMessage(prefix() + color("&cLimite excedido: você já doou 10 kits hoje. Sua TAG foi removida."));
+                String remainingRole = plugin.getProgressionManager().staffRole(staffPlayer);
+                if (!remainingRole.isEmpty()) {
+                    plugin.getProgressionManager().revokeStaffTag(staffPlayer, remainingRole,
+                        "abuso do limite diário de doações");
+                }
+                sender.sendMessage(prefix() + color("&cLimite excedido: você já doou 10 kits hoje. Suas TAGs de equipe foram removidas."));
                 return;
             }
         }
