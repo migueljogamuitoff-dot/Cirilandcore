@@ -1,5 +1,7 @@
 package br.com.ciriland.core;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -167,6 +169,7 @@ public final class PvpRegionManager implements Listener {
         plugin.getConfig().set(path + ".y2", Math.max(a.getBlockY(), b.getBlockY()));
         plugin.getConfig().set(path + ".z2", Math.max(a.getBlockZ(), b.getBlockZ()));
         plugin.getConfig().set(path + ".enabled", setup.enabled);
+        if (setup.enabled) a.getWorld().setPVP(true);
         plugin.saveConfig();
         setups.remove(player.getUniqueId());
         player.closeInventory();
@@ -196,7 +199,9 @@ public final class PvpRegionManager implements Listener {
         if (location == null || location.getWorld() == null) return null;
         ConfigurationSection regions = plugin.getConfig().getConfigurationSection("pvp-regions");
         if (regions == null) return null;
-        for (String id : regions.getKeys(false)) {
+        java.util.List<String> ids = new ArrayList<>(regions.getKeys(false));
+        Collections.reverse(ids); // Regiões mais recentes podem atualizar/sobrepor áreas antigas.
+        for (String id : ids) {
             String base = "pvp-regions." + id;
             if (!location.getWorld().getName().equalsIgnoreCase(plugin.getConfig().getString(base + ".world", ""))) continue;
             int x = location.getBlockX(), y = location.getBlockY(), z = location.getBlockZ();
