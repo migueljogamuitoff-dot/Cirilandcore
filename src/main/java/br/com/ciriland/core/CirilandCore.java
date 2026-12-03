@@ -66,6 +66,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        ensureStoreConfigDefaults();
         loadPlayerRegistry();
         syncKnownOfflinePlayers();
         Bukkit.getScheduler().runTaskAsynchronously(this, this::syncRegisteredPlayers);
@@ -559,6 +560,19 @@ public final class CirilandCore extends JavaPlugin implements Listener {
                 playerRegistry.getLong("players." + id + ".first-seen", System.currentTimeMillis()),
                 playerRegistry.getLong("players." + id + ".last-seen", System.currentTimeMillis()));
         }
+    }
+
+    private void ensureStoreConfigDefaults() {
+        boolean changed = false;
+        if (!getConfig().contains("store.api-url")) {
+            getConfig().set("store.api-url", "https://the-world-smp-auth-production.up.railway.app");
+            changed = true;
+        }
+        if (!getConfig().contains("store.api-token")) {
+            getConfig().set("store.api-token", "");
+            changed = true;
+        }
+        if (changed) saveConfig();
     }
 
     private boolean storeConfigured() {
