@@ -3,6 +3,14 @@ package br.com.ciriland.core;
 import java.util.concurrent.ThreadLocalRandom;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -57,6 +65,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public void onEnable() {
         saveDefaultConfig();
         loadPlayerRegistry();
+        Bukkit.getScheduler().runTaskAsynchronously(this, this::syncRegisteredPlayers);
+        Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollStoreDeliveries, 200L, 200L);
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
@@ -185,6 +195,15 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         }
         if (economyMarketKits != null && economyMarketKits.command(sender, command, label, args)) return true;
 
+        if (name.equals("vincular")) {
+            if (!(sender instanceof Player player)) { sender.sendMessage(message("player-only")); return true; }
+            if (args.length != 1 || !args[0].matches("[0-9]{6}")) {
+                player.sendMessage(prefix() + color("&eUse: /vincular <código de 6 números>"));
+                return true;
+            }
+            confirmStoreLink(player, args[0]);
+            return true;
+        }
         if (name.equals("ciriland")) {
             return handleAdmin(sender, args);
         }
@@ -494,6 +513,129 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             playerRegistry.save(playerRegistryFile);
         } catch (IOException ex) {
             getLogger().severe("Falha ao salvar o registro de jogadores: " + ex.getMessage());
+        }
+    }
+
+    private void syncRegisteredPlayers() {
+        if (playerRegistry == null || playerRegistry.getConfigurationSection("players") == null) return;
+        for (String id : playerRegistry.getConfigurationSection("players").getKeys(false)) {
+            String name = playerRegistry.getString("players." + id + ".name", "");
+            if (name.isBlank()) continue;
+            sendPlayerToStore(id, name,
+                playerRegistry.getLong("players." + id + ".first-seen", System.currentTimeMillis()),
+                playerRegistry.getLong("players." + id + ".last-seen", System.currentTimeMillis()));
+        }
+    }
+
+    private boolean storeConfigured() {
+        return !getConfig().getString("store.api-url", "").isBlank()
+            && !getConfig().getString("store.api-token", "").isBlank();
+    }
+
+    private HttpClient storeHttp() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    }
+
+    private HttpRequest.Builder storeRequest(String path) {
+        return HttpRequest.newBuilder()
+            .uri(URI.create(getConfig().getString("store.api-url", "https://the-world-smp-auth-production.up.railway.app") + path))
+            .timeout(Duration.ofSeconds(12))
+            .header("Authorization", "Bearer " + getConfig().getString("store.api-token", ""))
+            .header("Content-Type", "application/json");
+    }
+
+    private void sendPlayerToStore(String uuid, String name, long firstSeen, long lastSeen) {
+        if (!storeConfigured()) return;
+        String body = "{\\"uuid\\":\\"" + uuid + "\\",\\"name\\":\\"" + name
+            + "\\",\\"firstSeen\\":" + firstSeen + ",\\"lastSeen\\":" + lastSeen + "}";
+        try {
+            HttpResponse<String> response = storeHttp().send(
+                storeRequest("/api/server/players").POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build(),
+                HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300)
+                getLogger().warning("Falha ao sincronizar jogador com a loja. HTTP " + response.statusCode());
+        } catch (Exception ex) {
+            getLogger().warning("Não foi possível sincronizar jogador com a loja: " + ex.getMessage());
+        }
+    }
+
+    private void confirmStoreLink(Player player, String code) {
+        if (!storeConfigured()) {
+            player.sendMessage(prefix() + color("&cA integração da loja ainda não foi configurada neste servidor."));
+            return;
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            String body = "{\\"code\\":\\"" + code + "\\",\\"uuid\\":\\"" + player.getUniqueId() + "\\"}";
+            String result = "";
+            int status = 0;
+            try {
+                HttpResponse<String> response = storeHttp().send(
+                    storeRequest("/api/server/link/confirm").POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+                status = response.statusCode();
+                result = response.body();
+            } catch (Exception ex) {
+                getLogger().warning("Falha na verificação de conta da loja: " + ex.getMessage());
+            }
+            final int httpStatus = status;
+            final String responseBody = result;
+            Bukkit.getScheduler().runTask(this, () -> {
+                if (!player.isOnline()) return;
+                if (httpStatus >= 200 && httpStatus < 300 && responseBody.contains("\\"ok\\":true")) {
+                    player.sendMessage(prefix() + color("&aConta Minecraft vinculada com sucesso à loja oficial!"));
+                } else if (httpStatus == 400) {
+                    player.sendMessage(prefix() + color("&cCódigo inválido ou expirado. Gere outro na loja."));
+                } else if (httpStatus == 409) {
+                    player.sendMessage(prefix() + color("&cEsta conta da loja já está vinculada a outro jogador."));
+                } else {
+                    player.sendMessage(prefix() + color("&cNão foi possível confirmar agora. Tente novamente."));
+                }
+            });
+        });
+    }
+
+    private void pollStoreDeliveries() {
+        if (!storeConfigured()) return;
+        try {
+            HttpResponse<String> response = storeHttp().send(
+                storeRequest("/api/server/deliveries").GET().build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) return;
+            Matcher objects = Pattern.compile("\\{[^{}]*\\}").matcher(response.body());
+            while (objects.find()) {
+                String item = objects.group();
+                String id = jsonField(item, "id");
+                String name = jsonField(item, "playerName");
+                String rank = jsonField(item, "rank");
+                String duration = jsonField(item, "duration");
+                if (id.isBlank() || !name.matches("[A-Za-z0-9_]{3,16}")
+                    || !(rank.equals("vip") || rank.equals("supervip"))
+                    || !duration.matches("[0-9]+[dhm]")) continue;
+                Player online = Bukkit.getPlayerExact(name);
+                if (online == null) continue;
+                boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+                    "give cargo " + rank + " " + duration + " " + name);
+                if (accepted) acknowledgeDelivery(id);
+            }
+        } catch (Exception ex) {
+            getLogger().warning("Falha ao consultar entregas da loja: " + ex.getMessage());
+        }
+    }
+
+    private String jsonField(String json, String field) {
+        Matcher matcher = Pattern.compile("\\\"" + Pattern.quote(field) + "\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"").matcher(json);
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
+    private void acknowledgeDelivery(String id) {
+        try {
+            String body = "{}";
+            HttpResponse<String> response = storeHttp().send(
+                storeRequest("/api/server/deliveries/" + java.net.URLEncoder.encode(id, StandardCharsets.UTF_8) + "/ack")
+                    .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) getLogger().warning("Não foi possível confirmar entrega " + id);
+        } catch (Exception ex) {
+            getLogger().warning("Falha ao confirmar entrega da loja: " + ex.getMessage());
         }
     }
 
