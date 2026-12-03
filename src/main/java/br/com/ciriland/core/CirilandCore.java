@@ -546,8 +546,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
 
     private void sendPlayerToStore(String uuid, String name, long firstSeen, long lastSeen) {
         if (!storeConfigured()) return;
-        String body = "{\\"uuid\\":\\"" + uuid + "\\",\\"name\\":\\"" + name
-            + "\\",\\"firstSeen\\":" + firstSeen + ",\\"lastSeen\\":" + lastSeen + "}";
+        String body = "{\"uuid\":\"" + uuid + "\",\"name\":\"" + name
+            + "\",\"firstSeen\":" + firstSeen + ",\"lastSeen\":" + lastSeen + "}";
         try {
             HttpResponse<String> response = storeHttp().send(
                 storeRequest("/api/server/players").POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)).build(),
@@ -565,7 +565,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return;
         }
         Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
-            String body = "{\\"code\\":\\"" + code + "\\",\\"uuid\\":\\"" + player.getUniqueId() + "\\"}";
+            String body = "{\"code\":\"" + code + "\",\"uuid\":\"" + player.getUniqueId() + "\"}";
             String result = "";
             int status = 0;
             try {
@@ -581,7 +581,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             final String responseBody = result;
             Bukkit.getScheduler().runTask(this, () -> {
                 if (!player.isOnline()) return;
-                if (httpStatus >= 200 && httpStatus < 300 && responseBody.contains("\\"ok\\":true")) {
+                if (httpStatus >= 200 && httpStatus < 300 && responseBody.contains("\"ok\":true")) {
                     player.sendMessage(prefix() + color("&aConta Minecraft vinculada com sucesso à loja oficial!"));
                 } else if (httpStatus == 400) {
                     player.sendMessage(prefix() + color("&cCódigo inválido ou expirado. Gere outro na loja."));
@@ -600,7 +600,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             HttpResponse<String> response = storeHttp().send(
                 storeRequest("/api/server/deliveries").GET().build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) return;
-            Matcher objects = Pattern.compile("\\{[^{}]*\\}").matcher(response.body());
+            Matcher objects = Pattern.compile("\{[^{}]*\}").matcher(response.body());
             while (objects.find()) {
                 String item = objects.group();
                 String id = jsonField(item, "id");
@@ -622,7 +622,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
 
     private String jsonField(String json, String field) {
-        Matcher matcher = Pattern.compile("\\\"" + Pattern.quote(field) + "\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"").matcher(json);
+        Matcher matcher = Pattern.compile("\\"" + Pattern.quote(field) + "\\"\s*:\s*\\"([^\\"]*)\\"").matcher(json);
         return matcher.find() ? matcher.group(1) : "";
     }
 
