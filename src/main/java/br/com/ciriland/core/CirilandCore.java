@@ -647,7 +647,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return;
         }
         boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-            "give cargo " + rank + " " + duration + " " + name);
+            "rankgive cargo " + rank + " " + duration + " " + name);
         if (accepted) acknowledgeDelivery(id);
         else processingStoreDeliveries.remove(id);
     }
