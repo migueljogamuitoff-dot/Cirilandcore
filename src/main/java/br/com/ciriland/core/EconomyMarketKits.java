@@ -1392,7 +1392,8 @@ public final class EconomyMarketKits implements Listener {
         economy.set(key, rank);
         String expiryKey = "player-rank-expiry." + target.getUniqueId();
         long previousExpiry = economy.getLong(expiryKey, 0L);
-        economy.set(expiryKey, durationMillis == 0L ? null : System.currentTimeMillis() + durationMillis);
+        long baseExpiry = Math.max(System.currentTimeMillis(), previousExpiry);
+        economy.set(expiryKey, durationMillis == 0L ? null : baseExpiry + durationMillis);
         if (!saveChecked(economy, economyFile)) {
             economy.set(expiryKey, previousExpiry == 0L ? null : previousExpiry);
             economy.set(key, previous.isEmpty() ? null : previous);
