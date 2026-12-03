@@ -18,6 +18,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.GameRule;
 import org.bukkit.World;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -58,6 +59,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private ServerMaintenanceManager maintenanceManager;
     private File playerRegistryFile;
     private YamlConfiguration playerRegistry;
+    private final java.util.Set<String> processingStoreDeliveries = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
@@ -65,6 +67,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     public void onEnable() {
         saveDefaultConfig();
         loadPlayerRegistry();
+        syncKnownOfflinePlayers();
         Bukkit.getScheduler().runTaskAsynchronously(this, this::syncRegisteredPlayers);
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollStoreDeliveries, 200L, 200L);
         Bukkit.getPluginManager().registerEvents(this, this);
@@ -516,6 +519,26 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         }
     }
 
+    private void syncKnownOfflinePlayers() {
+        if (playerRegistry == null) loadPlayerRegistry();
+        for (OfflinePlayer offline : Bukkit.getOfflinePlayers()) {
+            String name = offline.getName();
+            if (name == null || !name.matches("[A-Za-z0-9_.]{3,20}")) continue;
+            String id = offline.getUniqueId().toString();
+            String path = "players." + id;
+            long first = offline.getFirstPlayed() > 0 ? offline.getFirstPlayed() : System.currentTimeMillis();
+            long last = offline.getLastPlayed() > 0 ? offline.getLastPlayed() : first;
+            if (!playerRegistry.contains(path + ".first-seen")) playerRegistry.set(path + ".first-seen", first);
+            if (last >= playerRegistry.getLong(path + ".last-seen", 0L)) {
+                playerRegistry.set(path + ".name", name);
+                playerRegistry.set(path + ".last-seen", last);
+                playerRegistry.set(path + ".uuid", id);
+            }
+        }
+        try { playerRegistry.save(playerRegistryFile); }
+        catch (IOException ex) { getLogger().warning("Não foi possível atualizar o cache de jogadores antigos: " + ex.getMessage()); }
+    }
+
     private void syncRegisteredPlayers() {
         if (playerRegistry == null || playerRegistry.getConfigurationSection("players") == null) return;
         for (String id : playerRegistry.getConfigurationSection("players").getKeys(false)) {
@@ -600,25 +623,33 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             HttpResponse<String> response = storeHttp().send(
                 storeRequest("/api/server/deliveries").GET().build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) return;
-            Matcher objects = Pattern.compile("\{[^{}]*\}").matcher(response.body());
+            Matcher objects = Pattern.compile("\\{[^{}]*\\}").matcher(response.body());
             while (objects.find()) {
                 String item = objects.group();
                 String id = jsonField(item, "id");
                 String name = jsonField(item, "playerName");
                 String rank = jsonField(item, "rank");
                 String duration = jsonField(item, "duration");
-                if (id.isBlank() || !name.matches("[A-Za-z0-9_]{3,16}")
+                if (id.isBlank() || !name.matches("[A-Za-z0-9_.]{3,20}")
                     || !(rank.equals("vip") || rank.equals("supervip"))
-                    || !duration.matches("[0-9]+[dhm]")) continue;
-                Player online = Bukkit.getPlayerExact(name);
-                if (online == null) continue;
-                boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                    "give cargo " + rank + " " + duration + " " + name);
-                if (accepted) acknowledgeDelivery(id);
+                    || !duration.matches("[0-9]+[dhm]") || !processingStoreDeliveries.add(id)) continue;
+                Bukkit.getScheduler().runTask(this, () -> processStoreDelivery(id, name, rank, duration));
             }
         } catch (Exception ex) {
             getLogger().warning("Falha ao consultar entregas da loja: " + ex.getMessage());
         }
+    }
+
+    private void processStoreDelivery(String id, String name, String rank, String duration) {
+        Player online = Bukkit.getPlayerExact(name);
+        if (online == null) {
+            processingStoreDeliveries.remove(id);
+            return;
+        }
+        boolean accepted = Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
+            "give cargo " + rank + " " + duration + " " + name);
+        if (accepted) acknowledgeDelivery(id);
+        else processingStoreDeliveries.remove(id);
     }
 
     private String jsonField(String json, String field) {
@@ -631,16 +662,19 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
 
     private void acknowledgeDelivery(String id) {
-        try {
-            String body = "{}";
-            HttpResponse<String> response = storeHttp().send(
-                storeRequest("/api/server/deliveries/" + java.net.URLEncoder.encode(id, StandardCharsets.UTF_8) + "/ack")
-                    .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
-                HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) getLogger().warning("Não foi possível confirmar entrega " + id);
-        } catch (Exception ex) {
-            getLogger().warning("Falha ao confirmar entrega da loja: " + ex.getMessage());
-        }
+        Bukkit.getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                HttpResponse<String> response = storeHttp().send(
+                    storeRequest("/api/server/deliveries/" + java.net.URLEncoder.encode(id, StandardCharsets.UTF_8) + "/ack")
+                        .POST(HttpRequest.BodyPublishers.ofString("{}")).build(),
+                    HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 200) getLogger().warning("Não foi possível confirmar entrega " + id);
+            } catch (Exception ex) {
+                getLogger().warning("Falha ao confirmar entrega da loja: " + ex.getMessage());
+            } finally {
+                processingStoreDeliveries.remove(id);
+            }
+        });
     }
 
     private void showRegisteredPlayers(CommandSender sender, int page) {
