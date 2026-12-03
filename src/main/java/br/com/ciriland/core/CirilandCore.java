@@ -623,7 +623,7 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             HttpResponse<String> response = storeHttp().send(
                 storeRequest("/api/server/deliveries").GET().build(), HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) return;
-            Matcher objects = Pattern.compile("\\{[^{}]*\\}").matcher(response.body());
+            Matcher objects = Pattern.compile("\\\\{[^{}]*\\\\}").matcher(response.body());
             while (objects.find()) {
                 String item = objects.group();
                 String id = jsonField(item, "id");
