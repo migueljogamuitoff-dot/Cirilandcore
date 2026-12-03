@@ -168,3 +168,9 @@ pets:
     BLAZE: 12500
     IRON_GOLEM: 18000
     ENDERMAN: 22000
+
+# Integração com a loja oficial The World SMP.
+# Preencha api-token com o mesmo SERVER_API_TOKEN configurado no Railway.
+store:
+  api-url: "https://the-world-smp-auth-production.up.railway.app"
+  api-token: ""
