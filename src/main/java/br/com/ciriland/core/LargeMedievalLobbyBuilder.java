@@ -284,6 +284,17 @@ final class LargeMedievalLobbyBuilder implements Listener {
         tag.setShadowed(true); tag.setSeeThrough(true); tag.setDefaultBackground(false); tag.setPersistent(true);
     }
 
+    private void fill(World world, int minX, int minY, int minZ,
+                       int maxX, int maxY, int maxZ, Material material) {
+        for (int x = Math.min(minX, maxX); x <= Math.max(minX, maxX); x++) {
+            for (int y = Math.min(minY, maxY); y <= Math.max(minY, maxY); y++) {
+                for (int z = Math.min(minZ, maxZ); z <= Math.max(minZ, maxZ); z++) {
+                    world.getBlockAt(x, y, z).setType(material, false);
+                }
+            }
+        }
+    }
+
     @EventHandler
     public void onLobbyNpcClick(PlayerInteractEntityEvent event) {
         String command = event.getRightClicked().getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
