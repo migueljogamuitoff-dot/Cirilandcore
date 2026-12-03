@@ -45,6 +45,9 @@ commands:
   pvp:
     description: Configura regiões com PvP ligado ou desligado.
     usage: /pvp <on|off>
+  vincular:
+    description: Confirma a propriedade da conta Minecraft para a loja oficial.
+    usage: /vincular <código>
   ciriland:
     description: Administração do The World SMP.
     usage: /theworld <setspawn|reload|gerarlobbies|regenerarlobbies|exportlobbies|jogadores|jogador>
