@@ -517,6 +517,13 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         } catch (IOException ex) {
             getLogger().severe("Falha ao salvar o registro de jogadores: " + ex.getMessage());
         }
+        // Sincroniza imediatamente cada entrada, não apenas os jogadores já conhecidos
+        // no momento em que o plugin inicia.
+        final String playerId = player.getUniqueId().toString();
+        final String playerName = player.getName();
+        Bukkit.getScheduler().runTaskAsynchronously(this, () ->
+            sendPlayerToStore(playerId, playerName, 
+                playerRegistry.getLong(path + ".first-seen", now), now));
     }
 
     private void syncKnownOfflinePlayers() {
