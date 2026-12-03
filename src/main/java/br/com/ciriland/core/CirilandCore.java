@@ -69,6 +69,10 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         loadPlayerRegistry();
         syncKnownOfflinePlayers();
         Bukkit.getScheduler().runTaskAsynchronously(this, this::syncRegisteredPlayers);
+        // Reenvia periodicamente os jogadores salvos, inclusive offline.
+        // Se a API estiver indisponível ou o token ainda não estiver configurado,
+        // a próxima tentativa recupera a sincronização sem exigir novo login.
+        Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::syncRegisteredPlayers, 6000L, 6000L);
         Bukkit.getScheduler().runTaskTimerAsynchronously(this, this::pollStoreDeliveries, 200L, 200L);
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
