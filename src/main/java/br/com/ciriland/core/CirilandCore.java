@@ -1,6 +1,8 @@
 package br.com.ciriland.core;
 
 import java.util.concurrent.ThreadLocalRandom;
+import java.io.File;
+import java.io.IOException;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -12,6 +14,7 @@ import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -45,12 +48,15 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     private StaffToolsManager staffToolsManager;
     private ChunkLoaderManager chunkLoaderManager;
     private ServerMaintenanceManager maintenanceManager;
+    private File playerRegistryFile;
+    private YamlConfiguration playerRegistry;
     private static final String RTP_TITLE = color("&8✦ &5The World SMP &8- &dEscolha seu destino");
     private static final String MENU_TAG = color("&0CIRILAND_RTP");
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        loadPlayerRegistry();
         Bukkit.getPluginManager().registerEvents(this, this);
         Bukkit.getPluginManager().registerEvents(new WorldRulesListener(this), this);
         Bukkit.getPluginManager().registerEvents(new SecurityListener(this), this);
@@ -292,6 +298,24 @@ public final class CirilandCore extends JavaPlugin implements Listener {
             return true;
         }
 
+        if (args.length >= 1 && args[0].equalsIgnoreCase("jogadores")) {
+            int page = 1;
+            if (args.length >= 2) {
+                try { page = Math.max(1, Integer.parseInt(args[1])); }
+                catch (NumberFormatException ex) {
+                    sender.sendMessage(prefix() + color("&cInforme um número de página válido."));
+                    return true;
+                }
+            }
+            showRegisteredPlayers(sender, page);
+            return true;
+        }
+
+        if (args.length == 2 && args[0].equalsIgnoreCase("jogador")) {
+            showRegisteredPlayer(sender, args[1]);
+            return true;
+        }
+
         if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
             reloadConfig();
             sender.sendMessage(prefix() + color("&aConfiguracao recarregada."));
@@ -324,6 +348,8 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         sender.sendMessage(prefix() + color("&eComandos:"));
         sender.sendMessage(color("&f/theworld setspawn <principal|nether|end>"));
         sender.sendMessage(color("&f/theworld reload"));
+        sender.sendMessage(color("&f/theworld jogadores [pagina]"));
+        sender.sendMessage(color("&f/theworld jogador <nick>"));
         sender.sendMessage(color("&f/theworld gerarlobbies"));
         sender.sendMessage(color("&f/theworld exportlobbies"));
         return true;
@@ -444,10 +470,87 @@ public final class CirilandCore extends JavaPlugin implements Listener {
         return item;
     }
 
+    private void loadPlayerRegistry() {
+        playerRegistryFile = new File(getDataFolder(), "players.yml");
+        if (!getDataFolder().exists() && !getDataFolder().mkdirs()) {
+            getLogger().severe("Não foi possível criar a pasta de dados para o registro de jogadores.");
+        }
+        playerRegistry = playerRegistryFile.exists()
+            ? YamlConfiguration.loadConfiguration(playerRegistryFile)
+            : new YamlConfiguration();
+    }
+
+    private void recordPlayer(Player player) {
+        if (playerRegistry == null) loadPlayerRegistry();
+        String path = "players." + player.getUniqueId();
+        long now = System.currentTimeMillis();
+        if (!playerRegistry.contains(path + ".first-seen")) {
+            playerRegistry.set(path + ".first-seen", now);
+        }
+        playerRegistry.set(path + ".name", player.getName());
+        playerRegistry.set(path + ".last-seen", now);
+        playerRegistry.set(path + ".uuid", player.getUniqueId().toString());
+        try {
+            playerRegistry.save(playerRegistryFile);
+        } catch (IOException ex) {
+            getLogger().severe("Falha ao salvar o registro de jogadores: " + ex.getMessage());
+        }
+    }
+
+    private void showRegisteredPlayers(CommandSender sender, int page) {
+        if (playerRegistry == null) loadPlayerRegistry();
+        java.util.List<String> ids = new java.util.ArrayList<>(playerRegistry.getConfigurationSection("players") == null
+            ? java.util.Set.of() : playerRegistry.getConfigurationSection("players").getKeys(false));
+        ids.sort((a, b) -> Long.compare(
+            playerRegistry.getLong("players." + b + ".last-seen"),
+            playerRegistry.getLong("players." + a + ".last-seen")));
+        int perPage = 10;
+        int totalPages = Math.max(1, (ids.size() + perPage - 1) / perPage);
+        if (page > totalPages) page = totalPages;
+        sender.sendMessage(prefix() + color("&d&lJOGADORES REGISTRADOS &7(" + ids.size() + ")"));
+        if (ids.isEmpty()) {
+            sender.sendMessage(prefix() + color("&7Nenhum jogador registrado ainda."));
+            return;
+        }
+        int start = (page - 1) * perPage;
+        for (int i = start; i < Math.min(start + perPage, ids.size()); i++) {
+            String id = ids.get(i);
+            String name = playerRegistry.getString("players." + id + ".name", "Desconhecido");
+            long lastSeen = playerRegistry.getLong("players." + id + ".last-seen", 0L);
+            String status = Bukkit.getPlayer(java.util.UUID.fromString(id)) != null ? "&aONLINE" : "&7offline";
+            sender.sendMessage(color("&f" + (i + 1) + ". &e" + name + " &8- " + status
+                + " &8- &7Última entrada: &f" + (lastSeen > 0 ? new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date(lastSeen)) : "N/D")));
+        }
+        sender.sendMessage(prefix() + color("&7Página &f" + page + "&7/&f" + totalPages + " &8| &e/theworld jogadores " + (page + 1)));
+    }
+
+    private void showRegisteredPlayer(CommandSender sender, String requestedName) {
+        if (playerRegistry == null) loadPlayerRegistry();
+        var section = playerRegistry.getConfigurationSection("players");
+        if (section == null) {
+            sender.sendMessage(prefix() + color("&cAinda não há jogadores registrados."));
+            return;
+        }
+        for (String id : section.getKeys(false)) {
+            String name = playerRegistry.getString("players." + id + ".name", "");
+            if (!name.equalsIgnoreCase(requestedName)) continue;
+            long first = playerRegistry.getLong("players." + id + ".first-seen", 0L);
+            long last = playerRegistry.getLong("players." + id + ".last-seen", 0L);
+            sender.sendMessage(prefix() + color("&d&lREGISTRO DE JOGADOR"));
+            sender.sendMessage(color("&7Nome: &f" + name));
+            sender.sendMessage(color("&7UUID: &f" + id));
+            sender.sendMessage(color("&7Primeira entrada: &f" + (first > 0 ? new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date(first)) : "N/D")));
+            sender.sendMessage(color("&7Última entrada: &f" + (last > 0 ? new java.text.SimpleDateFormat("dd/MM/yyyy HH:mm").format(new java.util.Date(last)) : "N/D")));
+            return;
+        }
+        sender.sendMessage(prefix() + color("&cNão encontrei esse jogador no registro."));
+    }
+
     // Todos os jogadores entram pelo ponto panorâmico do lobby principal.
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
+        recordPlayer(player);
         if (getConfig().getBoolean("spawn.main-lobby-on-join", true)) {
             Bukkit.getScheduler().runTask(this, () -> teleportToConfiguredSpawn(player, "main-lobby"));
         }
