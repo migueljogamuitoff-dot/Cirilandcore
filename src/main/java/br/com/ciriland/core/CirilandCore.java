@@ -622,8 +622,12 @@ public final class CirilandCore extends JavaPlugin implements Listener {
     }
 
     private String jsonField(String json, String field) {
-        Matcher matcher = Pattern.compile("\\"" + Pattern.quote(field) + "\\"\s*:\s*\\"([^\\"]*)\\"").matcher(json);
-        return matcher.find() ? matcher.group(1) : "";
+        String key = "\"" + field + "\":\"";
+        int start = json.indexOf(key);
+        if (start < 0) return "";
+        start += key.length();
+        int end = json.indexOf('"', start);
+        return end < 0 ? "" : json.substring(start, end);
     }
 
     private void acknowledgeDelivery(String id) {
